@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-17
+goal: 以零账号本地 Space 和节点最小运行时完成 M0 运行骨架验收，为后续真实 Agent 适配、worktree、网络与客户端提供稳定协议基础。

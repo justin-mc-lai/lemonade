@@ -1,0 +1,60 @@
+schema: spec-driven
+
+context: |
+  Language: 简体中文
+  All artifacts must be written in 简体中文.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  项目：lemonade 是自托管的分布式 Agent 运行、监督和交付平台。
+  真源：lemonade.md v1.5 与 docs/app/architecture.md、decisions.tsv、roadmap.md、tech-stack.md。
+
+  领域边界：
+  - 节点 daemon 拥有本地 Agent 进程、会话、事件、审批和 worktree。
+  - 控制面拥有身份、授权、项目、仓库、目标工单、WorkspaceSpec、Attempt、Case 记录和 SuperBot 状态。
+  - 中继网关只转发端到端加密连接，不保存业务状态，也不能解密内容。
+  - 桌面端和移动端只保存界面缓存、草稿、设备密钥和推送 token，不成为业务真相源。
+
+  产品约束：
+  - 模型 BYOK 只使用机器已安装 Agent 及用户在 Agent 内配置的模型。lemonade 不接入模型 Provider，不读取、保存或测试模型密钥。
+  - 本地 Space 零账号，设备在本机生成密钥，一次配对访问 Space 内全部已授权节点。
+  - SSH 只用于一次性节点引导，运行流量走直连或中继。
+  - 界面遵守“复杂留给系统、用户体验最高”，主界面不暴露协议、租约、worktree 和内部对象。
+
+  质量约束：
+  - 会改变外部可观察行为的规格必须覆盖成功、失败、授权和降级路径。
+  - 命令与生命周期操作必须幂等，并发写入必须有单一所有者。
+  - 模型能力、局域网发现结果和客户端时间不得作为未经验证的授权依据。
+
+rules:
+  proposal:
+    - 明确受影响的 capability、数据所有者、范围外内容和可验证的交付结果。
+  specs:
+    - 每个要求使用 SHALL 或 MUST，并为正常、异常、权限和降级场景提供可观察场景。
+    - 不把内部协议名作为普通用户界面术语；高风险操作的确认与后果必须可验证。
+  design:
+    - 写清状态机或迁移边界、幂等键、并发所有者、持久化边界和跨模块冲突。
+    - 明确安全边界、离线行为、恢复路径和验证策略。
+  tasks:
+    - 每项任务对应真实可复跑检查；没有验证方式的任务不算完成。
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

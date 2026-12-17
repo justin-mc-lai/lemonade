@@ -1,0 +1,2 @@
+ts	phase	operator	change_sha256	validate	evidence	note
+2026-12-17T05:47:16Z	plan_review	agent	a6f7a7a953381ef7eff4407ab090fc2e7ef2ba121684df7555e2ac34acddbb2c	PASS (strict)	openspec/approvals/core-protocol-and-edge-skeleton-plan-review.md	独立审查 PASS（10 项 ISSUES 已修复并复核）；validate --strict 通过；状态 spec_review；待负责人 human_approve，不代签
