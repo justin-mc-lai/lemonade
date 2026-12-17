@@ -1,0 +1,3 @@
+$ openspec validate desktop-workbench --strict
+Change 'desktop-workbench' is valid
+exit=0

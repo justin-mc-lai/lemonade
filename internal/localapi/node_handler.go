@@ -214,6 +214,18 @@ func (h *NodeHandler) ListObservedSessions(ctx context.Context, req *connect.Req
 	return connect.NewResponse(out), nil
 }
 
+func (h *NodeHandler) ListManagedSessions(ctx context.Context, req *connect.Request[lemonadev1.ListManagedSessionsRequest]) (*connect.Response[lemonadev1.ListManagedSessionsResponse], error) {
+	list, err := h.node.ListManagedSessions(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()))
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	out := &lemonadev1.ListManagedSessionsResponse{}
+	for _, s := range list {
+		out.Sessions = append(out.Sessions, sessionToProto(&s))
+	}
+	return connect.NewResponse(out), nil
+}
+
 func (h *NodeHandler) GetObservedSession(ctx context.Context, req *connect.Request[lemonadev1.GetObservedSessionRequest]) (*connect.Response[lemonadev1.GetObservedSessionResponse], error) {
 	detail, err := h.node.GetObservedSession(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()), req.Msg.GetAdapter(), req.Msg.GetNativeSessionId())
 	if err != nil {

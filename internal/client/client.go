@@ -203,6 +203,14 @@ func (n *Node) ListObservedSessions(ctx context.Context, rr domain.ReadRequest, 
 	return res.Msg, nil
 }
 
+func (n *Node) ListManagedSessions(ctx context.Context, rr domain.ReadRequest) ([]*lemonadev1.SessionView, error) {
+	res, err := n.raw.ListManagedSessions(ctx, connect.NewRequest(&lemonadev1.ListManagedSessionsRequest{ReadRequest: ReadRequestProto(rr)}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.GetSessions(), nil
+}
+
 func (n *Node) GetObservedSession(ctx context.Context, rr domain.ReadRequest, adapterName, nativeSessionID string) (*lemonadev1.GetObservedSessionResponse, error) {
 	res, err := n.raw.GetObservedSession(ctx, connect.NewRequest(&lemonadev1.GetObservedSessionRequest{ReadRequest: ReadRequestProto(rr), Adapter: adapterName, NativeSessionId: nativeSessionID}))
 	if err != nil {

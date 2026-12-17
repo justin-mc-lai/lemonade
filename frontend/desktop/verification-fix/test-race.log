@@ -1,2 +1,5 @@
-?   	github.com/lemonade-app/lemonade/cmd/lemonade-desktop	[no test files]
-ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	3.948s
+$ GOPROXY=off go test -race -count=1 ./frontend/desktop/backend/ ./internal/localapi/ ./internal/runtime/
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	3.103s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	4.938s
+ok  	github.com/lemonade-app/lemonade/internal/runtime	16.497s
+exit=0

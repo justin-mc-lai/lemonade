@@ -100,7 +100,7 @@ func runWorkbench(ctx context.Context, cfg configFile) {
 	}
 	adapter.AuthorityPublicKey = mustPub(cfg.AuthorityPublicKey)
 	cache := backend.NewCache(filepath.Join(cfg.DataDir, "workbench-view.json"))
-	builder := backend.NewBuilder(backend.Config{Clock: domain.RealClock{}, Sources: adapter.Sources(), Detail: adapter.Detail()})
+	builder := backend.NewBuilder(backend.Config{Clock: domain.RealClock{}, Sources: adapter.Sources(), Detail: adapter.Detail(), Resolver: adapter})
 	commander := backend.NewCommandService(domain.RealClock{}, 5*time.Minute, signer, adapter)
 	commander.SetResultReader(&backend.CommandResultReaderAdapter{
 		Detail: adapter, Builder: builder, Signer: signer, NodeOf: commander.NodeForCommand,

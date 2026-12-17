@@ -300,3 +300,14 @@ func TestCachedViewNeverShownAsFresh(t *testing.T) {
 		t.Fatalf("cached projection not stale: %s", view.Freshness)
 	}
 }
+
+func TestViewModelsDoNotExposeNodeID(t *testing.T) {
+	view := WorkbenchView{Nodes: []NodeView{{Sessions: []SessionView{{SessionID: "s1", NodeID: "node_internal"}}}}}
+	data, err := json.Marshal(view)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "node_internal") || strings.Contains(string(data), "node_id") {
+		t.Fatalf("internal node identity exposed in view JSON: %s", data)
+	}
+}

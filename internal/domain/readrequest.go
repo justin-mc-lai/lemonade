@@ -12,6 +12,7 @@ const (
 	RequestKindWatchDirectory    = "watch_directory"
 	RequestKindListAgents        = "list_agents"
 	RequestKindListObserved      = "list_observed_sessions"
+	RequestKindListManaged       = "list_managed_sessions"
 	RequestKindObservedSession   = "observed_session"
 	RequestKindWorkspace         = "workspace"
 	RequestKindWorktree          = "worktree"

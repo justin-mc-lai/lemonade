@@ -54,6 +54,9 @@ const (
 	// NodeServiceListObservedSessionsProcedure is the fully-qualified name of the NodeService's
 	// ListObservedSessions RPC.
 	NodeServiceListObservedSessionsProcedure = "/lemonade.v1.NodeService/ListObservedSessions"
+	// NodeServiceListManagedSessionsProcedure is the fully-qualified name of the NodeService's
+	// ListManagedSessions RPC.
+	NodeServiceListManagedSessionsProcedure = "/lemonade.v1.NodeService/ListManagedSessions"
 	// NodeServiceGetObservedSessionProcedure is the fully-qualified name of the NodeService's
 	// GetObservedSession RPC.
 	NodeServiceGetObservedSessionProcedure = "/lemonade.v1.NodeService/GetObservedSession"
@@ -79,6 +82,7 @@ type NodeServiceClient interface {
 	ListApprovals(context.Context, *connect.Request[v1.ListApprovalsRequest]) (*connect.Response[v1.ListApprovalsResponse], error)
 	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
 	ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error)
+	ListManagedSessions(context.Context, *connect.Request[v1.ListManagedSessionsRequest]) (*connect.Response[v1.ListManagedSessionsResponse], error)
 	GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error)
 	GetWorkspace(context.Context, *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error)
 	GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error)
@@ -145,6 +149,12 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("ListObservedSessions")),
 			connect.WithClientOptions(opts...),
 		),
+		listManagedSessions: connect.NewClient[v1.ListManagedSessionsRequest, v1.ListManagedSessionsResponse](
+			httpClient,
+			baseURL+NodeServiceListManagedSessionsProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("ListManagedSessions")),
+			connect.WithClientOptions(opts...),
+		),
 		getObservedSession: connect.NewClient[v1.GetObservedSessionRequest, v1.GetObservedSessionResponse](
 			httpClient,
 			baseURL+NodeServiceGetObservedSessionProcedure,
@@ -188,6 +198,7 @@ type nodeServiceClient struct {
 	listApprovals        *connect.Client[v1.ListApprovalsRequest, v1.ListApprovalsResponse]
 	listAgents           *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
 	listObservedSessions *connect.Client[v1.ListObservedSessionsRequest, v1.ListObservedSessionsResponse]
+	listManagedSessions  *connect.Client[v1.ListManagedSessionsRequest, v1.ListManagedSessionsResponse]
 	getObservedSession   *connect.Client[v1.GetObservedSessionRequest, v1.GetObservedSessionResponse]
 	getWorkspace         *connect.Client[v1.GetWorkspaceRequest, v1.GetWorkspaceResponse]
 	getWorktree          *connect.Client[v1.GetWorktreeRequest, v1.GetWorktreeResponse]
@@ -235,6 +246,11 @@ func (c *nodeServiceClient) ListObservedSessions(ctx context.Context, req *conne
 	return c.listObservedSessions.CallUnary(ctx, req)
 }
 
+// ListManagedSessions calls lemonade.v1.NodeService.ListManagedSessions.
+func (c *nodeServiceClient) ListManagedSessions(ctx context.Context, req *connect.Request[v1.ListManagedSessionsRequest]) (*connect.Response[v1.ListManagedSessionsResponse], error) {
+	return c.listManagedSessions.CallUnary(ctx, req)
+}
+
 // GetObservedSession calls lemonade.v1.NodeService.GetObservedSession.
 func (c *nodeServiceClient) GetObservedSession(ctx context.Context, req *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error) {
 	return c.getObservedSession.CallUnary(ctx, req)
@@ -270,6 +286,7 @@ type NodeServiceHandler interface {
 	ListApprovals(context.Context, *connect.Request[v1.ListApprovalsRequest]) (*connect.Response[v1.ListApprovalsResponse], error)
 	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
 	ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error)
+	ListManagedSessions(context.Context, *connect.Request[v1.ListManagedSessionsRequest]) (*connect.Response[v1.ListManagedSessionsResponse], error)
 	GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error)
 	GetWorkspace(context.Context, *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error)
 	GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error)
@@ -332,6 +349,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("ListObservedSessions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceListManagedSessionsHandler := connect.NewUnaryHandler(
+		NodeServiceListManagedSessionsProcedure,
+		svc.ListManagedSessions,
+		connect.WithSchema(nodeServiceMethods.ByName("ListManagedSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nodeServiceGetObservedSessionHandler := connect.NewUnaryHandler(
 		NodeServiceGetObservedSessionProcedure,
 		svc.GetObservedSession,
@@ -380,6 +403,8 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceListAgentsHandler.ServeHTTP(w, r)
 		case NodeServiceListObservedSessionsProcedure:
 			nodeServiceListObservedSessionsHandler.ServeHTTP(w, r)
+		case NodeServiceListManagedSessionsProcedure:
+			nodeServiceListManagedSessionsHandler.ServeHTTP(w, r)
 		case NodeServiceGetObservedSessionProcedure:
 			nodeServiceGetObservedSessionHandler.ServeHTTP(w, r)
 		case NodeServiceGetWorkspaceProcedure:
@@ -429,6 +454,10 @@ func (UnimplementedNodeServiceHandler) ListAgents(context.Context, *connect.Requ
 
 func (UnimplementedNodeServiceHandler) ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.ListObservedSessions is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) ListManagedSessions(context.Context, *connect.Request[v1.ListManagedSessionsRequest]) (*connect.Response[v1.ListManagedSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.ListManagedSessions is not implemented"))
 }
 
 func (UnimplementedNodeServiceHandler) GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error) {

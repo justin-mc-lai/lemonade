@@ -51,3 +51,30 @@
 | `python3 scripts/openspec_gate.py --repo .` | PASS，`lemonade openspec gate passed`，exit=0 |
 
 独立复核确认无剩余 blocker/major；无配置首次启动和重启 smoke 均返回 `freshness=success, nodes=1`，`-race` 与 `vet` 通过。日志见 `frontend/desktop/verification-fix/`。
+
+## 第二次独立复核与受管会话修复（2026-12-17T14:52:25Z）
+
+第二次独立复核用真实 `session.start` 创建受管会话，发现观察会话枚举路径不能让工作台看到受管会话，因此会话详情和指令控件仍不可达。该 blocker 已通过新增 `ListManagedSessions` 权威签名读修复。
+
+- `internal/runtime/managed_list.go:16-56`：节点绑定、签名读、成员/角色/范围/过期校验后，只读投影当前受管会话。
+- `proto/lemonade/v1/node.proto:18,218-224`、`internal/localapi/node_handler.go:217-227`、`internal/client/client.go:206-212`：RPC 贯通。
+- `frontend/desktop/backend/client_adapter.go:89-134`：工作台合并受管与 observed 会话，受管会话不会被 observed 只读标记降级。
+- `frontend/desktop/backend/viewmodel.go:175-195`、`frontend/desktop/backend/http.go:58-93`、`frontend/desktop/backend/client_adapter.go:139-166`：命令仅凭 session id 可通过实时签名读解析拥有节点。
+- `frontend/desktop/backend/types.go:122`：`SessionView.NodeID` 标记 `json:"-"`，用户可见 JSON 不含内部 node_id。
+- `internal/localapi/managed_desktop_e2e_test.go:94-166`：真实 runtime + localapi E2E 证明受管会话出现在 `/api/workbench`，`IsObserved=false`，详情返回 200 且含 `send_prompt`/`pause` 控件；命令结果可从节点权威读回。
+- `internal/localapi/managed_sessions_test.go:11-63`：错误 target 与未签名读被拒绝。
+
+最终独立复核结论：PASS，0 blocker、0 major、2 minor。两个 minor 均不阻断：详情仍从最近一次工作台缓存查找会话，缓存后新建的会话要先刷新；`CommandRequest.NodeID` 仍可由本地调用方提供，但命令仍由本地身份签名且目标节点必须在适配器白名单内。
+
+最终命令结果：
+
+| 命令 | 结果 |
+| --- | --- |
+| `make proto` | PASS，exit=0，重新生成文件与工作树一致 |
+| `GOPROXY=off go test -race -count=1 ./...` | PASS，exit=0，全部包 ok |
+| `GOPROXY=off go vet ./...` | PASS，exit=0 |
+| `GOPROXY=off go build ./...` | PASS，exit=0 |
+| `openspec validate desktop-workbench --strict` | PASS，exit=0 |
+| `python3 scripts/openspec_gate.py --repo .` | PASS，exit=0 |
+
+证据：`frontend/desktop/verification-fix/`。

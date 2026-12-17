@@ -64,12 +64,21 @@ func (a *App) commands(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SpaceID = a.spaceID
-	// The UI never supplies internal node identifiers. Resolve the target
-	// from the last-known view using the user-visible session id.
+	// The UI never supplies internal node identifiers. Resolve the target from
+	// the submitted session: the last-known view first, then an authoritative
+	// node read so a freshly created managed session is reachable even when the
+	// cached workbench view has not seen it yet.
 	if req.NodeID == "" && req.SessionID != "" {
-		if _, nodeID := findSession(a.cache.Load(), req.SessionID); nodeID != "" {
-			req.NodeID = nodeID
+		nodeID, err := a.builder.ResolveSessionNode(r.Context(), a.signer, a.spaceID, req.SessionID, a.cache.Load())
+		if err != nil {
+			code := "internal"
+			if de, ok := domainError(err); ok {
+				code = de
+			}
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": code})
+			return
 		}
+		req.NodeID = nodeID
 	}
 	res, err := a.commander.Submit(r.Context(), req)
 	if err != nil {

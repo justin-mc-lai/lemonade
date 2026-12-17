@@ -119,7 +119,7 @@ type SessionView struct {
 	Capabilities    []string `json:"capabilities"`
 	IsObserved      bool     `json:"is_observed"`
 	Summary         string   `json:"summary"`
-	NodeID          string   `json:"node_id"`
+	NodeID          string   `json:"-"`
 	UpdatedAt       string   `json:"updated_at"`
 	CapabilityNotes []string `json:"capability_notes,omitempty"`
 }

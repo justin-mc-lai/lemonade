@@ -15,6 +15,7 @@ service NodeService {
   rpc ListApprovals(ListApprovalsRequest) returns (ListApprovalsResponse);
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
   rpc ListObservedSessions(ListObservedSessionsRequest) returns (ListObservedSessionsResponse);
+  rpc ListManagedSessions(ListManagedSessionsRequest) returns (ListManagedSessionsResponse);
   rpc GetObservedSession(GetObservedSessionRequest) returns (GetObservedSessionResponse);
   rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
   rpc GetWorktree(GetWorktreeRequest) returns (GetWorktreeResponse);
@@ -209,6 +210,17 @@ message ListAgentsResponse {
 message ListObservedSessionsRequest {
   ReadRequest read_request = 1;
   string adapter = 2;
+}
+
+// Managed sessions are the sessions this node created. The response reuses
+// SessionView, which carries only stable ids and observable state; adapter
+// configuration, native references and paths are never part of this read.
+message ListManagedSessionsRequest {
+  ReadRequest read_request = 1;
+}
+
+message ListManagedSessionsResponse {
+  repeated SessionView sessions = 1;
 }
 
 message ObservedSourceError {

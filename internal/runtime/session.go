@@ -82,10 +82,17 @@ func loadIncarnationQ(ctx context.Context, q interface {
 	if err != nil {
 		return nil, domain.Err(domain.CodeInternal)
 	}
-	if err := json.Unmarshal([]byte(capsJSON), &inc.Capabilities); err != nil {
-		return nil, domain.Err(domain.CodeInternal)
+	if err := decodeCapabilities(capsJSON, &inc.Capabilities); err != nil {
+		return nil, err
 	}
 	return &inc, nil
+}
+
+func decodeCapabilities(raw string, dst *[]string) error {
+	if err := json.Unmarshal([]byte(raw), dst); err != nil {
+		return domain.Err(domain.CodeInternal)
+	}
+	return nil
 }
 
 func (n *Node) loadCurrentSession(ctx context.Context, q interface {

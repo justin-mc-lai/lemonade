@@ -44,6 +44,13 @@ type SessionObservation struct {
 	UpdatedAt    time.Time
 }
 
+// NodeResolver resolves a session to the node that owns it from an
+// authoritative read. The desktop ClientAdapter implements it with the signed
+// managed-session list; it never accepts a client-supplied node id.
+type NodeResolver interface {
+	ResolveSessionNode(ctx context.Context, rr domain.ReadRequest, sessionID string) (string, error)
+}
+
 // Config controls read lifetime and cached projection handling.
 type Config struct {
 	Clock    domain.Clock
@@ -52,6 +59,7 @@ type Config struct {
 	NodeName func(nodeID string) string
 	Sources  Sources
 	Detail   DetailSource
+	Resolver NodeResolver
 }
 
 // Builder produces user-facing views from signed reads.
@@ -164,6 +172,28 @@ func (b *Builder) nodeReadRequest(identity *Signer, spaceID, kind, targetID stri
 	return identity.SignedReadRequest(domain.SignerKindDevice, spaceID, domain.TargetServiceNode, kind, targetID, nil, now, now+int64(b.cfg.TTL/time.Millisecond))
 }
 
+// ResolveSessionNode finds the node that owns a session. The cached workbench
+// view is the fast path; a session that is not in the cache, such as one created
+// after the last read, is resolved from authoritative node reads so command
+// submission never depends only on a stale view.
+func (b *Builder) ResolveSessionNode(ctx context.Context, identity *Signer, spaceID, sessionID string, last *WorkbenchView) (string, error) {
+	if _, nodeID := findSession(last, sessionID); nodeID != "" {
+		return nodeID, nil
+	}
+	resolver := b.cfg.Resolver
+	if identity != nil && identity.Resolver != nil {
+		resolver = identity.Resolver
+	}
+	if resolver == nil {
+		return "", domain.Err(domain.CodeNotFound)
+	}
+	rr, err := b.readRequest(identity, spaceID, domain.RequestKindListManaged)
+	if err != nil {
+		return "", err
+	}
+	return resolver.ResolveSessionNode(ctx, rr, sessionID)
+}
+
 // BuildSessionDetail resolves a session from the last-known workbench view,
 // then reads authoritative snapshot data through a signed node read request.
 // Content that has no authoritative read in the existing contract is shown in
@@ -246,7 +276,8 @@ type Signer struct {
 	ID     string
 	EdPriv []byte
 	Sources
-	Detail DetailSource
+	Detail   DetailSource
+	Resolver NodeResolver
 }
 
 func (s *Signer) SignedReadRequest(signerKind, spaceID, targetService, requestKind, targetID string, query []byte, issuedAt, expiresAt int64) (domain.ReadRequest, error) {

@@ -86,22 +86,83 @@ func (a *ClientAdapter) Agents(ctx context.Context, rr domain.ReadRequest) ([]Ag
 	return out, nil
 }
 
+// Sessions merges the node's authoritative managed sessions with its read-only
+// observed sessions. Managed sessions are real sessions and keep their
+// capabilities, so the detail view and command controls stay reachable. When a
+// native session is both observed and managed, the managed row wins.
 func (a *ClientAdapter) Sessions(ctx context.Context, rr domain.ReadRequest) ([]SessionObservation, error) {
 	var out []SessionObservation
+	seen := map[string]bool{}
 	for nodeID, n := range a.Nodes {
-		scoped, err := a.nodeRead(rr, domain.RequestKindListObserved, nodeID)
+		managedRead, err := a.nodeRead(rr, domain.RequestKindListManaged, nodeID)
 		if err != nil {
 			return nil, err
 		}
-		observed, err := n.ListObservedSessions(ctx, scoped, "")
+		managed, err := n.ListManagedSessions(ctx, managedRead)
+		if err != nil {
+			return nil, err
+		}
+		for _, v := range managed {
+			key := nodeID + ":" + v.GetSessionId()
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, sessionFromProto(v, nodeID, false))
+		}
+
+		observedRead, err := a.nodeRead(rr, domain.RequestKindListObserved, nodeID)
+		if err != nil {
+			return nil, err
+		}
+		observed, err := n.ListObservedSessions(ctx, observedRead, "")
 		if err != nil {
 			return nil, err
 		}
 		for _, v := range observed.GetSessions() {
+			// An observed row referencing a session we already listed as managed
+			// must not downgrade it to read-only.
+			key := nodeID + ":" + v.GetNativeSessionId()
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
 			out = append(out, observedFromProto(v, nodeID))
 		}
 	}
 	return out, nil
+}
+
+// ResolveSessionNode resolves a submitted session to the node that owns it from
+// authoritative managed-session reads. It does not depend on a cached workbench
+// view, so a newly created managed session can receive commands immediately.
+func (a *ClientAdapter) ResolveSessionNode(ctx context.Context, rr domain.ReadRequest, sessionID string) (string, error) {
+	if sessionID == "" {
+		return "", domain.Err(domain.CodeInvalidPayload)
+	}
+	var readErr error
+	for nodeID, n := range a.Nodes {
+		scoped, err := a.nodeRead(rr, domain.RequestKindListManaged, nodeID)
+		if err != nil {
+			return "", err
+		}
+		managed, err := n.ListManagedSessions(ctx, scoped)
+		if err != nil {
+			if readErr == nil {
+				readErr = err
+			}
+			continue
+		}
+		for _, v := range managed {
+			if v.GetSessionId() == sessionID {
+				return nodeID, nil
+			}
+		}
+	}
+	if readErr != nil {
+		return "", readErr
+	}
+	return "", domain.Err(domain.CodeNotFound)
 }
 
 func (a *ClientAdapter) SubmitSigned(ctx context.Context, env domain.CommandEnvelope) error {

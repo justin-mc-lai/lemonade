@@ -1,0 +1,4 @@
+$ make proto
+/Users/hainagou-laikunqi/go/bin/buf lint
+/Users/hainagou-laikunqi/go/bin/buf generate
+exit=0
