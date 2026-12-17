@@ -13,7 +13,7 @@
 - daemon、控制面和中继网关使用 Go，输出三个独立二进制。
 - 桌面端使用 Wails 和 React。
 - 移动端使用 Expo 和 React Native。
-- 协议使用 Protobuf，控制面接口使用 ConnectRPC，节点实时流使用 WebSocket。
+- 协议使用 Protobuf；控制面接口使用 ConnectRPC，节点本地与远程 NodeService 也使用 ConnectRPC（远程经 TLS+Noise 上的 HTTP/2），WebSocket 仅用于中继隧道复用。
 - daemon 和控制面使用 SQLite WAL。
 - SuperBot 使用 Go 显式状态机、数据库事务和 outbox。
 
@@ -24,7 +24,7 @@
 本地 Space、局域网发现与本机 Agent 模型也都不引入新的账号、模型网关或密钥存储服务：
 
 - 设备身份使用 Go 标准库 `crypto/ed25519` 签名密钥，通道继续使用现有 Noise；Space、设备公钥、邀请和撤销版本存 SQLite。
-- 局域网发现候选使用 `grandcat/zeroconf`（桌面 Go 后端），移动端用平台 Bonjour/NSD 桥接验证。mDNS 只作候选端点提示，不可用时降级到缓存端点、控制面目录或中继。
+- 局域网发现候选使用 `grandcat/zeroconf`（桌面 Go 后端），移动端用平台 Bonjour/NSD 桥接验证。mDNS 只作候选端点提示，不可用时按 Tailscale → 局域网（mDNS、二维码/邀请、控制面目录端点提示、缓存端点）→ 中继降级。
 - 模型 BYOK 完全沿用本机 Agent CLI 的 Provider/模型配置。lemonade 不接入 Provider、不保存模型凭据；daemon 只上报已安装 Agent、可用性与已配置模型标签，SuperBot 只调度节点已有 Agent 与模型组合。
 
 ## 方案比较
@@ -60,14 +60,14 @@ Tauri 的插件生态更大。如果 Wails 在自动更新、系统托盘、通�
 | 层 | 选择 | 使用方式 |
 |---|---|---|
 | 语言与工具链 | Go 稳定版、`go test`、`go vet`、golangci-lint | daemon、控制面、中继、桌面 Go 后端共用一个 Go module 和 `cmd/` 入口 |
-| HTTP 与 WebSocket | 标准库 `net/http`、Chi 或标准路由、`coder/websocket` | 控制面 API 使用 ConnectRPC。节点实时流使用 WebSocket 和 Protobuf 帧 |
+| HTTP 与 WebSocket | 标准库 `net/http`、Chi 或标准路由、`coder/websocket` | 控制面与节点 NodeService 使用 ConnectRPC；远程节点经 TLS+Noise 上的 HTTP/2，WebSocket 仅用于中继隧道复用 |
 | 数据库访问 | SQLite WAL、`modernc.org/sqlite`、`sqlc`、`goose` | 纯 Go SQLite 便于交叉编译。查询由 `sqlc` 生成，迁移由 `goose` 管理 |
 | 节点 daemon | Go、`aymanbagabas/go-pty`、系统 `git`、`fsnotify` | Unix 使用 PTY，Windows 使用 ConPTY。Git worktree、hooks、LFS 和凭据交给系统 Git |
 | 中继网关 | Go、`coder/websocket`、有界队列 | 单进程维护连接和路由租约。按连接限制缓冲区和流量，不做持久化 |
 | 控制面 | Go 模块化单体、SQLite WAL | 事务、outbox、租约和 SuperBot 监督循环在同一服务内。未来多实例再迁移 PostgreSQL |
 | 桌面端 | Wails 3.1、React 19、Vite、TypeScript | Go 后端直接持有客户端 SDK、加密会话和 SSH 引导协调器。前端通过绑定方法和事件渲染终端、diff、工单、审批和添加节点流程 |
 | 移动端 | Expo、React Native、TypeScript | 使用 development build 接入推送、钥匙串和加密模块。适合查看、沟通和审批，不承担重型终端工作 |
-| 协议 | Protobuf、Buf、ConnectRPC | 同一 proto 生成 Go 和 TypeScript。控制面使用 ConnectRPC，节点流使用 Protobuf 帧和 WebSocket |
+| 协议 | Protobuf、Buf、ConnectRPC | 同一 proto 生成 Go 和 TypeScript。控制面与节点 NodeService 使用 ConnectRPC；远程节点经 TLS+Noise 上的 HTTP/2，WebSocket 仅用于中继隧道复用 |
 | 加密 | `Noise_XX_25519_ChaChaPoly_SHA256` | daemon 和 Wails 桌面端使用 Go `flynn/noise`。移动端使用兼容实现，并通过标准测试向量互通 |
 | 本地 Space 与身份 | `crypto/ed25519`、SQLite 授权目录、系统密钥存储 | 设备签名密钥与 Noise 密钥在本机生成保存；Space 目录保存公钥、角色、邀请、撤销版本和节点范围 |
 | 局域网发现 | `grandcat/zeroconf`（桌面 Go 后端）、平台 Bonjour/NSD 桥接（移动端） | 只发布最小服务公告，不广播用户、目录或会话信息；不承担授权 |
@@ -90,8 +90,8 @@ Tauri 的插件生态更大。如果 Wails 在自动更新、系统托盘、通�
 ### 局域网发现与路径降级
 
 - daemon 用 mDNS/DNS-SD 发布 `_lemonade._tcp`，TXT 只含协议版本、Space 短指纹、节点 ID、能力摘要和公钥指纹。发现结果只是候选端点，必须经 Space 目录公钥和 Noise E2EE 校验后才可访问。
-- 桌面端在 Go 后端使用 `grandcat/zeroconf`（或验证后更轻的等价实现）；移动端通过 Expo development build 接平台 Bonjour/NSD 桥接。两者把发现结果归一化为 `CandidateEndpoint{address, priority, source}`，再由现有连接器统一探测。
-- 降级顺序固定为：Tailscale 直连 → 可信局域网直连（mDNS 或缓存/二维码候选）→ 控制面目录提示 → 中继。mDNS 权限被拒、组播阻断或 AP 隔离时，5 秒内进入下一路径或给出可重试诊断，不阻塞界面。
+- 桌面端在 Go 后端使用 `grandcat/zeroconf`（或验证后更轻的等价实现）；移动端通过 Expo development build 接平台 Bonjour/NSD 桥接。两者把发现结果归一化为 `DirectCandidate{Kind, Source, Address}`（Kind 为 `tailscale` 或 `lan`，Source 为 `tailscale`、`mdns`、`qr`、`directory` 或 `cache`），再由现有连接器按统一顺序探测。
+- 降级顺序固定为：Tailscale 直连 → 可信局域网直连（mDNS、二维码/邀请、控制面目录端点提示、缓存端点）→ 中继。mDNS 权限被拒、组播阻断或 AP 隔离时，5 秒内进入下一路径或给出可重试诊断，不阻塞界面。
 - 控制面离线时缓存目录 + mDNS/缓存端点继续支持直连查看；新配对、撤销同步、新工单、SuperBot 和全局目录写暂停，恢复后按幂等键补齐。
 
 ### 模型 BYOK：沿用本机 Agent
@@ -163,7 +163,7 @@ frontend/
 - `internal/eventstore` 拥有追加事件、序号、快照和 outbox。
 - `internal/supervisor` 拥有 SuperBot 的 reconcile 计划、预算和政策判断。它只发命令，不直接操作进程和 Git。
 - `internal/transport` 拥有 Noise 会话、帧编解码、连接重试和端到端加密。
-- `frontend/desktop` 通过 Wails 绑定调用 Go 客户端 SDK。`frontend/mobile` 通过生成的 Connect 和 WebSocket 客户端访问服务。
+- `frontend/desktop` 通过 Wails 绑定调用 Go 客户端 SDK。`frontend/mobile` 通过生成的 Connect 客户端访问服务；中继隧道由客户端传输层封装。
 - `proto/*` 是跨语言协议源。Go 和 TypeScript 类型都由它生成，不手写两份。
 
 ## 关键接口
@@ -209,7 +209,7 @@ type Supervisor interface {
 
 节点连接分两类：
 
-1. 普通查询和控制命令走节点 WebSocket 或中继隧道。
+1. 普通查询和控制命令走节点 NodeService（本地 Unix socket 或经直连/中继的 TLS+Noise HTTP/2 通道）。
 2. 终端输出走二进制帧。帧头只包含流 ID、序号和加密标志，载荷加密后转发。
 
 中继网关不解析 Protobuf 业务内容。它只读取路由所需的连接 ID、帧长度和流类型。
@@ -235,7 +235,7 @@ MVP 不引入 LangGraph、Temporal 或外部工作流引擎。SuperBot 使用 Go
 3. **Go 到移动端加密互通**：Go daemon 与 React Native 客户端完成 X25519 双向认证、加密往返和 10 秒终端流。测试移动端内存和 CPU。
 4. **真实 Agent 闭环**：用 Codex app-server 完成启动、审批、另一端批准、继续、停止和恢复，确认控制不依赖终端文本解析。
 5. **SSH 引导闭环**：桌面 Go 后端用 `ssh -G` 解析已有别名连接一台干净 Linux 或 macOS 主机，安装 daemon、领取单次票据、完成节点登记和运行时健康检查，再关闭 SSH 确认节点仍经直连或中继在线。
-6. **局域网多机发现与降级**：桌面 Go 后端用 mDNS 发现两台已配对节点，手机端用平台发现模块验证；关闭创建者电脑后仍能直连其他节点。禁用组播或模拟 AP 隔离时，5 秒内降级到缓存端点、控制面目录或中继并准确显示路径。
+6. **局域网多机发现与降级**：桌面 Go 后端用 mDNS 发现两台已配对节点，手机端用平台发现模块验证；关闭创建者电脑后仍能直连其他节点。禁用组播或模拟 AP 隔离时，5 秒内按 Tailscale → 局域网（mDNS、二维码/邀请、控制面目录端点提示、缓存端点）→ 中继降级并准确显示路径。
 7. **本机 Agent 模型探测与选择**：在已配置模型的 Codex、Claude Code、OpenCode 环境中验证官方接口能回报本机已装 Agent、可用性与已配置模型标签，且不读取密钥；SuperBot 只从可用组合中选择，目标模型移除或 CLI 不可用时同节点回退或暂停提示，不直接调用 Provider API。
 
 如果 Wails 出现不可接受的问题，只替换桌面壳。加密组件不适配移动端，只替换加密客户端。只有中继在 2000 路连接测试下仍不满足目标，才考虑单独重写中继。Go 作为核心语言不变。
@@ -257,6 +257,6 @@ MVP 不引入 LangGraph、Temporal 或外部工作流引擎。SuperBot 使用 Go
 ## 已确认基线与后续验证
 
 1. 采用 Go 核心、Wails 3 桌面和 Expo/React Native 移动端组合。
-2. 采用 Protobuf 生成类型，ConnectRPC 承载控制面 API，WebSocket 承载实时流。
+2. 采用 Protobuf 生成类型，ConnectRPC 承载控制面与节点 NodeService API；远程节点经 TLS+Noise 上的 HTTP/2，WebSocket 仅用于中继隧道复用。
 3. 七项技术验证不集中在规划前执行，按路线放入对应 change 的规格批准后实施与验收。
 4. Space 默认由桌面内嵌控制面提供个人零配置；长期多端在线推荐同一二进制部署到常开主机、NAS 或 Docker Compose。

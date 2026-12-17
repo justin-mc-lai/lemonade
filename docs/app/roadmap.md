@@ -25,11 +25,11 @@
 | # | change | capabilities | depends_on | milestone | acceptance | status |
 |---|---|---|---|---|---|---|
 | 1 | core-protocol-and-edge-skeleton | C1, C4 | - | M0 运行骨架 | 节点可配对。零账号创建 Space，设备本机生成密钥，一次性邀请单次有效，撤销版本生效。假适配器产生事件和待审批命令。断线重连按序号补齐。重复命令只产生一次效果。daemon 重启不重复执行旧命令。UX 验收：本 change 无界面，主流程 0 用户步骤、0 个新概念、异常下一步 N/A。 | verified |
-| 2 | relay-and-path-fallback | C5 | core-protocol-and-edge-skeleton | M0 运行骨架 | 节点不开放入站端口。客户端优先 Tailscale/局域网直连，不可达时经中继完成加密流。中继无法解密测试载荷。局域网发现仅作提示，组播被阻断时能降级；撤销设备后旧凭证失效。 | planned |
+| 2 | relay-and-path-fallback | C5 | core-protocol-and-edge-skeleton | M0 运行骨架 | 节点不开放入站端口。客户端优先 Tailscale/局域网直连，不可达时经中继完成加密流。中继无法解密测试载荷。局域网发现仅作提示，组播被阻断时能降级；撤销设备后旧凭证失效。UX 验收：本 change 无界面，主流程 0 用户步骤、0 个新概念、异常下一步 N/A。 | verified |
 | 3 | agent-adapters-and-existing-sessions | C2 | core-protocol-and-edge-skeleton | M1 跨机工作 | 能发现并只读查看三类 CLI 的已有会话。至少一个受管适配器完成发送 prompt、拦截审批、批准后继续、停止和恢复。界面准确显示不支持的操作。上报本机已装 Agent、可用性及用户已配置模型标签，不读取或输出密钥。 | planned |
 | 4 | worktree-isolation | C3 | core-protocol-and-edge-skeleton | M1 跨机工作 | 同一 monorepo 的多个目录根共享一个 worktree 和租约，不同仓库分别创建。并发 Attempt 不共用写租约。主 checkout 保持干净。创建中途崩溃后可幂等恢复。脏工作区不会被清理。 | planned |
 | 5 | desktop-workbench | C8 | relay-and-path-fallback, agent-adapters-and-existing-sessions, worktree-isolation | M1 跨机工作 | 桌面端无登录页直接进入工作台，展示同一 Space 的节点和 Agent 会话，查看 diff，发送指令和管理审批。主流程满足极简 UX 与界面风格门槛，技术诊断折叠，状态过期与不支持的操作有明确显示。 | planned |
-| 6 | local-space-and-lan-discovery | C4, C5 | relay-and-path-fallback, agent-adapters-and-existing-sessions, desktop-workbench | M1 多机互通 | 创建者电脑或手机一次扫码配对后能查看同一 Space 全部已授权内网节点的 Agent 会话，不逐台配对。创建者电脑关机不影响其他节点直连。mDNS 被阻断或 AP 隔离时 5 秒内降级到缓存端点、控制面目录或中继并明确显示路径。控制面离线时节点会话继续，全局写明确暂停。 | planned |
+| 6 | local-space-and-lan-discovery | C4, C5 | relay-and-path-fallback, agent-adapters-and-existing-sessions, desktop-workbench | M1 多机互通 | 创建者电脑或手机一次扫码配对后能查看同一 Space 全部已授权内网节点的 Agent 会话，不逐台配对。创建者电脑关机不影响其他节点直连。mDNS 被阻断或 AP 隔离时 5 秒内按 Tailscale → 局域网（mDNS、二维码/邀请、控制面目录端点提示、缓存端点）→ 中继降级并明确显示路径。控制面离线时节点会话继续，全局写明确暂停。 | planned |
 | 7 | ssh-node-bootstrap | C10 | relay-and-path-fallback, worktree-isolation, desktop-workbench | M1 节点接入 | 桌面端能列出已有 SSH 别名并接受 `user@host[:port]`。系统 OpenSSH 完成主机验证和连接，签名制品经确认后安装并登记。关闭 SSH 后节点仍能经直连或中继在线。主机密钥变化中止，重复票据被拒绝，重试不产生重复节点。 | planned |
 | 8 | ticket-delivery | C6 | core-protocol-and-edge-skeleton, agent-adapters-and-existing-sessions, worktree-isolation | M2 交付闭环 | 目标工单可绑定一个或多个仓库目录并创建多个 Attempt。会话失败或替换不改变目标。评审能看到提交、diff、测试和风险证据。只有人工验收或明确策略通过后进入 delivered。 | planned |
 | 9 | mobile-companion | C9 | relay-and-path-fallback, agent-adapters-and-existing-sessions, local-space-and-lan-discovery, ticket-delivery | M2 交付闭环 | 移动端扫码一次配对后查看同一 Space 全部已授权节点与工单。同一局域网优先直连，受限或外网经 Tailscale/中继。审批未收到节点确认时不显示已批准。推送不含会话正文，不保存也不录入模型密钥。 | planned |

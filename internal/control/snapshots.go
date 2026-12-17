@@ -80,6 +80,7 @@ func (s *Service) signSnapshot(ctx context.Context, tx *sql.Tx, space *spaceRow,
 			Name:             n.Name,
 			Status:           n.Status,
 			RevokedAtVersion: n.RevokedAtVersion,
+			Endpoints:        append([]domain.EndpointHint(nil), n.Endpoints...),
 		})
 	}
 	blob, sig, digest, err := domain.SignDirectorySnapshot(priv, snap)
@@ -125,68 +126,110 @@ func (s *Service) signSnapshot(ctx context.Context, tx *sql.Tx, space *spaceRow,
 	}, nil
 }
 
-// verifyNodeRead validates a node-signed directory read request against the
-// current space, node record and trusted clock. On failure it records an audit
-// denial in the caller's transaction.
-func (s *Service) verifyNodeRead(ctx context.Context, tx *sql.Tx, req domain.ReadRequest, wantKind, action string, now int64) (*spaceRow, *nodeRow, *domain.Error, error) {
+func readActorKind(req domain.ReadRequest) string {
+	if req.SignerKind == domain.SignerKindDevice {
+		return "device"
+	}
+	return "node"
+}
+
+// validateDirectoryRead checks a node- or device-signed directory read request
+// against the current space, signer record and trusted clock. It returns a
+// stable denial code (empty when allowed).
+func validateDirectoryRead(ctx context.Context, tx *sql.Tx, space *spaceRow, req domain.ReadRequest, wantKind string, now int64) (string, error) {
+	if space == nil {
+		return domain.CodeSpaceNotInitialized, nil
+	}
+	if req.SpaceID != space.SpaceID || req.TargetService != domain.TargetServiceControl ||
+		req.RequestKind != wantKind || req.SignerID == "" || req.RequestID == "" {
+		return domain.CodeInvalidReadRequest, nil
+	}
+	switch req.SignerKind {
+	case domain.SignerKindNode:
+		node, err := loadNodeByID(ctx, tx, req.SignerID)
+		if err != nil {
+			return "", err
+		}
+		if node == nil {
+			return domain.CodeMembershipNotActive, nil
+		}
+		if err := domain.VerifyReadRequest(ed25519.PublicKey(node.Ed25519Public), req); err != nil {
+			code := domain.CodeInvalidReadRequest
+			if de, ok := domain.AsError(err); ok {
+				code = de.Code
+			}
+			return code, nil
+		}
+		if node.Status == domain.StatusRevoked {
+			return domain.CodeNodeRevoked, nil
+		}
+		if node.Status != domain.StatusActive {
+			return domain.CodeMembershipNotActive, nil
+		}
+	case domain.SignerKindDevice:
+		if req.TargetID != space.SpaceID {
+			return domain.CodeInvalidReadRequest, nil
+		}
+		device, err := loadDeviceByID(ctx, tx, req.SignerID)
+		if err != nil {
+			return "", err
+		}
+		if device == nil {
+			return domain.CodeMembershipNotActive, nil
+		}
+		if err := domain.VerifyReadRequest(ed25519.PublicKey(device.Ed25519Public), req); err != nil {
+			code := domain.CodeInvalidReadRequest
+			if de, ok := domain.AsError(err); ok {
+				code = de.Code
+			}
+			return code, nil
+		}
+		if device.Status == domain.StatusRevoked {
+			return domain.CodeMembershipRevoked, nil
+		}
+		if device.Status != domain.StatusActive {
+			return domain.CodeMembershipNotActive, nil
+		}
+		if !domain.ValidRole(device.Role) {
+			return domain.CodeRoleDenied, nil
+		}
+	default:
+		return domain.CodeInvalidReadRequest, nil
+	}
+	if now > req.ExpiresAt || now+maxClockSkewMs < req.IssuedAt {
+		return domain.CodeReadExpired, nil
+	}
+	return "", nil
+}
+
+// verifyDirectoryRead validates a directory read request and records a denial
+// audit row in the caller's transaction on failure.
+func (s *Service) verifyDirectoryRead(ctx context.Context, tx *sql.Tx, req domain.ReadRequest, wantKind, action string, now int64) (*spaceRow, *domain.Error, error) {
 	space, err := loadSpace(ctx, tx)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	if space == nil {
-		rec := auditRecord{
-			At: now, SpaceID: req.SpaceID, ActorKind: "node", ActorID: req.SignerID,
-			Action: action, TargetKind: "directory", TargetID: req.SpaceID,
-			CorrelationID: req.RequestID,
+	code, err := validateDirectoryRead(ctx, tx, space, req, wantKind, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	if code != "" {
+		spaceID := req.SpaceID
+		var av, ds uint64
+		if space != nil {
+			spaceID = space.SpaceID
+			av = space.AuthVersion
+			ds = space.DirectorySeq
 		}
-		_, derr, aerr := s.failAudit(ctx, tx, rec, domain.CodeSpaceNotInitialized)
-		return nil, nil, derr, aerr
-	}
-	deny := func(code string) (*nodeRow, *domain.Error, error) {
 		rec := auditRecord{
-			At: now, SpaceID: space.SpaceID, ActorKind: "node", ActorID: req.SignerID,
+			At: now, SpaceID: spaceID, ActorKind: readActorKind(req), ActorID: req.SignerID,
 			Action: action, TargetKind: "directory", TargetID: req.SpaceID,
-			AuthVersion: space.AuthVersion, DirectorySeq: space.DirectorySeq,
-			CorrelationID: req.RequestID,
+			AuthVersion: av, DirectorySeq: ds, CorrelationID: req.RequestID,
 		}
 		_, derr, aerr := s.failAudit(ctx, tx, rec, code)
 		return nil, derr, aerr
 	}
-	if req.SpaceID != space.SpaceID || req.SignerKind != domain.SignerKindNode ||
-		req.TargetService != domain.TargetServiceControl || req.RequestKind != wantKind ||
-		req.SignerID == "" || req.RequestID == "" {
-		_, derr, aerr := deny(domain.CodeInvalidReadRequest)
-		return nil, nil, derr, aerr
-	}
-	node, err := loadNodeByID(ctx, tx, req.SignerID)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	if node == nil {
-		_, derr, aerr := deny(domain.CodeMembershipNotActive)
-		return nil, nil, derr, aerr
-	}
-	if err := domain.VerifyReadRequest(ed25519.PublicKey(node.Ed25519Public), req); err != nil {
-		code := domain.CodeInvalidReadRequest
-		if de, ok := domain.AsError(err); ok {
-			code = de.Code
-		}
-		_, derr, aerr := deny(code)
-		return nil, nil, derr, aerr
-	}
-	if node.Status == domain.StatusRevoked {
-		_, derr, aerr := deny(domain.CodeNodeRevoked)
-		return nil, nil, derr, aerr
-	}
-	if node.Status != domain.StatusActive {
-		_, derr, aerr := deny(domain.CodeMembershipNotActive)
-		return nil, nil, derr, aerr
-	}
-	if now > req.ExpiresAt || now+maxClockSkewMs < req.IssuedAt {
-		_, derr, aerr := deny(domain.CodeReadExpired)
-		return nil, nil, derr, aerr
-	}
-	return space, node, nil, nil
+	return space, nil, nil
 }
 
 func (s *Service) GetDirectorySnapshot(ctx context.Context, req domain.ReadRequest) (*domain.SignedSnapshot, error) {
@@ -194,7 +237,7 @@ func (s *Service) GetDirectorySnapshot(ctx context.Context, req domain.ReadReque
 	var out *domain.SignedSnapshot
 	err := s.runOp(ctx, action, func(tx *sql.Tx) (bool, *domain.Error, error) {
 		now := domain.NowMillis(s.clock)
-		space, _, derr, txerr := s.verifyNodeRead(ctx, tx, req, domain.RequestKindDirectorySnapshot, action, now)
+		space, derr, txerr := s.verifyDirectoryRead(ctx, tx, req, domain.RequestKindDirectorySnapshot, action, now)
 		if txerr != nil {
 			return false, nil, txerr
 		}
@@ -244,7 +287,7 @@ func (s *Service) recordReadDenial(ctx context.Context, req domain.ReadRequest, 
 			ds = space.DirectorySeq
 		}
 		rec := auditRecord{
-			At: now, SpaceID: spaceID, ActorKind: "node", ActorID: req.SignerID,
+			At: now, SpaceID: spaceID, ActorKind: readActorKind(req), ActorID: req.SignerID,
 			Action: action, TargetKind: "directory", TargetID: req.SpaceID,
 			AuthVersion: av, DirectorySeq: ds, CorrelationID: req.RequestID,
 		}
@@ -261,40 +304,9 @@ func (s *Service) watchWake(ctx context.Context, req domain.ReadRequest, action 
 		if err != nil {
 			return err
 		}
-		if space == nil {
-			denialCode = domain.CodeSpaceNotInitialized
-			return nil
-		}
-		if req.SpaceID != space.SpaceID {
-			denialCode = domain.CodeInvalidReadRequest
-			return nil
-		}
-		node, err := loadNodeByID(ctx, tx, req.SignerID)
-		if err != nil {
+		denialCode, err = validateDirectoryRead(ctx, tx, space, req, domain.RequestKindWatchDirectory, now)
+		if err != nil || denialCode != "" {
 			return err
-		}
-		if node == nil {
-			denialCode = domain.CodeMembershipNotActive
-			return nil
-		}
-		if node.Status == domain.StatusRevoked {
-			denialCode = domain.CodeNodeRevoked
-			return nil
-		}
-		if node.Status != domain.StatusActive {
-			denialCode = domain.CodeMembershipNotActive
-			return nil
-		}
-		if err := domain.VerifyReadRequest(ed25519.PublicKey(node.Ed25519Public), req); err != nil {
-			denialCode = domain.CodeInvalidReadRequest
-			if de, ok := domain.AsError(err); ok {
-				denialCode = de.Code
-			}
-			return nil
-		}
-		if now > req.ExpiresAt || now+maxClockSkewMs < req.IssuedAt {
-			denialCode = domain.CodeReadExpired
-			return nil
 		}
 		latest, err := loadLatestSnapshot(ctx, tx)
 		if err != nil {
@@ -333,7 +345,7 @@ func (s *Service) WatchDirectoryVersion(ctx context.Context, req domain.ReadRequ
 	var initial domain.DirectoryVersion
 	err := s.runOp(ctx, action, func(tx *sql.Tx) (bool, *domain.Error, error) {
 		now := domain.NowMillis(s.clock)
-		_, _, derr, txerr := s.verifyNodeRead(ctx, tx, req, domain.RequestKindWatchDirectory, action, now)
+		_, derr, txerr := s.verifyDirectoryRead(ctx, tx, req, domain.RequestKindWatchDirectory, action, now)
 		if txerr != nil {
 			return false, nil, txerr
 		}

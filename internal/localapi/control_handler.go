@@ -169,6 +169,27 @@ func (h *ControlHandler) RevokeNode(ctx context.Context, req *connect.Request[le
 	}), nil
 }
 
+func (h *ControlHandler) UpdateNodeEndpoints(ctx context.Context, req *connect.Request[lemonadev1.UpdateNodeEndpointsRequest]) (*connect.Response[lemonadev1.UpdateNodeEndpointsResponse], error) {
+	m := req.Msg
+	endpoints := make([]domain.EndpointHint, 0, len(m.GetEndpoints()))
+	for _, ep := range m.GetEndpoints() {
+		endpoints = append(endpoints, domain.EndpointHint{Kind: ep.GetKind(), Address: ep.GetAddress()})
+	}
+	res, err := h.svc.UpdateNodeEndpoints(ctx, control.UpdateNodeEndpointsRequest{
+		SpaceID: m.GetSpaceId(), NodeID: m.GetNodeId(), OpID: m.GetOpId(),
+		Endpoints: endpoints, Nonce: m.GetNonce(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.UpdateNodeEndpointsResponse{
+		NodeId: res.NodeID, SpaceId: res.SpaceID, AuthVersion: res.AuthVersion,
+		DirectorySeq: res.DirectorySeq, AppliedDirectorySeq: res.AppliedDirectorySeq,
+		Replayed: res.Replayed, Snapshot: SignedSnapshotToProto(res.Snapshot),
+	}), nil
+}
+
 func (h *ControlHandler) GetDirectorySnapshot(ctx context.Context, req *connect.Request[lemonadev1.GetDirectorySnapshotRequest]) (*connect.Response[lemonadev1.GetDirectorySnapshotResponse], error) {
 	snap, err := h.svc.GetDirectorySnapshot(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()))
 	if err != nil {

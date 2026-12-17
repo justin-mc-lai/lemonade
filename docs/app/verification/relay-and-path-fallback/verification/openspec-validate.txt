@@ -1,0 +1,4 @@
+$ openspec validate relay-and-path-fallback --strict
+Change 'relay-and-path-fallback' is valid
+ℹ [INFO] local-space-identity/spec.md: Archive would refuse this delta: local-space-identity: target spec does not exist; only ADDED requirements are allowed for new specs. MODIFIED and RENAMED operations require an existing spec.
+exit=0

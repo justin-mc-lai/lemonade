@@ -1,0 +1,23 @@
+$ GOPROXY=off go test -race -count=1 ./...
+?   	github.com/lemonade-app/lemonade/cmd/lemonade	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-control	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-daemon	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-relay	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/adapter	3.014s
+ok  	github.com/lemonade-app/lemonade/internal/approval	3.820s
+ok  	github.com/lemonade-app/lemonade/internal/client	4.520s
+ok  	github.com/lemonade-app/lemonade/internal/command	3.802s
+ok  	github.com/lemonade-app/lemonade/internal/control	8.092s
+ok  	github.com/lemonade-app/lemonade/internal/discovery	5.314s
+ok  	github.com/lemonade-app/lemonade/internal/domain	5.777s
+ok  	github.com/lemonade-app/lemonade/internal/eventstore	6.664s
+ok  	github.com/lemonade-app/lemonade/internal/keystore	6.788s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	8.245s
+ok  	github.com/lemonade-app/lemonade/internal/protocol	5.769s
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1	[no test files]
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/runtime	11.090s
+ok  	github.com/lemonade-app/lemonade/internal/store	5.997s
+ok  	github.com/lemonade-app/lemonade/internal/transport	16.588s
+ok  	github.com/lemonade-app/lemonade/tests/e2e	50.133s
+exit=0

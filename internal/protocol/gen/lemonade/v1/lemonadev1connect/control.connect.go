@@ -60,6 +60,9 @@ const (
 	// ControlServiceRevokeNodeProcedure is the fully-qualified name of the ControlService's RevokeNode
 	// RPC.
 	ControlServiceRevokeNodeProcedure = "/lemonade.v1.ControlService/RevokeNode"
+	// ControlServiceUpdateNodeEndpointsProcedure is the fully-qualified name of the ControlService's
+	// UpdateNodeEndpoints RPC.
+	ControlServiceUpdateNodeEndpointsProcedure = "/lemonade.v1.ControlService/UpdateNodeEndpoints"
 	// ControlServiceGetDirectorySnapshotProcedure is the fully-qualified name of the ControlService's
 	// GetDirectorySnapshot RPC.
 	ControlServiceGetDirectorySnapshotProcedure = "/lemonade.v1.ControlService/GetDirectorySnapshot"
@@ -79,6 +82,7 @@ type ControlServiceClient interface {
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
 	RegisterNode(context.Context, *connect.Request[v1.RegisterNodeRequest]) (*connect.Response[v1.RegisterNodeResponse], error)
 	RevokeNode(context.Context, *connect.Request[v1.RevokeNodeRequest]) (*connect.Response[v1.RevokeNodeResponse], error)
+	UpdateNodeEndpoints(context.Context, *connect.Request[v1.UpdateNodeEndpointsRequest]) (*connect.Response[v1.UpdateNodeEndpointsResponse], error)
 	GetDirectorySnapshot(context.Context, *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error)
 	WatchDirectoryVersion(context.Context, *connect.Request[v1.WatchDirectoryVersionRequest]) (*connect.ServerStreamForClient[v1.WatchDirectoryVersionResponse], error)
 }
@@ -148,6 +152,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("RevokeNode")),
 			connect.WithClientOptions(opts...),
 		),
+		updateNodeEndpoints: connect.NewClient[v1.UpdateNodeEndpointsRequest, v1.UpdateNodeEndpointsResponse](
+			httpClient,
+			baseURL+ControlServiceUpdateNodeEndpointsProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("UpdateNodeEndpoints")),
+			connect.WithClientOptions(opts...),
+		),
 		getDirectorySnapshot: connect.NewClient[v1.GetDirectorySnapshotRequest, v1.GetDirectorySnapshotResponse](
 			httpClient,
 			baseURL+ControlServiceGetDirectorySnapshotProcedure,
@@ -174,6 +184,7 @@ type controlServiceClient struct {
 	revokeDevice              *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
 	registerNode              *connect.Client[v1.RegisterNodeRequest, v1.RegisterNodeResponse]
 	revokeNode                *connect.Client[v1.RevokeNodeRequest, v1.RevokeNodeResponse]
+	updateNodeEndpoints       *connect.Client[v1.UpdateNodeEndpointsRequest, v1.UpdateNodeEndpointsResponse]
 	getDirectorySnapshot      *connect.Client[v1.GetDirectorySnapshotRequest, v1.GetDirectorySnapshotResponse]
 	watchDirectoryVersion     *connect.Client[v1.WatchDirectoryVersionRequest, v1.WatchDirectoryVersionResponse]
 }
@@ -223,6 +234,11 @@ func (c *controlServiceClient) RevokeNode(ctx context.Context, req *connect.Requ
 	return c.revokeNode.CallUnary(ctx, req)
 }
 
+// UpdateNodeEndpoints calls lemonade.v1.ControlService.UpdateNodeEndpoints.
+func (c *controlServiceClient) UpdateNodeEndpoints(ctx context.Context, req *connect.Request[v1.UpdateNodeEndpointsRequest]) (*connect.Response[v1.UpdateNodeEndpointsResponse], error) {
+	return c.updateNodeEndpoints.CallUnary(ctx, req)
+}
+
 // GetDirectorySnapshot calls lemonade.v1.ControlService.GetDirectorySnapshot.
 func (c *controlServiceClient) GetDirectorySnapshot(ctx context.Context, req *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error) {
 	return c.getDirectorySnapshot.CallUnary(ctx, req)
@@ -244,6 +260,7 @@ type ControlServiceHandler interface {
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
 	RegisterNode(context.Context, *connect.Request[v1.RegisterNodeRequest]) (*connect.Response[v1.RegisterNodeResponse], error)
 	RevokeNode(context.Context, *connect.Request[v1.RevokeNodeRequest]) (*connect.Response[v1.RevokeNodeResponse], error)
+	UpdateNodeEndpoints(context.Context, *connect.Request[v1.UpdateNodeEndpointsRequest]) (*connect.Response[v1.UpdateNodeEndpointsResponse], error)
 	GetDirectorySnapshot(context.Context, *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error)
 	WatchDirectoryVersion(context.Context, *connect.Request[v1.WatchDirectoryVersionRequest], *connect.ServerStream[v1.WatchDirectoryVersionResponse]) error
 }
@@ -309,6 +326,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("RevokeNode")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceUpdateNodeEndpointsHandler := connect.NewUnaryHandler(
+		ControlServiceUpdateNodeEndpointsProcedure,
+		svc.UpdateNodeEndpoints,
+		connect.WithSchema(controlServiceMethods.ByName("UpdateNodeEndpoints")),
+		connect.WithHandlerOptions(opts...),
+	)
 	controlServiceGetDirectorySnapshotHandler := connect.NewUnaryHandler(
 		ControlServiceGetDirectorySnapshotProcedure,
 		svc.GetDirectorySnapshot,
@@ -341,6 +364,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceRegisterNodeHandler.ServeHTTP(w, r)
 		case ControlServiceRevokeNodeProcedure:
 			controlServiceRevokeNodeHandler.ServeHTTP(w, r)
+		case ControlServiceUpdateNodeEndpointsProcedure:
+			controlServiceUpdateNodeEndpointsHandler.ServeHTTP(w, r)
 		case ControlServiceGetDirectorySnapshotProcedure:
 			controlServiceGetDirectorySnapshotHandler.ServeHTTP(w, r)
 		case ControlServiceWatchDirectoryVersionProcedure:
@@ -388,6 +413,10 @@ func (UnimplementedControlServiceHandler) RegisterNode(context.Context, *connect
 
 func (UnimplementedControlServiceHandler) RevokeNode(context.Context, *connect.Request[v1.RevokeNodeRequest]) (*connect.Response[v1.RevokeNodeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.RevokeNode is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) UpdateNodeEndpoints(context.Context, *connect.Request[v1.UpdateNodeEndpointsRequest]) (*connect.Response[v1.UpdateNodeEndpointsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.UpdateNodeEndpoints is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) GetDirectorySnapshot(context.Context, *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error) {

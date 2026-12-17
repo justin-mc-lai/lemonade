@@ -48,6 +48,7 @@ func TestMain(m *testing.M) {
 	for name, pkg := range map[string]string{
 		"lemonade-control": "./cmd/lemonade-control",
 		"lemonade-daemon":  "./cmd/lemonade-daemon",
+		"lemonade-relay":   "./cmd/lemonade-relay",
 		"lemonade":         "./cmd/lemonade",
 	} {
 		cmd := exec.Command("go", "build", "-o", filepath.Join(dir, name), pkg)

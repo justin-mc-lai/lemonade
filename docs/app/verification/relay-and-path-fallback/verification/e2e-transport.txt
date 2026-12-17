@@ -1,0 +1,16 @@
+$ go test -race -count=1 -v -timeout 300s -run '^TestE2ETransport' ./tests/e2e/
+=== RUN   TestE2ETransportDiscovery
+--- PASS: TestE2ETransportDiscovery (15.12s)
+=== RUN   TestE2ETransportLongLived
+--- PASS: TestE2ETransportLongLived (4.91s)
+=== RUN   TestE2ETransportRevocation
+--- PASS: TestE2ETransportRevocation (4.89s)
+=== RUN   TestE2ETransportSecrets
+--- PASS: TestE2ETransportSecrets (0.35s)
+=== RUN   TestE2ETransport
+    transport_test.go:155: lemonade-relay exit=2 output=""
+    transport_test.go:158: lemonade-relay exit=2 output=""
+--- PASS: TestE2ETransport (4.81s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	36.890s
+exit=0

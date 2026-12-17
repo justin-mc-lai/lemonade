@@ -16,6 +16,7 @@ service ControlService {
   rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
   rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeResponse);
   rpc RevokeNode(RevokeNodeRequest) returns (RevokeNodeResponse);
+  rpc UpdateNodeEndpoints(UpdateNodeEndpointsRequest) returns (UpdateNodeEndpointsResponse);
   rpc GetDirectorySnapshot(GetDirectorySnapshotRequest) returns (GetDirectorySnapshotResponse);
   rpc WatchDirectoryVersion(WatchDirectoryVersionRequest) returns (stream WatchDirectoryVersionResponse);
 }
@@ -189,6 +190,32 @@ message RevokeNodeResponse {
   string status = 2;
   uint64 auth_version = 3;
   uint64 directory_seq = 4;
+}
+
+message EndpointHint {
+  string kind = 1;
+  string address = 2;
+}
+
+message UpdateNodeEndpointsRequest {
+  string space_id = 1;
+  string node_id = 2;
+  string op_id = 3;
+  repeated EndpointHint endpoints = 4;
+  string nonce = 5;
+  int64 issued_at = 6;
+  int64 expires_at = 7;
+  bytes signature = 8;
+}
+
+message UpdateNodeEndpointsResponse {
+  string node_id = 1;
+  string space_id = 2;
+  uint64 auth_version = 3;
+  uint64 directory_seq = 4;
+  uint64 applied_directory_seq = 5;
+  bool replayed = 6;
+  SignedDirectorySnapshot snapshot = 7;
 }
 
 message GetDirectorySnapshotRequest {

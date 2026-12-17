@@ -28,7 +28,8 @@ func ToConnectError(err error) error {
 	code := connect.CodeInternal
 	switch de.Code {
 	case domain.CodeInvalidSignature, domain.CodeInvalidReadRequest, domain.CodeReadExpired,
-		domain.CodeRequestExpired, domain.CodeUnauthenticated, domain.CodeInvalidPayload:
+		domain.CodeRequestExpired, domain.CodeUnauthenticated, domain.CodeInvalidPayload,
+		domain.CodeCredentialExpired:
 		code = connect.CodeUnauthenticated
 	case domain.CodeMembershipNotActive, domain.CodeMembershipRevoked, domain.CodeRoleDenied,
 		domain.CodeNodeOutOfScope, domain.CodeForbidden:
@@ -45,7 +46,8 @@ func ToConnectError(err error) error {
 		code = connect.CodeFailedPrecondition
 	case domain.CodeUnsupportedCapability:
 		code = connect.CodeUnimplemented
-	case domain.CodeAuthorizationUnavailable, domain.CodeSpaceNotInitialized:
+	case domain.CodeAuthorizationUnavailable, domain.CodeSpaceNotInitialized,
+		domain.CodePathUnavailable, domain.CodeRelayUnavailable:
 		code = connect.CodeUnavailable
 	case domain.CodeSlowConsumer:
 		code = connect.CodeResourceExhausted

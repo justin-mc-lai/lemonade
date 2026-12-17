@@ -1,0 +1,59 @@
+$ go build -o /tmp/lemonade-change2-smoke/bin/{lemonade,lemonade-control,lemonade-daemon,lemonade-relay} ./cmd/...
+total 132120
+drwxr-xr-x@ 6 hainagou-laikunqi  wheel       192 Dec 17 19:13 .
+drwxr-xr-x@ 6 hainagou-laikunqi  wheel       192 Dec 17 19:13 ..
+-rwxr-xr-x@ 1 hainagou-laikunqi  staff  13338194 Dec 17 19:13 lemonade
+-rwxr-xr-x@ 1 hainagou-laikunqi  staff  20370098 Dec 17 19:13 lemonade-control
+-rwxr-xr-x@ 1 hainagou-laikunqi  staff  23224850 Dec 17 19:13 lemonade-daemon
+-rwxr-xr-x@ 1 hainagou-laikunqi  staff  10701490 Dec 17 19:13 lemonade-relay
+/tmp/lemonade-change2-smoke/pki/relay.crt: OK
+control_socket=srw------- /tmp/lemonade-change2-smoke/control.sock
+init={
+  "auth_version": 1,
+  "authority_fingerprint": "715e22d9a474a85ab1633066f257fb6a7a0a46aa421e484257936a0568bb271a",
+  "authority_public_key": "cb0adf288a401ad18f2535772e8b99bd8818d9cf69641b3bce98d1817435c48a",
+  "directory_seq": 1,
+  "space_id": "space_01ma1va2ts4m7ct2mzv379n906"
+}
+register={
+  "auth_version": 2,
+  "authority_fingerprint": "715e22d9a474a85ab1633066f257fb6a7a0a46aa421e484257936a0568bb271a",
+  "authority_public_key": "cb0adf288a401ad18f2535772e8b99bd8818d9cf69641b3bce98d1817435c48a",
+  "directory_seq": 2,
+  "node_id": "node_home",
+  "space_id": "space_01ma1va2ts4m7ct2mzv379n906"
+}
+relay_health_before={"ok":true,"tunnels":0,"streams":0}
+relay_health_after={"ok":true,"tunnels":1,"streams":0}
+node_socket=srw------- /tmp/lemonade-change2-smoke/node.sock
+node_keys_dir_mode=drwx------
+snapshot={
+  "auth_version": 2,
+  "digest": "25b9250ccc9fe1f7df6456c27432b471ba46d2d381b28202fec13c1976512d54",
+  "directory_seq": 3,
+  "issued_at": 1797506011534,
+  "valid_until": 1797765211534
+}
+--- lsof listeners
+control tcp listeners: 0
+daemon tcp listeners:
+COMMAND     PID              USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+lemonade- 38466 hainagou-laikunqi   13u  IPv4 0x947c759242321c51      0t0  TCP 127.0.0.1:18443 (LISTEN)
+relay tcp listeners:
+COMMAND     PID              USER   FD   TYPE             DEVICE SIZE/OFF NODE NAME
+lemonade- 38441 hainagou-laikunqi    3u  IPv4 0x892dec8f3ae4c760      0t0  TCP 127.0.0.1:19443 (LISTEN)
+control_db=/tmp/lemonade-change2-smoke/control/control.db
+node_db=/tmp/lemonade-change2-smoke/node/node.db
+--- control.log
+{"time":"2026-12-17T19:13:29.409326+08:00","level":"INFO","msg":"control_listening","socket":"/tmp/lemonade-change2-smoke/control.sock"}
+{"time":"2026-12-17T19:13:29.947341+08:00","level":"INFO","msg":"control","action":"initialize_space","result":"ok","code":""}
+{"time":"2026-12-17T19:13:30.037205+08:00","level":"INFO","msg":"control","action":"register_node","result":"ok","code":""}
+{"time":"2026-12-17T19:13:31.532037+08:00","level":"INFO","msg":"control","action":"get_directory_snapshot","result":"ok","code":""}
+{"time":"2026-12-17T19:13:31.53461+08:00","level":"INFO","msg":"control","action":"update_node_endpoints","result":"ok","code":""}
+{"time":"2026-12-17T19:13:31.606504+08:00","level":"INFO","msg":"control","action":"get_directory_snapshot","result":"ok","code":""}
+--- relay.log
+{"time":"2026-12-17T19:13:30.753957+08:00","level":"INFO","msg":"relay_listening","listen":"127.0.0.1:19443"}
+{"time":"2026-12-17T19:13:31.536732+08:00","level":"INFO","msg":"relay tunnel connected","node_id":"node_home"}
+--- node.log
+{"time":"2026-12-17T19:13:31.533959+08:00","level":"INFO","msg":"direct_listening","kind":"lan","address":"127.0.0.1:18443"}
+{"time":"2026-12-17T19:13:31.534859+08:00","level":"INFO","msg":"node_listening","socket":"/tmp/lemonade-change2-smoke/node.sock"}

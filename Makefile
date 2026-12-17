@@ -18,5 +18,9 @@ build:
 	$(GO) build ./...
 
 verify: test vet build
-	openspec validate core-protocol-and-edge-skeleton --strict
+	@for dir in openspec/changes/*/; do \
+		[ -f "$$dir/proposal.md" ] || continue; \
+		name=$$(basename $$dir); \
+		openspec validate $$name --strict || exit 1; \
+	done
 	python3 scripts/openspec_gate.py --repo .

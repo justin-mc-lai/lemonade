@@ -1605,6 +1605,250 @@ func (x *RevokeNodeResponse) GetDirectorySeq() uint64 {
 	return 0
 }
 
+type EndpointHint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EndpointHint) Reset() {
+	*x = EndpointHint{}
+	mi := &file_lemonade_v1_control_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EndpointHint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EndpointHint) ProtoMessage() {}
+
+func (x *EndpointHint) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_control_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EndpointHint.ProtoReflect.Descriptor instead.
+func (*EndpointHint) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *EndpointHint) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *EndpointHint) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+type UpdateNodeEndpointsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpaceId       string                 `protobuf:"bytes,1,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	NodeId        string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	OpId          string                 `protobuf:"bytes,3,opt,name=op_id,json=opId,proto3" json:"op_id,omitempty"`
+	Endpoints     []*EndpointHint        `protobuf:"bytes,4,rep,name=endpoints,proto3" json:"endpoints,omitempty"`
+	Nonce         string                 `protobuf:"bytes,5,opt,name=nonce,proto3" json:"nonce,omitempty"`
+	IssuedAt      int64                  `protobuf:"varint,6,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,7,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	Signature     []byte                 `protobuf:"bytes,8,opt,name=signature,proto3" json:"signature,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateNodeEndpointsRequest) Reset() {
+	*x = UpdateNodeEndpointsRequest{}
+	mi := &file_lemonade_v1_control_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateNodeEndpointsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateNodeEndpointsRequest) ProtoMessage() {}
+
+func (x *UpdateNodeEndpointsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_control_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateNodeEndpointsRequest.ProtoReflect.Descriptor instead.
+func (*UpdateNodeEndpointsRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *UpdateNodeEndpointsRequest) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *UpdateNodeEndpointsRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *UpdateNodeEndpointsRequest) GetOpId() string {
+	if x != nil {
+		return x.OpId
+	}
+	return ""
+}
+
+func (x *UpdateNodeEndpointsRequest) GetEndpoints() []*EndpointHint {
+	if x != nil {
+		return x.Endpoints
+	}
+	return nil
+}
+
+func (x *UpdateNodeEndpointsRequest) GetNonce() string {
+	if x != nil {
+		return x.Nonce
+	}
+	return ""
+}
+
+func (x *UpdateNodeEndpointsRequest) GetIssuedAt() int64 {
+	if x != nil {
+		return x.IssuedAt
+	}
+	return 0
+}
+
+func (x *UpdateNodeEndpointsRequest) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
+func (x *UpdateNodeEndpointsRequest) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+type UpdateNodeEndpointsResponse struct {
+	state               protoimpl.MessageState   `protogen:"open.v1"`
+	NodeId              string                   `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	SpaceId             string                   `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	AuthVersion         uint64                   `protobuf:"varint,3,opt,name=auth_version,json=authVersion,proto3" json:"auth_version,omitempty"`
+	DirectorySeq        uint64                   `protobuf:"varint,4,opt,name=directory_seq,json=directorySeq,proto3" json:"directory_seq,omitempty"`
+	AppliedDirectorySeq uint64                   `protobuf:"varint,5,opt,name=applied_directory_seq,json=appliedDirectorySeq,proto3" json:"applied_directory_seq,omitempty"`
+	Replayed            bool                     `protobuf:"varint,6,opt,name=replayed,proto3" json:"replayed,omitempty"`
+	Snapshot            *SignedDirectorySnapshot `protobuf:"bytes,7,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *UpdateNodeEndpointsResponse) Reset() {
+	*x = UpdateNodeEndpointsResponse{}
+	mi := &file_lemonade_v1_control_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateNodeEndpointsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateNodeEndpointsResponse) ProtoMessage() {}
+
+func (x *UpdateNodeEndpointsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_control_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateNodeEndpointsResponse.ProtoReflect.Descriptor instead.
+func (*UpdateNodeEndpointsResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *UpdateNodeEndpointsResponse) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *UpdateNodeEndpointsResponse) GetSpaceId() string {
+	if x != nil {
+		return x.SpaceId
+	}
+	return ""
+}
+
+func (x *UpdateNodeEndpointsResponse) GetAuthVersion() uint64 {
+	if x != nil {
+		return x.AuthVersion
+	}
+	return 0
+}
+
+func (x *UpdateNodeEndpointsResponse) GetDirectorySeq() uint64 {
+	if x != nil {
+		return x.DirectorySeq
+	}
+	return 0
+}
+
+func (x *UpdateNodeEndpointsResponse) GetAppliedDirectorySeq() uint64 {
+	if x != nil {
+		return x.AppliedDirectorySeq
+	}
+	return 0
+}
+
+func (x *UpdateNodeEndpointsResponse) GetReplayed() bool {
+	if x != nil {
+		return x.Replayed
+	}
+	return false
+}
+
+func (x *UpdateNodeEndpointsResponse) GetSnapshot() *SignedDirectorySnapshot {
+	if x != nil {
+		return x.Snapshot
+	}
+	return nil
+}
+
 type GetDirectorySnapshotRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ReadRequest   *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
@@ -1614,7 +1858,7 @@ type GetDirectorySnapshotRequest struct {
 
 func (x *GetDirectorySnapshotRequest) Reset() {
 	*x = GetDirectorySnapshotRequest{}
-	mi := &file_lemonade_v1_control_proto_msgTypes[18]
+	mi := &file_lemonade_v1_control_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1626,7 +1870,7 @@ func (x *GetDirectorySnapshotRequest) String() string {
 func (*GetDirectorySnapshotRequest) ProtoMessage() {}
 
 func (x *GetDirectorySnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lemonade_v1_control_proto_msgTypes[18]
+	mi := &file_lemonade_v1_control_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1639,7 +1883,7 @@ func (x *GetDirectorySnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDirectorySnapshotRequest.ProtoReflect.Descriptor instead.
 func (*GetDirectorySnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{18}
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetDirectorySnapshotRequest) GetReadRequest() *ReadRequest {
@@ -1658,7 +1902,7 @@ type GetDirectorySnapshotResponse struct {
 
 func (x *GetDirectorySnapshotResponse) Reset() {
 	*x = GetDirectorySnapshotResponse{}
-	mi := &file_lemonade_v1_control_proto_msgTypes[19]
+	mi := &file_lemonade_v1_control_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +1914,7 @@ func (x *GetDirectorySnapshotResponse) String() string {
 func (*GetDirectorySnapshotResponse) ProtoMessage() {}
 
 func (x *GetDirectorySnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lemonade_v1_control_proto_msgTypes[19]
+	mi := &file_lemonade_v1_control_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +1927,7 @@ func (x *GetDirectorySnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDirectorySnapshotResponse.ProtoReflect.Descriptor instead.
 func (*GetDirectorySnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{19}
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetDirectorySnapshotResponse) GetSnapshot() *SignedDirectorySnapshot {
@@ -1702,7 +1946,7 @@ type WatchDirectoryVersionRequest struct {
 
 func (x *WatchDirectoryVersionRequest) Reset() {
 	*x = WatchDirectoryVersionRequest{}
-	mi := &file_lemonade_v1_control_proto_msgTypes[20]
+	mi := &file_lemonade_v1_control_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1714,7 +1958,7 @@ func (x *WatchDirectoryVersionRequest) String() string {
 func (*WatchDirectoryVersionRequest) ProtoMessage() {}
 
 func (x *WatchDirectoryVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_lemonade_v1_control_proto_msgTypes[20]
+	mi := &file_lemonade_v1_control_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1727,7 +1971,7 @@ func (x *WatchDirectoryVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDirectoryVersionRequest.ProtoReflect.Descriptor instead.
 func (*WatchDirectoryVersionRequest) Descriptor() ([]byte, []int) {
-	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{20}
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *WatchDirectoryVersionRequest) GetReadRequest() *ReadRequest {
@@ -1751,7 +1995,7 @@ type WatchDirectoryVersionResponse struct {
 
 func (x *WatchDirectoryVersionResponse) Reset() {
 	*x = WatchDirectoryVersionResponse{}
-	mi := &file_lemonade_v1_control_proto_msgTypes[21]
+	mi := &file_lemonade_v1_control_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1763,7 +2007,7 @@ func (x *WatchDirectoryVersionResponse) String() string {
 func (*WatchDirectoryVersionResponse) ProtoMessage() {}
 
 func (x *WatchDirectoryVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_lemonade_v1_control_proto_msgTypes[21]
+	mi := &file_lemonade_v1_control_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1776,7 +2020,7 @@ func (x *WatchDirectoryVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchDirectoryVersionResponse.ProtoReflect.Descriptor instead.
 func (*WatchDirectoryVersionResponse) Descriptor() ([]byte, []int) {
-	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{21}
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *WatchDirectoryVersionResponse) GetSpaceId() string {
@@ -1977,7 +2221,28 @@ const file_lemonade_v1_control_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12!\n" +
 	"\fauth_version\x18\x03 \x01(\x04R\vauthVersion\x12#\n" +
-	"\rdirectory_seq\x18\x04 \x01(\x04R\fdirectorySeq\"Z\n" +
+	"\rdirectory_seq\x18\x04 \x01(\x04R\fdirectorySeq\"<\n" +
+	"\fEndpointHint\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\x8e\x02\n" +
+	"\x1aUpdateNodeEndpointsRequest\x12\x19\n" +
+	"\bspace_id\x18\x01 \x01(\tR\aspaceId\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x13\n" +
+	"\x05op_id\x18\x03 \x01(\tR\x04opId\x127\n" +
+	"\tendpoints\x18\x04 \x03(\v2\x19.lemonade.v1.EndpointHintR\tendpoints\x12\x14\n" +
+	"\x05nonce\x18\x05 \x01(\tR\x05nonce\x12\x1b\n" +
+	"\tissued_at\x18\x06 \x01(\x03R\bissuedAt\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\a \x01(\x03R\texpiresAt\x12\x1c\n" +
+	"\tsignature\x18\b \x01(\fR\tsignature\"\xab\x02\n" +
+	"\x1bUpdateNodeEndpointsResponse\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x19\n" +
+	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12!\n" +
+	"\fauth_version\x18\x03 \x01(\x04R\vauthVersion\x12#\n" +
+	"\rdirectory_seq\x18\x04 \x01(\x04R\fdirectorySeq\x122\n" +
+	"\x15applied_directory_seq\x18\x05 \x01(\x04R\x13appliedDirectorySeq\x12\x1a\n" +
+	"\breplayed\x18\x06 \x01(\bR\breplayed\x12@\n" +
+	"\bsnapshot\x18\a \x01(\v2$.lemonade.v1.SignedDirectorySnapshotR\bsnapshot\"Z\n" +
 	"\x1bGetDirectorySnapshotRequest\x12;\n" +
 	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\"`\n" +
 	"\x1cGetDirectorySnapshotResponse\x12@\n" +
@@ -1991,7 +2256,7 @@ const file_lemonade_v1_control_proto_rawDesc = "" +
 	"\x06digest\x18\x04 \x01(\fR\x06digest\x12\x1b\n" +
 	"\tissued_at\x18\x05 \x01(\x03R\bissuedAt\x12\x1f\n" +
 	"\vvalid_until\x18\x06 \x01(\x03R\n" +
-	"validUntil2\xa2\b\n" +
+	"validUntil2\x8c\t\n" +
 	"\x0eControlService\x12\\\n" +
 	"\x0fInitializeSpace\x12#.lemonade.v1.InitializeSpaceRequest\x1a$.lemonade.v1.InitializeSpaceResponse\x12P\n" +
 	"\vIssueInvite\x12\x1f.lemonade.v1.IssueInviteRequest\x1a .lemonade.v1.IssueInviteResponse\x12P\n" +
@@ -2002,7 +2267,8 @@ const file_lemonade_v1_control_proto_rawDesc = "" +
 	"\fRevokeDevice\x12 .lemonade.v1.RevokeDeviceRequest\x1a!.lemonade.v1.RevokeDeviceResponse\x12S\n" +
 	"\fRegisterNode\x12 .lemonade.v1.RegisterNodeRequest\x1a!.lemonade.v1.RegisterNodeResponse\x12M\n" +
 	"\n" +
-	"RevokeNode\x12\x1e.lemonade.v1.RevokeNodeRequest\x1a\x1f.lemonade.v1.RevokeNodeResponse\x12k\n" +
+	"RevokeNode\x12\x1e.lemonade.v1.RevokeNodeRequest\x1a\x1f.lemonade.v1.RevokeNodeResponse\x12h\n" +
+	"\x13UpdateNodeEndpoints\x12'.lemonade.v1.UpdateNodeEndpointsRequest\x1a(.lemonade.v1.UpdateNodeEndpointsResponse\x12k\n" +
 	"\x14GetDirectorySnapshot\x12(.lemonade.v1.GetDirectorySnapshotRequest\x1a).lemonade.v1.GetDirectorySnapshotResponse\x12p\n" +
 	"\x15WatchDirectoryVersion\x12).lemonade.v1.WatchDirectoryVersionRequest\x1a*.lemonade.v1.WatchDirectoryVersionResponse0\x01BOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
 
@@ -2018,7 +2284,7 @@ func file_lemonade_v1_control_proto_rawDescGZIP() []byte {
 	return file_lemonade_v1_control_proto_rawDescData
 }
 
-var file_lemonade_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_lemonade_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_lemonade_v1_control_proto_goTypes = []any{
 	(*InitializeSpaceRequest)(nil),            // 0: lemonade.v1.InitializeSpaceRequest
 	(*InitializeSpaceResponse)(nil),           // 1: lemonade.v1.InitializeSpaceResponse
@@ -2038,54 +2304,61 @@ var file_lemonade_v1_control_proto_goTypes = []any{
 	(*RegisterNodeResponse)(nil),              // 15: lemonade.v1.RegisterNodeResponse
 	(*RevokeNodeRequest)(nil),                 // 16: lemonade.v1.RevokeNodeRequest
 	(*RevokeNodeResponse)(nil),                // 17: lemonade.v1.RevokeNodeResponse
-	(*GetDirectorySnapshotRequest)(nil),       // 18: lemonade.v1.GetDirectorySnapshotRequest
-	(*GetDirectorySnapshotResponse)(nil),      // 19: lemonade.v1.GetDirectorySnapshotResponse
-	(*WatchDirectoryVersionRequest)(nil),      // 20: lemonade.v1.WatchDirectoryVersionRequest
-	(*WatchDirectoryVersionResponse)(nil),     // 21: lemonade.v1.WatchDirectoryVersionResponse
-	(*DevicePublicKeys)(nil),                  // 22: lemonade.v1.DevicePublicKeys
-	(*NodeScope)(nil),                         // 23: lemonade.v1.NodeScope
-	(*SignedDirectorySnapshot)(nil),           // 24: lemonade.v1.SignedDirectorySnapshot
-	(*ReadRequest)(nil),                       // 25: lemonade.v1.ReadRequest
+	(*EndpointHint)(nil),                      // 18: lemonade.v1.EndpointHint
+	(*UpdateNodeEndpointsRequest)(nil),        // 19: lemonade.v1.UpdateNodeEndpointsRequest
+	(*UpdateNodeEndpointsResponse)(nil),       // 20: lemonade.v1.UpdateNodeEndpointsResponse
+	(*GetDirectorySnapshotRequest)(nil),       // 21: lemonade.v1.GetDirectorySnapshotRequest
+	(*GetDirectorySnapshotResponse)(nil),      // 22: lemonade.v1.GetDirectorySnapshotResponse
+	(*WatchDirectoryVersionRequest)(nil),      // 23: lemonade.v1.WatchDirectoryVersionRequest
+	(*WatchDirectoryVersionResponse)(nil),     // 24: lemonade.v1.WatchDirectoryVersionResponse
+	(*DevicePublicKeys)(nil),                  // 25: lemonade.v1.DevicePublicKeys
+	(*NodeScope)(nil),                         // 26: lemonade.v1.NodeScope
+	(*SignedDirectorySnapshot)(nil),           // 27: lemonade.v1.SignedDirectorySnapshot
+	(*ReadRequest)(nil),                       // 28: lemonade.v1.ReadRequest
 }
 var file_lemonade_v1_control_proto_depIdxs = []int32{
-	22, // 0: lemonade.v1.InitializeSpaceRequest.device:type_name -> lemonade.v1.DevicePublicKeys
-	23, // 1: lemonade.v1.IssueInviteRequest.node_scope:type_name -> lemonade.v1.NodeScope
-	23, // 2: lemonade.v1.IssueInviteResponse.node_scope:type_name -> lemonade.v1.NodeScope
-	22, // 3: lemonade.v1.ClaimInviteRequest.device:type_name -> lemonade.v1.DevicePublicKeys
-	23, // 4: lemonade.v1.ApproveInviteClaimResponse.node_scope:type_name -> lemonade.v1.NodeScope
-	23, // 5: lemonade.v1.UpdateDeviceAuthorizationRequest.node_scope:type_name -> lemonade.v1.NodeScope
-	23, // 6: lemonade.v1.UpdateDeviceAuthorizationResponse.node_scope:type_name -> lemonade.v1.NodeScope
-	24, // 7: lemonade.v1.RegisterNodeResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
-	25, // 8: lemonade.v1.GetDirectorySnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
-	24, // 9: lemonade.v1.GetDirectorySnapshotResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
-	25, // 10: lemonade.v1.WatchDirectoryVersionRequest.read_request:type_name -> lemonade.v1.ReadRequest
-	0,  // 11: lemonade.v1.ControlService.InitializeSpace:input_type -> lemonade.v1.InitializeSpaceRequest
-	2,  // 12: lemonade.v1.ControlService.IssueInvite:input_type -> lemonade.v1.IssueInviteRequest
-	4,  // 13: lemonade.v1.ControlService.ClaimInvite:input_type -> lemonade.v1.ClaimInviteRequest
-	6,  // 14: lemonade.v1.ControlService.ApproveInviteClaim:input_type -> lemonade.v1.ApproveInviteClaimRequest
-	8,  // 15: lemonade.v1.ControlService.RevokeInvite:input_type -> lemonade.v1.RevokeInviteRequest
-	10, // 16: lemonade.v1.ControlService.UpdateDeviceAuthorization:input_type -> lemonade.v1.UpdateDeviceAuthorizationRequest
-	12, // 17: lemonade.v1.ControlService.RevokeDevice:input_type -> lemonade.v1.RevokeDeviceRequest
-	14, // 18: lemonade.v1.ControlService.RegisterNode:input_type -> lemonade.v1.RegisterNodeRequest
-	16, // 19: lemonade.v1.ControlService.RevokeNode:input_type -> lemonade.v1.RevokeNodeRequest
-	18, // 20: lemonade.v1.ControlService.GetDirectorySnapshot:input_type -> lemonade.v1.GetDirectorySnapshotRequest
-	20, // 21: lemonade.v1.ControlService.WatchDirectoryVersion:input_type -> lemonade.v1.WatchDirectoryVersionRequest
-	1,  // 22: lemonade.v1.ControlService.InitializeSpace:output_type -> lemonade.v1.InitializeSpaceResponse
-	3,  // 23: lemonade.v1.ControlService.IssueInvite:output_type -> lemonade.v1.IssueInviteResponse
-	5,  // 24: lemonade.v1.ControlService.ClaimInvite:output_type -> lemonade.v1.ClaimInviteResponse
-	7,  // 25: lemonade.v1.ControlService.ApproveInviteClaim:output_type -> lemonade.v1.ApproveInviteClaimResponse
-	9,  // 26: lemonade.v1.ControlService.RevokeInvite:output_type -> lemonade.v1.RevokeInviteResponse
-	11, // 27: lemonade.v1.ControlService.UpdateDeviceAuthorization:output_type -> lemonade.v1.UpdateDeviceAuthorizationResponse
-	13, // 28: lemonade.v1.ControlService.RevokeDevice:output_type -> lemonade.v1.RevokeDeviceResponse
-	15, // 29: lemonade.v1.ControlService.RegisterNode:output_type -> lemonade.v1.RegisterNodeResponse
-	17, // 30: lemonade.v1.ControlService.RevokeNode:output_type -> lemonade.v1.RevokeNodeResponse
-	19, // 31: lemonade.v1.ControlService.GetDirectorySnapshot:output_type -> lemonade.v1.GetDirectorySnapshotResponse
-	21, // 32: lemonade.v1.ControlService.WatchDirectoryVersion:output_type -> lemonade.v1.WatchDirectoryVersionResponse
-	22, // [22:33] is the sub-list for method output_type
-	11, // [11:22] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	25, // 0: lemonade.v1.InitializeSpaceRequest.device:type_name -> lemonade.v1.DevicePublicKeys
+	26, // 1: lemonade.v1.IssueInviteRequest.node_scope:type_name -> lemonade.v1.NodeScope
+	26, // 2: lemonade.v1.IssueInviteResponse.node_scope:type_name -> lemonade.v1.NodeScope
+	25, // 3: lemonade.v1.ClaimInviteRequest.device:type_name -> lemonade.v1.DevicePublicKeys
+	26, // 4: lemonade.v1.ApproveInviteClaimResponse.node_scope:type_name -> lemonade.v1.NodeScope
+	26, // 5: lemonade.v1.UpdateDeviceAuthorizationRequest.node_scope:type_name -> lemonade.v1.NodeScope
+	26, // 6: lemonade.v1.UpdateDeviceAuthorizationResponse.node_scope:type_name -> lemonade.v1.NodeScope
+	27, // 7: lemonade.v1.RegisterNodeResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
+	18, // 8: lemonade.v1.UpdateNodeEndpointsRequest.endpoints:type_name -> lemonade.v1.EndpointHint
+	27, // 9: lemonade.v1.UpdateNodeEndpointsResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
+	28, // 10: lemonade.v1.GetDirectorySnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	27, // 11: lemonade.v1.GetDirectorySnapshotResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
+	28, // 12: lemonade.v1.WatchDirectoryVersionRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	0,  // 13: lemonade.v1.ControlService.InitializeSpace:input_type -> lemonade.v1.InitializeSpaceRequest
+	2,  // 14: lemonade.v1.ControlService.IssueInvite:input_type -> lemonade.v1.IssueInviteRequest
+	4,  // 15: lemonade.v1.ControlService.ClaimInvite:input_type -> lemonade.v1.ClaimInviteRequest
+	6,  // 16: lemonade.v1.ControlService.ApproveInviteClaim:input_type -> lemonade.v1.ApproveInviteClaimRequest
+	8,  // 17: lemonade.v1.ControlService.RevokeInvite:input_type -> lemonade.v1.RevokeInviteRequest
+	10, // 18: lemonade.v1.ControlService.UpdateDeviceAuthorization:input_type -> lemonade.v1.UpdateDeviceAuthorizationRequest
+	12, // 19: lemonade.v1.ControlService.RevokeDevice:input_type -> lemonade.v1.RevokeDeviceRequest
+	14, // 20: lemonade.v1.ControlService.RegisterNode:input_type -> lemonade.v1.RegisterNodeRequest
+	16, // 21: lemonade.v1.ControlService.RevokeNode:input_type -> lemonade.v1.RevokeNodeRequest
+	19, // 22: lemonade.v1.ControlService.UpdateNodeEndpoints:input_type -> lemonade.v1.UpdateNodeEndpointsRequest
+	21, // 23: lemonade.v1.ControlService.GetDirectorySnapshot:input_type -> lemonade.v1.GetDirectorySnapshotRequest
+	23, // 24: lemonade.v1.ControlService.WatchDirectoryVersion:input_type -> lemonade.v1.WatchDirectoryVersionRequest
+	1,  // 25: lemonade.v1.ControlService.InitializeSpace:output_type -> lemonade.v1.InitializeSpaceResponse
+	3,  // 26: lemonade.v1.ControlService.IssueInvite:output_type -> lemonade.v1.IssueInviteResponse
+	5,  // 27: lemonade.v1.ControlService.ClaimInvite:output_type -> lemonade.v1.ClaimInviteResponse
+	7,  // 28: lemonade.v1.ControlService.ApproveInviteClaim:output_type -> lemonade.v1.ApproveInviteClaimResponse
+	9,  // 29: lemonade.v1.ControlService.RevokeInvite:output_type -> lemonade.v1.RevokeInviteResponse
+	11, // 30: lemonade.v1.ControlService.UpdateDeviceAuthorization:output_type -> lemonade.v1.UpdateDeviceAuthorizationResponse
+	13, // 31: lemonade.v1.ControlService.RevokeDevice:output_type -> lemonade.v1.RevokeDeviceResponse
+	15, // 32: lemonade.v1.ControlService.RegisterNode:output_type -> lemonade.v1.RegisterNodeResponse
+	17, // 33: lemonade.v1.ControlService.RevokeNode:output_type -> lemonade.v1.RevokeNodeResponse
+	20, // 34: lemonade.v1.ControlService.UpdateNodeEndpoints:output_type -> lemonade.v1.UpdateNodeEndpointsResponse
+	22, // 35: lemonade.v1.ControlService.GetDirectorySnapshot:output_type -> lemonade.v1.GetDirectorySnapshotResponse
+	24, // 36: lemonade.v1.ControlService.WatchDirectoryVersion:output_type -> lemonade.v1.WatchDirectoryVersionResponse
+	25, // [25:37] is the sub-list for method output_type
+	13, // [13:25] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_lemonade_v1_control_proto_init() }
@@ -2100,7 +2373,7 @@ func file_lemonade_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lemonade_v1_control_proto_rawDesc), len(file_lemonade_v1_control_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

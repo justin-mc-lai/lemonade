@@ -14,6 +14,8 @@ const (
 	DomainReadRequest       = "lemonade.read-request.v1"
 	DomainApprovalInput     = "lemonade.approval-input.v1"
 	DomainDirectorySnapshot = "lemonade.directory-snapshot.v1"
+	DomainTransportAuth     = "lemonade.transport-auth.v1"
+	DomainNodeEndpoints     = "lemonade.node-endpoints.v1"
 )
 
 type DeviceEntry struct {
@@ -33,6 +35,7 @@ type NodeEntry struct {
 	Name             string
 	Status           string
 	RevokedAtVersion uint64
+	Endpoints        []EndpointHint
 }
 
 type DirectorySnapshot struct {
@@ -84,6 +87,14 @@ func deviceEntryValue(d DeviceEntry) Value {
 }
 
 func nodeEntryValue(n NodeEntry) Value {
+	endpoints := SortEndpointHints(n.Endpoints)
+	eps := make([]Value, 0, len(endpoints))
+	for _, ep := range endpoints {
+		eps = append(eps, StructValue(
+			F(1, TextValue(ep.Kind)),
+			F(2, TextValue(ep.Address)),
+		))
+	}
 	return StructValue(
 		F(1, TextValue(n.NodeID)),
 		F(2, BytesValue(n.Ed25519Public)),
@@ -91,6 +102,7 @@ func nodeEntryValue(n NodeEntry) Value {
 		F(4, TextValue(n.Name)),
 		F(5, TextValue(n.Status)),
 		F(6, U64Value(n.RevokedAtVersion)),
+		F(7, ListValue(eps...)),
 	)
 }
 
@@ -234,6 +246,32 @@ func decodeNodeEntry(v Value) (NodeEntry, error) {
 	}
 	if n.RevokedAtVersion, err = fieldU64(v, 6); err != nil {
 		return n, err
+	}
+	if epVal, ok := StructField(v, 7); ok {
+		if epVal.Kind != KindList {
+			return n, Err(CodeInvalidPayload)
+		}
+		for _, item := range epVal.List {
+			if item.Kind != KindStruct {
+				return n, Err(CodeInvalidPayload)
+			}
+			kind, err := FieldText(item, 1)
+			if err != nil {
+				return n, Err(CodeInvalidPayload)
+			}
+			addr, err := FieldText(item, 2)
+			if err != nil {
+				return n, Err(CodeInvalidPayload)
+			}
+			h := EndpointHint{Kind: kind, Address: addr}
+			if err := ValidateEndpointHint(h); err != nil {
+				return n, Err(CodeInvalidPayload)
+			}
+			n.Endpoints = append(n.Endpoints, h)
+		}
+		if err := ValidateEndpointHints(n.Endpoints); err != nil {
+			return n, Err(CodeInvalidPayload)
+		}
 	}
 	return n, nil
 }

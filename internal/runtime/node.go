@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/lemonade-app/lemonade/internal/adapter"
@@ -45,15 +46,18 @@ type Node struct {
 	hub   *eventstore.Hub
 	log   *slog.Logger
 
-	nodePriv ed25519.PrivateKey
-	nodePub  ed25519.PublicKey
+	nodePriv  ed25519.PrivateKey
+	nodePub   ed25519.PublicKey
+	nodeXPriv []byte
+	nodeXPub  []byte
 
-	mu           sync.Mutex
-	meta         nodeMeta
-	revokedKnown bool
-	closed       bool
-	subs         map[*subscription]struct{}
-	pendingAsync int
+	mu              sync.Mutex
+	meta            nodeMeta
+	revokedKnown    bool
+	closed          bool
+	subs            map[*subscription]struct{}
+	pendingAsync    int
+	lastChannelSync atomic.Int64
 
 	ctx       context.Context
 	cancel    context.CancelFunc
@@ -86,6 +90,9 @@ func defaultConfig(cfg Config) Config {
 	}
 	if cfg.SubscriptionWriteTimeout <= 0 {
 		cfg.SubscriptionWriteTimeout = 5 * time.Second
+	}
+	if cfg.ChannelSyncBudget <= 0 {
+		cfg.ChannelSyncBudget = 250 * time.Millisecond
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -123,23 +130,31 @@ func Open(ctx context.Context, cfg Config) (*Node, error) {
 		_ = db.Close()
 		return nil, domain.Err(domain.CodeInvalidKey)
 	}
-	if _, err := keys.GetOrCreate(ctx, cfg.NodeID, keystore.KindX25519); err != nil {
+	xPrivBytes, err := keys.GetOrCreate(ctx, cfg.NodeID, keystore.KindX25519)
+	if err != nil {
+		_ = db.Close()
+		return nil, err
+	}
+	xPub, err := domain.X25519Public(xPrivBytes)
+	if err != nil {
 		_ = db.Close()
 		return nil, err
 	}
 	priv := ed25519.PrivateKey(append([]byte(nil), privBytes...))
 	pub := append([]byte(nil), priv[32:]...)
 	n := &Node{
-		cfg:      cfg,
-		clock:    cfg.Clock,
-		db:       db,
-		keys:     keys,
-		fake:     adapter.NewFake(),
-		hub:      eventstore.NewHub(cfg.SubscriptionBuffer),
-		log:      cfg.Logger,
-		nodePriv: priv,
-		nodePub:  pub,
-		subs:     map[*subscription]struct{}{},
+		cfg:       cfg,
+		clock:     cfg.Clock,
+		db:        db,
+		keys:      keys,
+		fake:      adapter.NewFake(),
+		hub:       eventstore.NewHub(cfg.SubscriptionBuffer),
+		log:       cfg.Logger,
+		nodePriv:  priv,
+		nodePub:   pub,
+		nodeXPriv: append([]byte(nil), xPrivBytes...),
+		nodeXPub:  append([]byte(nil), xPub...),
+		subs:      map[*subscription]struct{}{},
 	}
 	n.ctx, n.cancel = context.WithCancel(context.Background())
 	if err := n.loadOrInitMeta(ctx); err != nil {

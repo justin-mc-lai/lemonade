@@ -128,7 +128,10 @@ CREATE TABLE directory_snapshots (
 `
 
 func controlMigrations() []store.Migration {
-	return []store.Migration{{Version: 1, Name: "control_init", SQL: controlSchema}}
+	return []store.Migration{
+		{Version: 1, Name: "control_init", SQL: controlSchema},
+		{Version: 2, Name: "node_endpoints", SQL: `ALTER TABLE nodes ADD COLUMN endpoints_json TEXT NOT NULL DEFAULT '[]'`},
+	}
 }
 
 func encodeScope(scope domain.NodeScope) (all int, ids string) {
@@ -237,6 +240,7 @@ type nodeRow struct {
 	RegistrationDigest     []byte
 	RegisteredAuthVersion  uint64
 	RegisteredDirectorySeq uint64
+	Endpoints              []domain.EndpointHint
 	CreatedAt              int64
 	UpdatedAt              int64
 }
@@ -415,23 +419,50 @@ func loadClaimByInvite(ctx context.Context, q queryer, inviteID string) (*claimR
 	return c, err
 }
 
+func encodeEndpointsJSON(endpoints []domain.EndpointHint) (string, error) {
+	if endpoints == nil {
+		endpoints = []domain.EndpointHint{}
+	}
+	b, err := json.Marshal(endpoints)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+func decodeEndpointsJSON(raw string) ([]domain.EndpointHint, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var out []domain.EndpointHint
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func scanNode(sc interface{ Scan(...any) error }) (*nodeRow, error) {
 	var n nodeRow
 	var rav, ravAuth, ravSeq int64
+	var endpointsJSON string
 	err := sc.Scan(&n.NodeID, &n.Ed25519Public, &n.X25519Public, &n.Name, &n.Status, &rav,
-		&n.RegisteredByDeviceID, &n.RegistrationDigest, &ravAuth, &ravSeq, &n.CreatedAt, &n.UpdatedAt)
+		&n.RegisteredByDeviceID, &n.RegistrationDigest, &ravAuth, &ravSeq, &endpointsJSON, &n.CreatedAt, &n.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	n.RevokedAtVersion = uint64(rav)
 	n.RegisteredAuthVersion = uint64(ravAuth)
 	n.RegisteredDirectorySeq = uint64(ravSeq)
+	n.Endpoints, err = decodeEndpointsJSON(endpointsJSON)
+	if err != nil {
+		return nil, err
+	}
 	return &n, nil
 }
 
 const nodeColumns = `node_id, ed25519_public, x25519_public, name, status, revoked_at_version,
 	registered_by_device_id, registration_digest, registered_auth_version, registered_directory_seq,
-	created_at, updated_at`
+	endpoints_json, created_at, updated_at`
 
 func loadNodeByID(ctx context.Context, q queryer, nodeID string) (*nodeRow, error) {
 	row := q.QueryRowContext(ctx, `SELECT `+nodeColumns+` FROM nodes WHERE node_id = ?`, nodeID)

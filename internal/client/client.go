@@ -2,6 +2,9 @@ package client
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
 	"net"
 	"net/http"
 	"time"
@@ -106,6 +109,14 @@ func (c *Control) RevokeNode(ctx context.Context, req *lemonadev1.RevokeNodeRequ
 	return res.Msg, nil
 }
 
+func (c *Control) UpdateNodeEndpoints(ctx context.Context, req *lemonadev1.UpdateNodeEndpointsRequest) (*lemonadev1.UpdateNodeEndpointsResponse, error) {
+	res, err := c.raw.UpdateNodeEndpoints(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
 func (c *Control) GetDirectorySnapshot(ctx context.Context, rr domain.ReadRequest) (*domain.SignedSnapshot, error) {
 	res, err := c.raw.GetDirectorySnapshot(ctx, connect.NewRequest(&lemonadev1.GetDirectorySnapshotRequest{ReadRequest: ReadRequestProto(rr)}))
 	if err != nil {
@@ -124,6 +135,10 @@ type Node struct {
 
 func DialNode(socketPath string) *Node {
 	return &Node{raw: lemonadev1connect.NewNodeServiceClient(UnixHTTPClient(socketPath), "http://localhost")}
+}
+
+func NewNodeFromRaw(raw lemonadev1connect.NodeServiceClient) *Node {
+	return &Node{raw: raw}
 }
 
 func (n *Node) Raw() lemonadev1connect.NodeServiceClient { return n.raw }
@@ -393,4 +408,28 @@ func (r *DirectoryReader) GetDirectorySnapshot(ctx context.Context, rr domain.Re
 		}
 	}
 	return r.Control.GetDirectorySnapshot(ctx, rr)
+}
+
+// SignedUpdateNodeEndpointsRequest builds a signed node endpoint update RPC.
+func (d *Identity) SignedUpdateNodeEndpointsRequest(spaceID, nodeID, opID string, endpoints []domain.EndpointHint, issuedAt, expiresAt int64) (*lemonadev1.UpdateNodeEndpointsRequest, error) {
+	nonceRaw := make([]byte, 16)
+	if _, err := rand.Read(nonceRaw); err != nil {
+		return nil, domain.Err(domain.CodeInternal)
+	}
+	u := domain.NodeEndpointUpdate{
+		SchemaVersion: 1, SpaceID: spaceID, NodeID: nodeID, OpID: opID,
+		Endpoints: append([]domain.EndpointHint(nil), endpoints...),
+		Nonce:     base64.RawURLEncoding.EncodeToString(nonceRaw), IssuedAt: issuedAt, ExpiresAt: expiresAt,
+	}
+	if err := domain.SignNodeEndpointUpdate(ed25519.PrivateKey(d.EdPriv), &u); err != nil {
+		return nil, err
+	}
+	protoEndpoints := make([]*lemonadev1.EndpointHint, 0, len(endpoints))
+	for _, ep := range endpoints {
+		protoEndpoints = append(protoEndpoints, &lemonadev1.EndpointHint{Kind: ep.Kind, Address: ep.Address})
+	}
+	return &lemonadev1.UpdateNodeEndpointsRequest{
+		SpaceId: spaceID, NodeId: nodeID, OpId: opID, Endpoints: protoEndpoints,
+		Nonce: u.Nonce, IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: u.Signature,
+	}, nil
 }

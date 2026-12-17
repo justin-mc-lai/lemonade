@@ -28,6 +28,7 @@ type Config struct {
 	RetentionDuration        time.Duration
 	SubscriptionBuffer       int
 	SubscriptionWriteTimeout time.Duration
+	ChannelSyncBudget        time.Duration
 	Logger                   *slog.Logger
 }
 
