@@ -1,0 +1,30 @@
+ok  	github.com/lemonade-app/lemonade/adapters/claude	9.016s
+ok  	github.com/lemonade-app/lemonade/adapters/codex	9.754s
+ok  	github.com/lemonade-app/lemonade/adapters/opencode	9.976s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-control	[no test files]
+ok  	github.com/lemonade-app/lemonade/cmd/lemonade-daemon	4.458s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-desktop	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-relay	[no test files]
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	4.597s
+ok  	github.com/lemonade-app/lemonade/internal/adapter	4.987s
+ok  	github.com/lemonade-app/lemonade/internal/approval	6.204s
+ok  	github.com/lemonade-app/lemonade/internal/client	6.129s
+ok  	github.com/lemonade-app/lemonade/internal/command	6.712s
+ok  	github.com/lemonade-app/lemonade/internal/control	10.848s
+ok  	github.com/lemonade-app/lemonade/internal/discovery	5.793s
+ok  	github.com/lemonade-app/lemonade/internal/domain	5.908s
+ok  	github.com/lemonade-app/lemonade/internal/eventstore	6.516s
+ok  	github.com/lemonade-app/lemonade/internal/keystore	5.407s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	6.934s
+ok  	github.com/lemonade-app/lemonade/internal/protocol	6.191s
+ok  	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1	10.154s
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/runtime	25.297s
+ok  	github.com/lemonade-app/lemonade/internal/store	10.461s
+ok  	github.com/lemonade-app/lemonade/internal/transport	30.325s
+ok  	github.com/lemonade-app/lemonade/internal/workspace	15.441s
+ok  	github.com/lemonade-app/lemonade/tests/e2e	75.147s
+?   	github.com/lemonade-app/lemonade/tests/fakecli/claude	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/codex	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/opencode	[no test files]

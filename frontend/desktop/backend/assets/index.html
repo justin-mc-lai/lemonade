@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>工作台</title>
+  <link rel="stylesheet" href="/app.css">
+  <style>@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}</style>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要内容</a>
+  <header><h1>工作台</h1><span id="freshness" data-status="loading">正在加载</span></header>
+  <main id="main">
+    <section id="summary" aria-label="当前目标">
+      <article><h2>目标</h2><p id="goal">—</p></article>
+      <article><h2>进展</h2><p id="progress">—</p></article>
+      <article><h2>风险</h2><p id="risk">—</p></article>
+    </section>
+    <section id="next-wrap" aria-label="下一步"><button id="next" class="primary">正在加载</button></section>
+    <section id="nodes" aria-label="机器与会话"></section>
+    <details id="diagnostics"><summary>连接详情与诊断</summary><pre id="diag-body">暂无诊断信息</pre></details>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
