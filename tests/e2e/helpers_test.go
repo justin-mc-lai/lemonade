@@ -50,6 +50,9 @@ func TestMain(m *testing.M) {
 		"lemonade-daemon":  "./cmd/lemonade-daemon",
 		"lemonade-relay":   "./cmd/lemonade-relay",
 		"lemonade":         "./cmd/lemonade",
+		"fake-codex":       "./tests/fakecli/codex",
+		"fake-claude":      "./tests/fakecli/claude",
+		"fake-opencode":    "./tests/fakecli/opencode",
 	} {
 		cmd := exec.Command("go", "build", "-o", filepath.Join(dir, name), pkg)
 		cmd.Dir = root
@@ -123,6 +126,10 @@ type proc struct {
 }
 
 func startProc(t *testing.T, name, binary string, args []string, sock string) *proc {
+	return startProcEnv(t, name, binary, args, sock, nil)
+}
+
+func startProcEnv(t *testing.T, name, binary string, args []string, sock string, env []string) *proc {
 	t.Helper()
 	logBuf := &syncBuffer{}
 	logPath := filepath.Join(filepath.Dir(sock), name+".log")
@@ -131,6 +138,7 @@ func startProc(t *testing.T, name, binary string, args []string, sock string) *p
 		t.Fatal(err)
 	}
 	cmd := exec.Command(filepath.Join(binDir, binary), args...)
+	cmd.Env = append(os.Environ(), env...)
 	cmd.Stdout = io.MultiWriter(logBuf, logFile)
 	cmd.Stderr = io.MultiWriter(logBuf, logFile)
 	if err := cmd.Start(); err != nil {
@@ -213,6 +221,7 @@ type nodeOpts struct {
 	nodeID      string
 	authPubHex  string
 	extra       []string
+	env         []string
 }
 
 func startDaemon(t *testing.T, tmp string, o nodeOpts) (*proc, string) {
@@ -224,7 +233,7 @@ func startDaemon(t *testing.T, tmp string, o nodeOpts) (*proc, string) {
 		"--space-id", o.spaceID, "--node-id", o.nodeID, "--authority-public-key", o.authPubHex,
 	}
 	args = append(args, o.extra...)
-	return startProc(t, "node", "lemonade-daemon", args, sock), sock
+	return startProcEnv(t, "node", "lemonade-daemon", args, sock, o.env), sock
 }
 
 func newIdentity(t *testing.T, keysDir, id string) *client.Identity {

@@ -55,6 +55,10 @@ type resultPayload struct {
 	ToolCallID       string   `json:"tool_call_id,omitempty"`
 	ResultCode       string   `json:"result_code,omitempty"`
 	Output           string   `json:"output,omitempty"`
+	ObservedSource   string   `json:"observed_source,omitempty"`
+	ModelLabel       string   `json:"model_label,omitempty"`
+	Adapter          string   `json:"adapter,omitempty"`
+	Decision         string   `json:"decision,omitempty"`
 }
 
 func (n *Node) SubmitCommand(ctx context.Context, env domain.CommandEnvelope) (*CommandResult, error) {
@@ -152,6 +156,10 @@ func (n *Node) processNewCommandTx(ctx context.Context, tx *sql.Tx, ap *eventsto
 		return n.handleResumeTx(ctx, tx, ap, env, now)
 	case domain.CommandTypeSessionStop:
 		return n.handleStopTx(ctx, tx, ap, env, now)
+	case domain.CommandTypeSessionInterrupt:
+		return n.handleInterruptTx(ctx, tx, ap, env, now)
+	case domain.CommandTypeSessionRestore:
+		return n.handleSessionRestoreTx(ctx, tx, ap, env, now)
 	case domain.CommandTypeApprovalResolve:
 		return n.handleApprovalResolveTx(ctx, tx, ap, env, now)
 	default:
@@ -239,8 +247,12 @@ func (n *Node) handleSessionStartTx(ctx context.Context, tx *sql.Tx, ap *eventst
 		return res, nil, rerr
 	}
 	if payload.Adapter != adapter.NameFake {
-		res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeUnsupportedCapability, now)
-		return res, nil, rerr
+		ad := n.adapterByName(payload.Adapter)
+		if ad == nil || !ad.Capabilities().Supports(domain.CommandTypeSessionStart) {
+			res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeUnsupportedCapability, now)
+			return res, nil, rerr
+		}
+		return n.handleManagedStartTx(ctx, tx, ap, env, payload, ad, now)
 	}
 	if _, err := adapter.ParseScenario(payload.Scenario); err != nil {
 		res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeInvalidPayload, now)
@@ -279,7 +291,7 @@ func (n *Node) handleSessionStartTx(ctx context.Context, tx *sql.Tx, ap *eventst
 		NativeSessionRef:     start.NativeSessionRef,
 		CurrentIncarnationID: incarnationID,
 		ControlEpoch:         epoch,
-		AdapterConfig:        append([]byte(nil), payload.Scenario...),
+		AdapterConfig:        nonNilBytes(payload.Scenario),
 		CreatedAt:            now,
 		UpdatedAt:            now,
 	}
@@ -287,12 +299,12 @@ func (n *Node) handleSessionStartTx(ctx context.Context, tx *sql.Tx, ap *eventst
 		VALUES(?,?,?,?,?,?,?,?)`, sess.SessionID, sess.Adapter, sess.NativeSessionRef, sess.CurrentIncarnationID, sess.ControlEpoch, sess.AdapterConfig, now, now); err != nil {
 		return nil, nil, domain.Err(domain.CodeInternal)
 	}
-	inc, err := n.insertIncarnationTx(ctx, tx, sess, incarnationID, epoch, now)
+	caps := start.Capabilities.List()
+	inc, err := n.insertIncarnationTx(ctx, tx, sess, incarnationID, epoch, now, caps)
 	if err != nil {
 		return nil, nil, err
 	}
 	actorKind, actorID := commandActor(env)
-	caps := start.Capabilities.List()
 	if _, err := appendEvent(ctx, ap, sessionID, EventSessionIncarnationCreated, eventstore.VisibilityMetadata, now,
 		actorKind, actorID, env.CommandID, adapter.NameFake, adapter.VersionFake, start.NativeSessionRef,
 		eventPayload{
@@ -330,9 +342,12 @@ func (n *Node) handleSendPromptTx(ctx context.Context, tx *sql.Tx, ap *eventstor
 	if err != nil || rejected != nil {
 		return rejected, nil, err
 	}
-	if !adapter.DefaultCapabilities().Supports(env.Type) {
+	if !adapter.CapabilitiesFromList(inc.Capabilities).Supports(env.Type) {
 		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeUnsupportedCapability, now)
 		return res, nil, err
+	}
+	if sess.Adapter != adapter.NameFake {
+		return n.handleManagedSendPromptTx(ctx, tx, ap, env, sess, inc, now)
 	}
 	if inc.State != domain.IncarnationRunning && inc.State != domain.IncarnationWaitingInput {
 		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeInvalidState, now)
@@ -373,9 +388,12 @@ func (n *Node) handlePauseTx(ctx context.Context, tx *sql.Tx, ap *eventstore.App
 	if err != nil || rejected != nil {
 		return rejected, nil, err
 	}
-	if !adapter.DefaultCapabilities().Supports(env.Type) {
+	if !adapter.CapabilitiesFromList(inc.Capabilities).Supports(env.Type) {
 		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeUnsupportedCapability, now)
 		return res, nil, err
+	}
+	if sess.Adapter != adapter.NameFake {
+		return n.handleManagedPauseTx(ctx, tx, ap, env, sess, inc, now)
 	}
 	if err := domain.DecodeSessionPausePayload(env.Payload); err != nil {
 		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeInvalidPayload, now)
@@ -415,9 +433,12 @@ func (n *Node) handleResumeTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Ap
 	if err != nil || rejected != nil {
 		return rejected, nil, err
 	}
-	if !adapter.DefaultCapabilities().Supports(env.Type) {
+	if !adapter.CapabilitiesFromList(inc.Capabilities).Supports(env.Type) {
 		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeUnsupportedCapability, now)
 		return res, nil, err
+	}
+	if sess.Adapter != adapter.NameFake {
+		return n.handleManagedResumeTx(ctx, tx, ap, env, sess, inc, now)
 	}
 	if err := domain.DecodeSessionResumePayload(env.Payload); err != nil {
 		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeInvalidPayload, now)
@@ -445,11 +466,11 @@ func (n *Node) handleResumeTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Ap
 		}
 		sess.CurrentIncarnationID = newIncID
 		sess.ControlEpoch = newEpoch
-		newInc, err := n.insertIncarnationTx(ctx, tx, sess, newIncID, newEpoch, now)
+		caps := adapter.DefaultCapabilities().List()
+		newInc, err := n.insertIncarnationTx(ctx, tx, sess, newIncID, newEpoch, now, caps)
 		if err != nil {
 			return nil, nil, err
 		}
-		caps := adapter.DefaultCapabilities().List()
 		if _, err := appendEvent(ctx, ap, sess.SessionID, EventSessionIncarnationCreated, eventstore.VisibilityMetadata, now,
 			actorKind, actorID, env.CommandID, adapter.NameFake, adapter.VersionFake, sess.NativeSessionRef,
 			eventPayload{SessionID: sess.SessionID, IncarnationID: newIncID, Epoch: newEpoch, Adapter: adapter.NameFake, NativeSessionRef: sess.NativeSessionRef, Capabilities: caps, StreamID: sess.SessionID}); err != nil {
@@ -480,9 +501,12 @@ func (n *Node) handleStopTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Appe
 	if err != nil || rejected != nil {
 		return rejected, nil, err
 	}
-	if !adapter.DefaultCapabilities().Supports(env.Type) {
+	if !adapter.CapabilitiesFromList(inc.Capabilities).Supports(env.Type) {
 		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeUnsupportedCapability, now)
 		return res, nil, err
+	}
+	if sess.Adapter != adapter.NameFake {
+		return n.handleManagedStopTx(ctx, tx, ap, env, sess, inc, now)
 	}
 	payload, err := domain.DecodeSessionStopPayload(env.Payload)
 	if err != nil {
@@ -523,10 +547,6 @@ func (n *Node) handleApprovalResolveTx(ctx context.Context, tx *sql.Tx, ap *even
 		res, _, err := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeInvalidPayload, now)
 		return res, nil, err
 	}
-	if !adapter.DefaultCapabilities().Supports(env.Type) {
-		res, _, err := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeUnsupportedCapability, now)
-		return res, nil, err
-	}
 	if env.Target.SessionID == "" {
 		if req, rerr := approval.GetRequest(ctx, tx, payload.ApprovalID); rerr == nil {
 			env.Target.SessionID = req.SessionID
@@ -538,6 +558,13 @@ func (n *Node) handleApprovalResolveTx(ctx context.Context, tx *sql.Tx, ap *even
 	sess, inc, rejected, err := n.loadCommandSessionTx(ctx, tx, ap, env, now)
 	if err != nil || rejected != nil {
 		return rejected, nil, err
+	}
+	if !adapter.CapabilitiesFromList(inc.Capabilities).Supports(env.Type) {
+		res, _, rerr := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeUnsupportedCapability, now)
+		return res, nil, rerr
+	}
+	if sess.Adapter != adapter.NameFake {
+		return n.handleManagedApprovalResolveTx(ctx, tx, ap, env, payload, sess, inc, now)
 	}
 	req, err := approval.GetRequest(ctx, tx, payload.ApprovalID)
 	if err != nil {

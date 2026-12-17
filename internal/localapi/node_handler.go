@@ -5,6 +5,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/lemonade-app/lemonade/internal/adapter"
 	"github.com/lemonade-app/lemonade/internal/domain"
 	lemonadev1 "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1"
 	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
@@ -58,6 +59,7 @@ func sessionToProto(s *runtime.SessionView) *lemonadev1.SessionView {
 		SessionId: s.SessionID, Adapter: s.Adapter, NativeSessionRef: s.NativeSessionRef,
 		IncarnationId: s.IncarnationID, State: s.State, Epoch: s.Epoch,
 		Capabilities: append([]string(nil), s.Capabilities...), CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+		ObservedSource: s.ObservedSource, ModelLabel: s.ModelLabel,
 	}
 }
 
@@ -153,6 +155,73 @@ func (h *NodeHandler) ListApprovals(ctx context.Context, req *connect.Request[le
 	out := &lemonadev1.ListApprovalsResponse{}
 	for _, a := range list {
 		out.Approvals = append(out.Approvals, approvalToProto(a))
+	}
+	return connect.NewResponse(out), nil
+}
+
+func modelLabelToProto(m adapter.ModelLabel) *lemonadev1.ModelLabel {
+	return &lemonadev1.ModelLabel{Id: m.ID, DisplayName: m.DisplayName, IsDefault: m.IsDefault}
+}
+
+func observedSessionToProto(s adapter.ObservedSession) *lemonadev1.ObservedSessionView {
+	return &lemonadev1.ObservedSessionView{
+		Adapter: s.Adapter, NativeSessionId: s.NativeSessionID, Title: s.Title, Summary: s.Summary,
+		Cwd: s.Cwd, Model: s.Model, UpdatedAt: s.UpdatedAt, EventCount: uint32(s.EventCount),
+		Cursor: s.Cursor, ReadOnly: s.ReadOnly, Capabilities: append([]string(nil), s.Capabilities...),
+		RestoreSupported: s.RestoreSupported,
+	}
+}
+
+func observedEventToProto(e adapter.ObservedEvent) *lemonadev1.ObservedEventView {
+	return &lemonadev1.ObservedEventView{
+		Seq: e.Seq, Kind: e.Kind, Role: e.Role, Text: e.Text, ToolName: e.ToolName,
+		ApprovalStatus: e.ApprovalStatus, OccurredAt: e.OccurredAt, Cursor: e.Cursor,
+	}
+}
+
+func (h *NodeHandler) ListAgents(ctx context.Context, req *connect.Request[lemonadev1.ListAgentsRequest]) (*connect.Response[lemonadev1.ListAgentsResponse], error) {
+	results, err := h.node.ListAgents(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()))
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	out := &lemonadev1.ListAgentsResponse{}
+	for _, r := range results {
+		view := &lemonadev1.AgentView{
+			Agent: r.Agent, Version: r.Version, Installed: r.Installed, Available: r.Available,
+			Status: r.Status, ReasonCode: r.ReasonCode, Capabilities: append([]string(nil), r.Capabilities...),
+			ModelSelection: r.ModelSelection, Restrictions: append([]string(nil), r.Restrictions...),
+		}
+		for _, m := range r.Models {
+			view.Models = append(view.Models, modelLabelToProto(m))
+		}
+		out.Agents = append(out.Agents, view)
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *NodeHandler) ListObservedSessions(ctx context.Context, req *connect.Request[lemonadev1.ListObservedSessionsRequest]) (*connect.Response[lemonadev1.ListObservedSessionsResponse], error) {
+	list, err := h.node.ListObservedSessions(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()), req.Msg.GetAdapter())
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	out := &lemonadev1.ListObservedSessionsResponse{}
+	for _, s := range list.Sessions {
+		out.Sessions = append(out.Sessions, observedSessionToProto(s))
+	}
+	for _, e := range list.Errors {
+		out.Errors = append(out.Errors, &lemonadev1.ObservedSourceError{Agent: e.Agent, ReasonCode: e.ReasonCode})
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *NodeHandler) GetObservedSession(ctx context.Context, req *connect.Request[lemonadev1.GetObservedSessionRequest]) (*connect.Response[lemonadev1.GetObservedSessionResponse], error) {
+	detail, err := h.node.GetObservedSession(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()), req.Msg.GetAdapter(), req.Msg.GetNativeSessionId())
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	out := &lemonadev1.GetObservedSessionResponse{Session: observedSessionToProto(detail.Session)}
+	for _, e := range detail.Events {
+		out.Events = append(out.Events, observedEventToProto(e))
 	}
 	return connect.NewResponse(out), nil
 }

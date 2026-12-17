@@ -13,6 +13,9 @@ service NodeService {
   rpc SubscribeEvents(SubscribeEventsRequest) returns (stream SubscribeEventsResponse);
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
   rpc ListApprovals(ListApprovalsRequest) returns (ListApprovalsResponse);
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+  rpc ListObservedSessions(ListObservedSessionsRequest) returns (ListObservedSessionsResponse);
+  rpc GetObservedSession(GetObservedSessionRequest) returns (GetObservedSessionResponse);
 }
 
 message CommandTarget {
@@ -83,6 +86,8 @@ message SessionView {
   repeated string capabilities = 7;
   int64 created_at = 8;
   int64 updated_at = 9;
+  string observed_source = 10;
+  string model_label = 11;
 }
 
 message ApprovalView {
@@ -168,4 +173,83 @@ message ListApprovalsRequest {
 
 message ListApprovalsResponse {
   repeated ApprovalView approvals = 1;
+}
+
+message ListAgentsRequest {
+  ReadRequest read_request = 1;
+}
+
+message ModelLabel {
+  string id = 1;
+  string display_name = 2;
+  bool is_default = 3;
+}
+
+message AgentView {
+  string agent = 1;
+  string version = 2;
+  bool installed = 3;
+  bool available = 4;
+  string status = 5;
+  string reason_code = 6;
+  repeated string capabilities = 7;
+  repeated ModelLabel models = 8;
+  string model_selection = 9;
+  repeated string restrictions = 10;
+}
+
+message ListAgentsResponse {
+  repeated AgentView agents = 1;
+}
+
+message ListObservedSessionsRequest {
+  ReadRequest read_request = 1;
+  string adapter = 2;
+}
+
+message ObservedSourceError {
+  string agent = 1;
+  string reason_code = 2;
+}
+
+message ObservedSessionView {
+  string adapter = 1;
+  string native_session_id = 2;
+  string title = 3;
+  string summary = 4;
+  string cwd = 5;
+  string model = 6;
+  int64 updated_at = 7;
+  uint32 event_count = 8;
+  string cursor = 9;
+  bool read_only = 10;
+  repeated string capabilities = 11;
+  bool restore_supported = 12;
+}
+
+message ListObservedSessionsResponse {
+  repeated ObservedSessionView sessions = 1;
+  repeated ObservedSourceError errors = 2;
+}
+
+message GetObservedSessionRequest {
+  ReadRequest read_request = 1;
+  string adapter = 2;
+  string native_session_id = 3;
+}
+
+message ObservedEventView {
+  uint64 seq = 1;
+  string kind = 2;
+  string role = 3;
+  string text = 4;
+  string tool_name = 5;
+  string approval_status = 6;
+  int64 occurred_at = 7;
+  string cursor = 8;
+}
+
+message GetObservedSessionResponse {
+  ObservedSessionView session = 1;
+  repeated ObservedEventView events = 2;
 }

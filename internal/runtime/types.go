@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/lemonade-app/lemonade/internal/adapter"
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/keystore"
 )
@@ -30,6 +31,7 @@ type Config struct {
 	SubscriptionWriteTimeout time.Duration
 	ChannelSyncBudget        time.Duration
 	Logger                   *slog.Logger
+	Adapters                 map[string]adapter.Adapter
 }
 
 type CommandResult struct {
@@ -51,6 +53,8 @@ type SessionView struct {
 	State            string
 	Epoch            uint64
 	Capabilities     []string
+	ObservedSource   string
+	ModelLabel       string
 	CreatedAt        int64
 	UpdatedAt        int64
 }
@@ -97,6 +101,21 @@ type EventView struct {
 	Payload         []byte
 	PayloadSHA256   []byte
 	ContentRef      string
+}
+
+type ObservedSourceError struct {
+	Agent      string
+	ReasonCode string
+}
+
+type ObservedSessionList struct {
+	Sessions []adapter.ObservedSession
+	Errors   []ObservedSourceError
+}
+
+type ObservedSessionDetail struct {
+	Session adapter.ObservedSession
+	Events  []adapter.ObservedEvent
 }
 
 type SubscriptionFrame struct {

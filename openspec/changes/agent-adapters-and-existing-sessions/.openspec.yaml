@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-17
+goal: 交付 Codex 受管适配器完整控制与审批闭环、三类 CLI 已有会话只读发现与查看，以及不读取密钥的本机 Agent/模型标签探测。

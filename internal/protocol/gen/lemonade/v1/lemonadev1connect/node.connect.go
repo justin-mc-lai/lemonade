@@ -49,6 +49,14 @@ const (
 	// NodeServiceListApprovalsProcedure is the fully-qualified name of the NodeService's ListApprovals
 	// RPC.
 	NodeServiceListApprovalsProcedure = "/lemonade.v1.NodeService/ListApprovals"
+	// NodeServiceListAgentsProcedure is the fully-qualified name of the NodeService's ListAgents RPC.
+	NodeServiceListAgentsProcedure = "/lemonade.v1.NodeService/ListAgents"
+	// NodeServiceListObservedSessionsProcedure is the fully-qualified name of the NodeService's
+	// ListObservedSessions RPC.
+	NodeServiceListObservedSessionsProcedure = "/lemonade.v1.NodeService/ListObservedSessions"
+	// NodeServiceGetObservedSessionProcedure is the fully-qualified name of the NodeService's
+	// GetObservedSession RPC.
+	NodeServiceGetObservedSessionProcedure = "/lemonade.v1.NodeService/GetObservedSession"
 )
 
 // NodeServiceClient is a client for the lemonade.v1.NodeService service.
@@ -59,6 +67,9 @@ type NodeServiceClient interface {
 	SubscribeEvents(context.Context, *connect.Request[v1.SubscribeEventsRequest]) (*connect.ServerStreamForClient[v1.SubscribeEventsResponse], error)
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
 	ListApprovals(context.Context, *connect.Request[v1.ListApprovalsRequest]) (*connect.Response[v1.ListApprovalsResponse], error)
+	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
+	ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error)
+	GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error)
 }
 
 // NewNodeServiceClient constructs a client for the lemonade.v1.NodeService service. By default, it
@@ -108,17 +119,38 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("ListApprovals")),
 			connect.WithClientOptions(opts...),
 		),
+		listAgents: connect.NewClient[v1.ListAgentsRequest, v1.ListAgentsResponse](
+			httpClient,
+			baseURL+NodeServiceListAgentsProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("ListAgents")),
+			connect.WithClientOptions(opts...),
+		),
+		listObservedSessions: connect.NewClient[v1.ListObservedSessionsRequest, v1.ListObservedSessionsResponse](
+			httpClient,
+			baseURL+NodeServiceListObservedSessionsProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("ListObservedSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		getObservedSession: connect.NewClient[v1.GetObservedSessionRequest, v1.GetObservedSessionResponse](
+			httpClient,
+			baseURL+NodeServiceGetObservedSessionProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("GetObservedSession")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // nodeServiceClient implements NodeServiceClient.
 type nodeServiceClient struct {
-	submitCommand    *connect.Client[v1.SubmitCommandRequest, v1.SubmitCommandResponse]
-	getCommandResult *connect.Client[v1.GetCommandResultRequest, v1.GetCommandResultResponse]
-	getSnapshot      *connect.Client[v1.GetSnapshotRequest, v1.GetSnapshotResponse]
-	subscribeEvents  *connect.Client[v1.SubscribeEventsRequest, v1.SubscribeEventsResponse]
-	getSession       *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
-	listApprovals    *connect.Client[v1.ListApprovalsRequest, v1.ListApprovalsResponse]
+	submitCommand        *connect.Client[v1.SubmitCommandRequest, v1.SubmitCommandResponse]
+	getCommandResult     *connect.Client[v1.GetCommandResultRequest, v1.GetCommandResultResponse]
+	getSnapshot          *connect.Client[v1.GetSnapshotRequest, v1.GetSnapshotResponse]
+	subscribeEvents      *connect.Client[v1.SubscribeEventsRequest, v1.SubscribeEventsResponse]
+	getSession           *connect.Client[v1.GetSessionRequest, v1.GetSessionResponse]
+	listApprovals        *connect.Client[v1.ListApprovalsRequest, v1.ListApprovalsResponse]
+	listAgents           *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
+	listObservedSessions *connect.Client[v1.ListObservedSessionsRequest, v1.ListObservedSessionsResponse]
+	getObservedSession   *connect.Client[v1.GetObservedSessionRequest, v1.GetObservedSessionResponse]
 }
 
 // SubmitCommand calls lemonade.v1.NodeService.SubmitCommand.
@@ -151,6 +183,21 @@ func (c *nodeServiceClient) ListApprovals(ctx context.Context, req *connect.Requ
 	return c.listApprovals.CallUnary(ctx, req)
 }
 
+// ListAgents calls lemonade.v1.NodeService.ListAgents.
+func (c *nodeServiceClient) ListAgents(ctx context.Context, req *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error) {
+	return c.listAgents.CallUnary(ctx, req)
+}
+
+// ListObservedSessions calls lemonade.v1.NodeService.ListObservedSessions.
+func (c *nodeServiceClient) ListObservedSessions(ctx context.Context, req *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error) {
+	return c.listObservedSessions.CallUnary(ctx, req)
+}
+
+// GetObservedSession calls lemonade.v1.NodeService.GetObservedSession.
+func (c *nodeServiceClient) GetObservedSession(ctx context.Context, req *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error) {
+	return c.getObservedSession.CallUnary(ctx, req)
+}
+
 // NodeServiceHandler is an implementation of the lemonade.v1.NodeService service.
 type NodeServiceHandler interface {
 	SubmitCommand(context.Context, *connect.Request[v1.SubmitCommandRequest]) (*connect.Response[v1.SubmitCommandResponse], error)
@@ -159,6 +206,9 @@ type NodeServiceHandler interface {
 	SubscribeEvents(context.Context, *connect.Request[v1.SubscribeEventsRequest], *connect.ServerStream[v1.SubscribeEventsResponse]) error
 	GetSession(context.Context, *connect.Request[v1.GetSessionRequest]) (*connect.Response[v1.GetSessionResponse], error)
 	ListApprovals(context.Context, *connect.Request[v1.ListApprovalsRequest]) (*connect.Response[v1.ListApprovalsResponse], error)
+	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
+	ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error)
+	GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error)
 }
 
 // NewNodeServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -204,6 +254,24 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("ListApprovals")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceListAgentsHandler := connect.NewUnaryHandler(
+		NodeServiceListAgentsProcedure,
+		svc.ListAgents,
+		connect.WithSchema(nodeServiceMethods.ByName("ListAgents")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nodeServiceListObservedSessionsHandler := connect.NewUnaryHandler(
+		NodeServiceListObservedSessionsProcedure,
+		svc.ListObservedSessions,
+		connect.WithSchema(nodeServiceMethods.ByName("ListObservedSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nodeServiceGetObservedSessionHandler := connect.NewUnaryHandler(
+		NodeServiceGetObservedSessionProcedure,
+		svc.GetObservedSession,
+		connect.WithSchema(nodeServiceMethods.ByName("GetObservedSession")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lemonade.v1.NodeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NodeServiceSubmitCommandProcedure:
@@ -218,6 +286,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceGetSessionHandler.ServeHTTP(w, r)
 		case NodeServiceListApprovalsProcedure:
 			nodeServiceListApprovalsHandler.ServeHTTP(w, r)
+		case NodeServiceListAgentsProcedure:
+			nodeServiceListAgentsHandler.ServeHTTP(w, r)
+		case NodeServiceListObservedSessionsProcedure:
+			nodeServiceListObservedSessionsHandler.ServeHTTP(w, r)
+		case NodeServiceGetObservedSessionProcedure:
+			nodeServiceGetObservedSessionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -249,4 +323,16 @@ func (UnimplementedNodeServiceHandler) GetSession(context.Context, *connect.Requ
 
 func (UnimplementedNodeServiceHandler) ListApprovals(context.Context, *connect.Request[v1.ListApprovalsRequest]) (*connect.Response[v1.ListApprovalsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.ListApprovals is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.ListAgents is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.ListObservedSessions is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.GetObservedSession is not implemented"))
 }

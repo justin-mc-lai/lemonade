@@ -47,7 +47,8 @@ func ToConnectError(err error) error {
 	case domain.CodeUnsupportedCapability:
 		code = connect.CodeUnimplemented
 	case domain.CodeAuthorizationUnavailable, domain.CodeSpaceNotInitialized,
-		domain.CodePathUnavailable, domain.CodeRelayUnavailable:
+		domain.CodePathUnavailable, domain.CodeRelayUnavailable,
+		domain.CodeAgentUnavailable, domain.CodeAgentProtocolError:
 		code = connect.CodeUnavailable
 	case domain.CodeSlowConsumer:
 		code = connect.CodeResourceExhausted

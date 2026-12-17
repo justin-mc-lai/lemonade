@@ -18,6 +18,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/lemonade-app/lemonade/adapters/claude"
+	"github.com/lemonade-app/lemonade/adapters/codex"
+	"github.com/lemonade-app/lemonade/adapters/opencode"
+	"github.com/lemonade-app/lemonade/internal/adapter"
 	"github.com/lemonade-app/lemonade/internal/client"
 	"github.com/lemonade-app/lemonade/internal/discovery"
 	"github.com/lemonade-app/lemonade/internal/domain"
@@ -65,6 +69,9 @@ func main() {
 	relayCA := flag.String("relay-ca", "", "CA PEM file for relay TLS verification")
 	relayTokenFile := flag.String("relay-token-file", "", "file containing the relay tunnel token")
 	mdnsEnabled := flag.Bool("mdns", false, "enable mDNS announcement when a LAN listener is configured")
+	codexBin := flag.String("codex-bin", "codex", "Codex CLI executable (PATH name or path)")
+	claudeBin := flag.String("claude-bin", "claude", "Claude Code CLI executable (PATH name or path)")
+	opencodeBin := flag.String("opencode-bin", "opencode", "OpenCode CLI executable (PATH name or path)")
 	flag.Parse()
 	if *dataDir == "" || *controlSocket == "" || *spaceID == "" || *nodeID == "" || *authorityKey == "" {
 		os.Exit(2)
@@ -111,6 +118,11 @@ func main() {
 		ApprovalTTL: *approvalTTL, ReadRequestTTL: *readTTL, OfflineGrace: *offlineGrace,
 		RetentionCount: *retentionCount, RetentionDuration: *retentionDuration,
 		Logger: logger,
+		Adapters: map[string]adapter.Adapter{
+			"codex":    codex.New(*codexBin),
+			"claude":   claude.New(*claudeBin),
+			"opencode": opencode.New(*opencodeBin),
+		},
 	})
 	if err != nil {
 		logger.Error("node_open_failed", "code", errorCode(err))

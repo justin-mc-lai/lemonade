@@ -10,6 +10,9 @@ const (
 	RequestKindCommandResult     = "command_result"
 	RequestKindDirectorySnapshot = "directory_snapshot"
 	RequestKindWatchDirectory    = "watch_directory"
+	RequestKindListAgents        = "list_agents"
+	RequestKindListObserved      = "list_observed_sessions"
+	RequestKindObservedSession   = "observed_session"
 
 	SignerKindDevice = "device"
 	SignerKindNode   = "node"

@@ -38,13 +38,14 @@ type nodeMeta struct {
 }
 
 type Node struct {
-	cfg   Config
-	clock domain.Clock
-	db    *store.DB
-	keys  keystore.KeyStore
-	fake  *adapter.Fake
-	hub   *eventstore.Hub
-	log   *slog.Logger
+	cfg      Config
+	clock    domain.Clock
+	db       *store.DB
+	keys     keystore.KeyStore
+	fake     *adapter.Fake
+	adapters map[string]adapter.Adapter
+	hub      *eventstore.Hub
+	log      *slog.Logger
 
 	nodePriv  ed25519.PrivateKey
 	nodePub   ed25519.PublicKey
@@ -148,6 +149,7 @@ func Open(ctx context.Context, cfg Config) (*Node, error) {
 		db:        db,
 		keys:      keys,
 		fake:      adapter.NewFake(),
+		adapters:  map[string]adapter.Adapter{},
 		hub:       eventstore.NewHub(cfg.SubscriptionBuffer),
 		log:       cfg.Logger,
 		nodePriv:  priv,
@@ -155,6 +157,12 @@ func Open(ctx context.Context, cfg Config) (*Node, error) {
 		nodeXPriv: append([]byte(nil), xPrivBytes...),
 		nodeXPub:  append([]byte(nil), xPub...),
 		subs:      map[*subscription]struct{}{},
+	}
+	for name, ad := range cfg.Adapters {
+		if name == "" || name == adapter.NameFake || ad == nil {
+			continue
+		}
+		n.adapters[name] = ad
 	}
 	n.ctx, n.cancel = context.WithCancel(context.Background())
 	if err := n.loadOrInitMeta(ctx); err != nil {
@@ -243,6 +251,11 @@ func (n *Node) Close() error {
 		n.notifySubsLocked()
 		n.mu.Unlock()
 		n.wg.Wait()
+		for _, ad := range n.adapters {
+			if c, ok := ad.(io.Closer); ok {
+				_ = c.Close()
+			}
+		}
 		n.closeErr = n.db.Close()
 	})
 	return n.closeErr

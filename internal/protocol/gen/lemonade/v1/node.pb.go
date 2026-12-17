@@ -592,6 +592,8 @@ type SessionView struct {
 	Capabilities     []string               `protobuf:"bytes,7,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
 	CreatedAt        int64                  `protobuf:"varint,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt        int64                  `protobuf:"varint,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	ObservedSource   string                 `protobuf:"bytes,10,opt,name=observed_source,json=observedSource,proto3" json:"observed_source,omitempty"`
+	ModelLabel       string                 `protobuf:"bytes,11,opt,name=model_label,json=modelLabel,proto3" json:"model_label,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -687,6 +689,20 @@ func (x *SessionView) GetUpdatedAt() int64 {
 		return x.UpdatedAt
 	}
 	return 0
+}
+
+func (x *SessionView) GetObservedSource() string {
+	if x != nil {
+		return x.ObservedSource
+	}
+	return ""
+}
+
+func (x *SessionView) GetModelLabel() string {
+	if x != nil {
+		return x.ModelLabel
+	}
+	return ""
 }
 
 type ApprovalView struct {
@@ -1501,6 +1517,770 @@ func (x *ListApprovalsResponse) GetApprovals() []*ApprovalView {
 	return nil
 }
 
+type ListAgentsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest   *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAgentsRequest) Reset() {
+	*x = ListAgentsRequest{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAgentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAgentsRequest) ProtoMessage() {}
+
+func (x *ListAgentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAgentsRequest.ProtoReflect.Descriptor instead.
+func (*ListAgentsRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListAgentsRequest) GetReadRequest() *ReadRequest {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+type ModelLabel struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	IsDefault     bool                   `protobuf:"varint,3,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelLabel) Reset() {
+	*x = ModelLabel{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelLabel) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelLabel) ProtoMessage() {}
+
+func (x *ModelLabel) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelLabel.ProtoReflect.Descriptor instead.
+func (*ModelLabel) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ModelLabel) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ModelLabel) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *ModelLabel) GetIsDefault() bool {
+	if x != nil {
+		return x.IsDefault
+	}
+	return false
+}
+
+type AgentView struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Agent          string                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	Version        string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Installed      bool                   `protobuf:"varint,3,opt,name=installed,proto3" json:"installed,omitempty"`
+	Available      bool                   `protobuf:"varint,4,opt,name=available,proto3" json:"available,omitempty"`
+	Status         string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
+	ReasonCode     string                 `protobuf:"bytes,6,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	Capabilities   []string               `protobuf:"bytes,7,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Models         []*ModelLabel          `protobuf:"bytes,8,rep,name=models,proto3" json:"models,omitempty"`
+	ModelSelection string                 `protobuf:"bytes,9,opt,name=model_selection,json=modelSelection,proto3" json:"model_selection,omitempty"`
+	Restrictions   []string               `protobuf:"bytes,10,rep,name=restrictions,proto3" json:"restrictions,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *AgentView) Reset() {
+	*x = AgentView{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentView) ProtoMessage() {}
+
+func (x *AgentView) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentView.ProtoReflect.Descriptor instead.
+func (*AgentView) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *AgentView) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *AgentView) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *AgentView) GetInstalled() bool {
+	if x != nil {
+		return x.Installed
+	}
+	return false
+}
+
+func (x *AgentView) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *AgentView) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *AgentView) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *AgentView) GetCapabilities() []string {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
+func (x *AgentView) GetModels() []*ModelLabel {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+func (x *AgentView) GetModelSelection() string {
+	if x != nil {
+		return x.ModelSelection
+	}
+	return ""
+}
+
+func (x *AgentView) GetRestrictions() []string {
+	if x != nil {
+		return x.Restrictions
+	}
+	return nil
+}
+
+type ListAgentsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Agents        []*AgentView           `protobuf:"bytes,1,rep,name=agents,proto3" json:"agents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAgentsResponse) Reset() {
+	*x = ListAgentsResponse{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAgentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAgentsResponse) ProtoMessage() {}
+
+func (x *ListAgentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAgentsResponse.ProtoReflect.Descriptor instead.
+func (*ListAgentsResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListAgentsResponse) GetAgents() []*AgentView {
+	if x != nil {
+		return x.Agents
+	}
+	return nil
+}
+
+type ListObservedSessionsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest   *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	Adapter       string                 `protobuf:"bytes,2,opt,name=adapter,proto3" json:"adapter,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListObservedSessionsRequest) Reset() {
+	*x = ListObservedSessionsRequest{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListObservedSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListObservedSessionsRequest) ProtoMessage() {}
+
+func (x *ListObservedSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListObservedSessionsRequest.ProtoReflect.Descriptor instead.
+func (*ListObservedSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListObservedSessionsRequest) GetReadRequest() *ReadRequest {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+func (x *ListObservedSessionsRequest) GetAdapter() string {
+	if x != nil {
+		return x.Adapter
+	}
+	return ""
+}
+
+type ObservedSourceError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Agent         string                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	ReasonCode    string                 `protobuf:"bytes,2,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ObservedSourceError) Reset() {
+	*x = ObservedSourceError{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ObservedSourceError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ObservedSourceError) ProtoMessage() {}
+
+func (x *ObservedSourceError) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ObservedSourceError.ProtoReflect.Descriptor instead.
+func (*ObservedSourceError) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ObservedSourceError) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *ObservedSourceError) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+type ObservedSessionView struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Adapter          string                 `protobuf:"bytes,1,opt,name=adapter,proto3" json:"adapter,omitempty"`
+	NativeSessionId  string                 `protobuf:"bytes,2,opt,name=native_session_id,json=nativeSessionId,proto3" json:"native_session_id,omitempty"`
+	Title            string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Summary          string                 `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	Cwd              string                 `protobuf:"bytes,5,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	Model            string                 `protobuf:"bytes,6,opt,name=model,proto3" json:"model,omitempty"`
+	UpdatedAt        int64                  `protobuf:"varint,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	EventCount       uint32                 `protobuf:"varint,8,opt,name=event_count,json=eventCount,proto3" json:"event_count,omitempty"`
+	Cursor           string                 `protobuf:"bytes,9,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	ReadOnly         bool                   `protobuf:"varint,10,opt,name=read_only,json=readOnly,proto3" json:"read_only,omitempty"`
+	Capabilities     []string               `protobuf:"bytes,11,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	RestoreSupported bool                   `protobuf:"varint,12,opt,name=restore_supported,json=restoreSupported,proto3" json:"restore_supported,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ObservedSessionView) Reset() {
+	*x = ObservedSessionView{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ObservedSessionView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ObservedSessionView) ProtoMessage() {}
+
+func (x *ObservedSessionView) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ObservedSessionView.ProtoReflect.Descriptor instead.
+func (*ObservedSessionView) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ObservedSessionView) GetAdapter() string {
+	if x != nil {
+		return x.Adapter
+	}
+	return ""
+}
+
+func (x *ObservedSessionView) GetNativeSessionId() string {
+	if x != nil {
+		return x.NativeSessionId
+	}
+	return ""
+}
+
+func (x *ObservedSessionView) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ObservedSessionView) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *ObservedSessionView) GetCwd() string {
+	if x != nil {
+		return x.Cwd
+	}
+	return ""
+}
+
+func (x *ObservedSessionView) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ObservedSessionView) GetUpdatedAt() int64 {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return 0
+}
+
+func (x *ObservedSessionView) GetEventCount() uint32 {
+	if x != nil {
+		return x.EventCount
+	}
+	return 0
+}
+
+func (x *ObservedSessionView) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+func (x *ObservedSessionView) GetReadOnly() bool {
+	if x != nil {
+		return x.ReadOnly
+	}
+	return false
+}
+
+func (x *ObservedSessionView) GetCapabilities() []string {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
+func (x *ObservedSessionView) GetRestoreSupported() bool {
+	if x != nil {
+		return x.RestoreSupported
+	}
+	return false
+}
+
+type ListObservedSessionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sessions      []*ObservedSessionView `protobuf:"bytes,1,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	Errors        []*ObservedSourceError `protobuf:"bytes,2,rep,name=errors,proto3" json:"errors,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListObservedSessionsResponse) Reset() {
+	*x = ListObservedSessionsResponse{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListObservedSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListObservedSessionsResponse) ProtoMessage() {}
+
+func (x *ListObservedSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListObservedSessionsResponse.ProtoReflect.Descriptor instead.
+func (*ListObservedSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ListObservedSessionsResponse) GetSessions() []*ObservedSessionView {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+func (x *ListObservedSessionsResponse) GetErrors() []*ObservedSourceError {
+	if x != nil {
+		return x.Errors
+	}
+	return nil
+}
+
+type GetObservedSessionRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest     *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	Adapter         string                 `protobuf:"bytes,2,opt,name=adapter,proto3" json:"adapter,omitempty"`
+	NativeSessionId string                 `protobuf:"bytes,3,opt,name=native_session_id,json=nativeSessionId,proto3" json:"native_session_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetObservedSessionRequest) Reset() {
+	*x = GetObservedSessionRequest{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetObservedSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetObservedSessionRequest) ProtoMessage() {}
+
+func (x *GetObservedSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetObservedSessionRequest.ProtoReflect.Descriptor instead.
+func (*GetObservedSessionRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *GetObservedSessionRequest) GetReadRequest() *ReadRequest {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+func (x *GetObservedSessionRequest) GetAdapter() string {
+	if x != nil {
+		return x.Adapter
+	}
+	return ""
+}
+
+func (x *GetObservedSessionRequest) GetNativeSessionId() string {
+	if x != nil {
+		return x.NativeSessionId
+	}
+	return ""
+}
+
+type ObservedEventView struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Seq            uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	Kind           string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Role           string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	Text           string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	ToolName       string                 `protobuf:"bytes,5,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	ApprovalStatus string                 `protobuf:"bytes,6,opt,name=approval_status,json=approvalStatus,proto3" json:"approval_status,omitempty"`
+	OccurredAt     int64                  `protobuf:"varint,7,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	Cursor         string                 `protobuf:"bytes,8,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ObservedEventView) Reset() {
+	*x = ObservedEventView{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ObservedEventView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ObservedEventView) ProtoMessage() {}
+
+func (x *ObservedEventView) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ObservedEventView.ProtoReflect.Descriptor instead.
+func (*ObservedEventView) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ObservedEventView) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *ObservedEventView) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ObservedEventView) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *ObservedEventView) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ObservedEventView) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+func (x *ObservedEventView) GetApprovalStatus() string {
+	if x != nil {
+		return x.ApprovalStatus
+	}
+	return ""
+}
+
+func (x *ObservedEventView) GetOccurredAt() int64 {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return 0
+}
+
+func (x *ObservedEventView) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+type GetObservedSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Session       *ObservedSessionView   `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
+	Events        []*ObservedEventView   `protobuf:"bytes,2,rep,name=events,proto3" json:"events,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetObservedSessionResponse) Reset() {
+	*x = GetObservedSessionResponse{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetObservedSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetObservedSessionResponse) ProtoMessage() {}
+
+func (x *GetObservedSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetObservedSessionResponse.ProtoReflect.Descriptor instead.
+func (*GetObservedSessionResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *GetObservedSessionResponse) GetSession() *ObservedSessionView {
+	if x != nil {
+		return x.Session
+	}
+	return nil
+}
+
+func (x *GetObservedSessionResponse) GetEvents() []*ObservedEventView {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
 var File_lemonade_v1_node_proto protoreflect.FileDescriptor
 
 const file_lemonade_v1_node_proto_rawDesc = "" +
@@ -1557,7 +2337,7 @@ const file_lemonade_v1_node_proto_rawDesc = "" +
 	"\n" +
 	"command_id\x18\x02 \x01(\tR\tcommandId\"V\n" +
 	"\x18GetCommandResultResponse\x12:\n" +
-	"\x06result\x18\x01 \x01(\v2\".lemonade.v1.SubmitCommandResponseR\x06result\"\xa9\x02\n" +
+	"\x06result\x18\x01 \x01(\v2\".lemonade.v1.SubmitCommandResponseR\x06result\"\xf3\x02\n" +
 	"\vSessionView\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
@@ -1570,7 +2350,11 @@ const file_lemonade_v1_node_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\b \x01(\x03R\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\x03R\tupdatedAt\"\x99\x03\n" +
+	"updated_at\x18\t \x01(\x03R\tupdatedAt\x12'\n" +
+	"\x0fobserved_source\x18\n" +
+	" \x01(\tR\x0eobservedSource\x12\x1f\n" +
+	"\vmodel_label\x18\v \x01(\tR\n" +
+	"modelLabel\"\x99\x03\n" +
 	"\fApprovalView\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12\x1d\n" +
@@ -1651,7 +2435,73 @@ const file_lemonade_v1_node_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x02 \x01(\tR\tsessionId\"P\n" +
 	"\x15ListApprovalsResponse\x127\n" +
-	"\tapprovals\x18\x01 \x03(\v2\x19.lemonade.v1.ApprovalViewR\tapprovals2\x9f\x04\n" +
+	"\tapprovals\x18\x01 \x03(\v2\x19.lemonade.v1.ApprovalViewR\tapprovals\"P\n" +
+	"\x11ListAgentsRequest\x12;\n" +
+	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\"^\n" +
+	"\n" +
+	"ModelLabel\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1d\n" +
+	"\n" +
+	"is_default\x18\x03 \x01(\bR\tisDefault\"\xd2\x02\n" +
+	"\tAgentView\x12\x14\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x1c\n" +
+	"\tinstalled\x18\x03 \x01(\bR\tinstalled\x12\x1c\n" +
+	"\tavailable\x18\x04 \x01(\bR\tavailable\x12\x16\n" +
+	"\x06status\x18\x05 \x01(\tR\x06status\x12\x1f\n" +
+	"\vreason_code\x18\x06 \x01(\tR\n" +
+	"reasonCode\x12\"\n" +
+	"\fcapabilities\x18\a \x03(\tR\fcapabilities\x12/\n" +
+	"\x06models\x18\b \x03(\v2\x17.lemonade.v1.ModelLabelR\x06models\x12'\n" +
+	"\x0fmodel_selection\x18\t \x01(\tR\x0emodelSelection\x12\"\n" +
+	"\frestrictions\x18\n" +
+	" \x03(\tR\frestrictions\"D\n" +
+	"\x12ListAgentsResponse\x12.\n" +
+	"\x06agents\x18\x01 \x03(\v2\x16.lemonade.v1.AgentViewR\x06agents\"t\n" +
+	"\x1bListObservedSessionsRequest\x12;\n" +
+	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\x12\x18\n" +
+	"\aadapter\x18\x02 \x01(\tR\aadapter\"L\n" +
+	"\x13ObservedSourceError\x12\x14\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x1f\n" +
+	"\vreason_code\x18\x02 \x01(\tR\n" +
+	"reasonCode\"\xf9\x02\n" +
+	"\x13ObservedSessionView\x12\x18\n" +
+	"\aadapter\x18\x01 \x01(\tR\aadapter\x12*\n" +
+	"\x11native_session_id\x18\x02 \x01(\tR\x0fnativeSessionId\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x12\x10\n" +
+	"\x03cwd\x18\x05 \x01(\tR\x03cwd\x12\x14\n" +
+	"\x05model\x18\x06 \x01(\tR\x05model\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\x03R\tupdatedAt\x12\x1f\n" +
+	"\vevent_count\x18\b \x01(\rR\n" +
+	"eventCount\x12\x16\n" +
+	"\x06cursor\x18\t \x01(\tR\x06cursor\x12\x1b\n" +
+	"\tread_only\x18\n" +
+	" \x01(\bR\breadOnly\x12\"\n" +
+	"\fcapabilities\x18\v \x03(\tR\fcapabilities\x12+\n" +
+	"\x11restore_supported\x18\f \x01(\bR\x10restoreSupported\"\x96\x01\n" +
+	"\x1cListObservedSessionsResponse\x12<\n" +
+	"\bsessions\x18\x01 \x03(\v2 .lemonade.v1.ObservedSessionViewR\bsessions\x128\n" +
+	"\x06errors\x18\x02 \x03(\v2 .lemonade.v1.ObservedSourceErrorR\x06errors\"\x9e\x01\n" +
+	"\x19GetObservedSessionRequest\x12;\n" +
+	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\x12\x18\n" +
+	"\aadapter\x18\x02 \x01(\tR\aadapter\x12*\n" +
+	"\x11native_session_id\x18\x03 \x01(\tR\x0fnativeSessionId\"\xe0\x01\n" +
+	"\x11ObservedEventView\x12\x10\n" +
+	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\x12\x1b\n" +
+	"\ttool_name\x18\x05 \x01(\tR\btoolName\x12'\n" +
+	"\x0fapproval_status\x18\x06 \x01(\tR\x0eapprovalStatus\x12\x1f\n" +
+	"\voccurred_at\x18\a \x01(\x03R\n" +
+	"occurredAt\x12\x16\n" +
+	"\x06cursor\x18\b \x01(\tR\x06cursor\"\x90\x01\n" +
+	"\x1aGetObservedSessionResponse\x12:\n" +
+	"\asession\x18\x01 \x01(\v2 .lemonade.v1.ObservedSessionViewR\asession\x126\n" +
+	"\x06events\x18\x02 \x03(\v2\x1e.lemonade.v1.ObservedEventViewR\x06events2\xc2\x06\n" +
 	"\vNodeService\x12V\n" +
 	"\rSubmitCommand\x12!.lemonade.v1.SubmitCommandRequest\x1a\".lemonade.v1.SubmitCommandResponse\x12_\n" +
 	"\x10GetCommandResult\x12$.lemonade.v1.GetCommandResultRequest\x1a%.lemonade.v1.GetCommandResultResponse\x12P\n" +
@@ -1659,7 +2509,11 @@ const file_lemonade_v1_node_proto_rawDesc = "" +
 	"\x0fSubscribeEvents\x12#.lemonade.v1.SubscribeEventsRequest\x1a$.lemonade.v1.SubscribeEventsResponse0\x01\x12M\n" +
 	"\n" +
 	"GetSession\x12\x1e.lemonade.v1.GetSessionRequest\x1a\x1f.lemonade.v1.GetSessionResponse\x12V\n" +
-	"\rListApprovals\x12!.lemonade.v1.ListApprovalsRequest\x1a\".lemonade.v1.ListApprovalsResponseBOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
+	"\rListApprovals\x12!.lemonade.v1.ListApprovalsRequest\x1a\".lemonade.v1.ListApprovalsResponse\x12M\n" +
+	"\n" +
+	"ListAgents\x12\x1e.lemonade.v1.ListAgentsRequest\x1a\x1f.lemonade.v1.ListAgentsResponse\x12k\n" +
+	"\x14ListObservedSessions\x12(.lemonade.v1.ListObservedSessionsRequest\x1a).lemonade.v1.ListObservedSessionsResponse\x12e\n" +
+	"\x12GetObservedSession\x12&.lemonade.v1.GetObservedSessionRequest\x1a'.lemonade.v1.GetObservedSessionResponseBOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
 
 var (
 	file_lemonade_v1_node_proto_rawDescOnce sync.Once
@@ -1673,65 +2527,91 @@ func file_lemonade_v1_node_proto_rawDescGZIP() []byte {
 	return file_lemonade_v1_node_proto_rawDescData
 }
 
-var file_lemonade_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_lemonade_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_lemonade_v1_node_proto_goTypes = []any{
-	(*CommandTarget)(nil),            // 0: lemonade.v1.CommandTarget
-	(*CommandActor)(nil),             // 1: lemonade.v1.CommandActor
-	(*CommandPreconditions)(nil),     // 2: lemonade.v1.CommandPreconditions
-	(*CommandEnvelope)(nil),          // 3: lemonade.v1.CommandEnvelope
-	(*SubmitCommandRequest)(nil),     // 4: lemonade.v1.SubmitCommandRequest
-	(*SubmitCommandResponse)(nil),    // 5: lemonade.v1.SubmitCommandResponse
-	(*GetCommandResultRequest)(nil),  // 6: lemonade.v1.GetCommandResultRequest
-	(*GetCommandResultResponse)(nil), // 7: lemonade.v1.GetCommandResultResponse
-	(*SessionView)(nil),              // 8: lemonade.v1.SessionView
-	(*ApprovalView)(nil),             // 9: lemonade.v1.ApprovalView
-	(*SnapshotView)(nil),             // 10: lemonade.v1.SnapshotView
-	(*EventView)(nil),                // 11: lemonade.v1.EventView
-	(*GetSnapshotRequest)(nil),       // 12: lemonade.v1.GetSnapshotRequest
-	(*GetSnapshotResponse)(nil),      // 13: lemonade.v1.GetSnapshotResponse
-	(*SubscribeEventsRequest)(nil),   // 14: lemonade.v1.SubscribeEventsRequest
-	(*SubscribeEventsResponse)(nil),  // 15: lemonade.v1.SubscribeEventsResponse
-	(*GetSessionRequest)(nil),        // 16: lemonade.v1.GetSessionRequest
-	(*GetSessionResponse)(nil),       // 17: lemonade.v1.GetSessionResponse
-	(*ListApprovalsRequest)(nil),     // 18: lemonade.v1.ListApprovalsRequest
-	(*ListApprovalsResponse)(nil),    // 19: lemonade.v1.ListApprovalsResponse
-	(*ReadRequest)(nil),              // 20: lemonade.v1.ReadRequest
+	(*CommandTarget)(nil),                // 0: lemonade.v1.CommandTarget
+	(*CommandActor)(nil),                 // 1: lemonade.v1.CommandActor
+	(*CommandPreconditions)(nil),         // 2: lemonade.v1.CommandPreconditions
+	(*CommandEnvelope)(nil),              // 3: lemonade.v1.CommandEnvelope
+	(*SubmitCommandRequest)(nil),         // 4: lemonade.v1.SubmitCommandRequest
+	(*SubmitCommandResponse)(nil),        // 5: lemonade.v1.SubmitCommandResponse
+	(*GetCommandResultRequest)(nil),      // 6: lemonade.v1.GetCommandResultRequest
+	(*GetCommandResultResponse)(nil),     // 7: lemonade.v1.GetCommandResultResponse
+	(*SessionView)(nil),                  // 8: lemonade.v1.SessionView
+	(*ApprovalView)(nil),                 // 9: lemonade.v1.ApprovalView
+	(*SnapshotView)(nil),                 // 10: lemonade.v1.SnapshotView
+	(*EventView)(nil),                    // 11: lemonade.v1.EventView
+	(*GetSnapshotRequest)(nil),           // 12: lemonade.v1.GetSnapshotRequest
+	(*GetSnapshotResponse)(nil),          // 13: lemonade.v1.GetSnapshotResponse
+	(*SubscribeEventsRequest)(nil),       // 14: lemonade.v1.SubscribeEventsRequest
+	(*SubscribeEventsResponse)(nil),      // 15: lemonade.v1.SubscribeEventsResponse
+	(*GetSessionRequest)(nil),            // 16: lemonade.v1.GetSessionRequest
+	(*GetSessionResponse)(nil),           // 17: lemonade.v1.GetSessionResponse
+	(*ListApprovalsRequest)(nil),         // 18: lemonade.v1.ListApprovalsRequest
+	(*ListApprovalsResponse)(nil),        // 19: lemonade.v1.ListApprovalsResponse
+	(*ListAgentsRequest)(nil),            // 20: lemonade.v1.ListAgentsRequest
+	(*ModelLabel)(nil),                   // 21: lemonade.v1.ModelLabel
+	(*AgentView)(nil),                    // 22: lemonade.v1.AgentView
+	(*ListAgentsResponse)(nil),           // 23: lemonade.v1.ListAgentsResponse
+	(*ListObservedSessionsRequest)(nil),  // 24: lemonade.v1.ListObservedSessionsRequest
+	(*ObservedSourceError)(nil),          // 25: lemonade.v1.ObservedSourceError
+	(*ObservedSessionView)(nil),          // 26: lemonade.v1.ObservedSessionView
+	(*ListObservedSessionsResponse)(nil), // 27: lemonade.v1.ListObservedSessionsResponse
+	(*GetObservedSessionRequest)(nil),    // 28: lemonade.v1.GetObservedSessionRequest
+	(*ObservedEventView)(nil),            // 29: lemonade.v1.ObservedEventView
+	(*GetObservedSessionResponse)(nil),   // 30: lemonade.v1.GetObservedSessionResponse
+	(*ReadRequest)(nil),                  // 31: lemonade.v1.ReadRequest
 }
 var file_lemonade_v1_node_proto_depIdxs = []int32{
 	0,  // 0: lemonade.v1.CommandEnvelope.target:type_name -> lemonade.v1.CommandTarget
 	1,  // 1: lemonade.v1.CommandEnvelope.actor:type_name -> lemonade.v1.CommandActor
 	2,  // 2: lemonade.v1.CommandEnvelope.preconditions:type_name -> lemonade.v1.CommandPreconditions
 	3,  // 3: lemonade.v1.SubmitCommandRequest.command:type_name -> lemonade.v1.CommandEnvelope
-	20, // 4: lemonade.v1.GetCommandResultRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	31, // 4: lemonade.v1.GetCommandResultRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	5,  // 5: lemonade.v1.GetCommandResultResponse.result:type_name -> lemonade.v1.SubmitCommandResponse
 	8,  // 6: lemonade.v1.SnapshotView.session:type_name -> lemonade.v1.SessionView
 	9,  // 7: lemonade.v1.SnapshotView.pending_approvals:type_name -> lemonade.v1.ApprovalView
-	20, // 8: lemonade.v1.GetSnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	31, // 8: lemonade.v1.GetSnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	10, // 9: lemonade.v1.GetSnapshotResponse.snapshot:type_name -> lemonade.v1.SnapshotView
-	20, // 10: lemonade.v1.SubscribeEventsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	31, // 10: lemonade.v1.SubscribeEventsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	10, // 11: lemonade.v1.SubscribeEventsResponse.snapshot:type_name -> lemonade.v1.SnapshotView
 	11, // 12: lemonade.v1.SubscribeEventsResponse.event:type_name -> lemonade.v1.EventView
-	20, // 13: lemonade.v1.GetSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	31, // 13: lemonade.v1.GetSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	8,  // 14: lemonade.v1.GetSessionResponse.session:type_name -> lemonade.v1.SessionView
-	20, // 15: lemonade.v1.ListApprovalsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	31, // 15: lemonade.v1.ListApprovalsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	9,  // 16: lemonade.v1.ListApprovalsResponse.approvals:type_name -> lemonade.v1.ApprovalView
-	4,  // 17: lemonade.v1.NodeService.SubmitCommand:input_type -> lemonade.v1.SubmitCommandRequest
-	6,  // 18: lemonade.v1.NodeService.GetCommandResult:input_type -> lemonade.v1.GetCommandResultRequest
-	12, // 19: lemonade.v1.NodeService.GetSnapshot:input_type -> lemonade.v1.GetSnapshotRequest
-	14, // 20: lemonade.v1.NodeService.SubscribeEvents:input_type -> lemonade.v1.SubscribeEventsRequest
-	16, // 21: lemonade.v1.NodeService.GetSession:input_type -> lemonade.v1.GetSessionRequest
-	18, // 22: lemonade.v1.NodeService.ListApprovals:input_type -> lemonade.v1.ListApprovalsRequest
-	5,  // 23: lemonade.v1.NodeService.SubmitCommand:output_type -> lemonade.v1.SubmitCommandResponse
-	7,  // 24: lemonade.v1.NodeService.GetCommandResult:output_type -> lemonade.v1.GetCommandResultResponse
-	13, // 25: lemonade.v1.NodeService.GetSnapshot:output_type -> lemonade.v1.GetSnapshotResponse
-	15, // 26: lemonade.v1.NodeService.SubscribeEvents:output_type -> lemonade.v1.SubscribeEventsResponse
-	17, // 27: lemonade.v1.NodeService.GetSession:output_type -> lemonade.v1.GetSessionResponse
-	19, // 28: lemonade.v1.NodeService.ListApprovals:output_type -> lemonade.v1.ListApprovalsResponse
-	23, // [23:29] is the sub-list for method output_type
-	17, // [17:23] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	31, // 17: lemonade.v1.ListAgentsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	21, // 18: lemonade.v1.AgentView.models:type_name -> lemonade.v1.ModelLabel
+	22, // 19: lemonade.v1.ListAgentsResponse.agents:type_name -> lemonade.v1.AgentView
+	31, // 20: lemonade.v1.ListObservedSessionsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	26, // 21: lemonade.v1.ListObservedSessionsResponse.sessions:type_name -> lemonade.v1.ObservedSessionView
+	25, // 22: lemonade.v1.ListObservedSessionsResponse.errors:type_name -> lemonade.v1.ObservedSourceError
+	31, // 23: lemonade.v1.GetObservedSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	26, // 24: lemonade.v1.GetObservedSessionResponse.session:type_name -> lemonade.v1.ObservedSessionView
+	29, // 25: lemonade.v1.GetObservedSessionResponse.events:type_name -> lemonade.v1.ObservedEventView
+	4,  // 26: lemonade.v1.NodeService.SubmitCommand:input_type -> lemonade.v1.SubmitCommandRequest
+	6,  // 27: lemonade.v1.NodeService.GetCommandResult:input_type -> lemonade.v1.GetCommandResultRequest
+	12, // 28: lemonade.v1.NodeService.GetSnapshot:input_type -> lemonade.v1.GetSnapshotRequest
+	14, // 29: lemonade.v1.NodeService.SubscribeEvents:input_type -> lemonade.v1.SubscribeEventsRequest
+	16, // 30: lemonade.v1.NodeService.GetSession:input_type -> lemonade.v1.GetSessionRequest
+	18, // 31: lemonade.v1.NodeService.ListApprovals:input_type -> lemonade.v1.ListApprovalsRequest
+	20, // 32: lemonade.v1.NodeService.ListAgents:input_type -> lemonade.v1.ListAgentsRequest
+	24, // 33: lemonade.v1.NodeService.ListObservedSessions:input_type -> lemonade.v1.ListObservedSessionsRequest
+	28, // 34: lemonade.v1.NodeService.GetObservedSession:input_type -> lemonade.v1.GetObservedSessionRequest
+	5,  // 35: lemonade.v1.NodeService.SubmitCommand:output_type -> lemonade.v1.SubmitCommandResponse
+	7,  // 36: lemonade.v1.NodeService.GetCommandResult:output_type -> lemonade.v1.GetCommandResultResponse
+	13, // 37: lemonade.v1.NodeService.GetSnapshot:output_type -> lemonade.v1.GetSnapshotResponse
+	15, // 38: lemonade.v1.NodeService.SubscribeEvents:output_type -> lemonade.v1.SubscribeEventsResponse
+	17, // 39: lemonade.v1.NodeService.GetSession:output_type -> lemonade.v1.GetSessionResponse
+	19, // 40: lemonade.v1.NodeService.ListApprovals:output_type -> lemonade.v1.ListApprovalsResponse
+	23, // 41: lemonade.v1.NodeService.ListAgents:output_type -> lemonade.v1.ListAgentsResponse
+	27, // 42: lemonade.v1.NodeService.ListObservedSessions:output_type -> lemonade.v1.ListObservedSessionsResponse
+	30, // 43: lemonade.v1.NodeService.GetObservedSession:output_type -> lemonade.v1.GetObservedSessionResponse
+	35, // [35:44] is the sub-list for method output_type
+	26, // [26:35] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_lemonade_v1_node_proto_init() }
@@ -1746,7 +2626,7 @@ func file_lemonade_v1_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lemonade_v1_node_proto_rawDesc), len(file_lemonade_v1_node_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

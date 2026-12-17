@@ -187,6 +187,30 @@ func (n *Node) ListApprovals(ctx context.Context, rr domain.ReadRequest, session
 	return res.Msg.GetApprovals(), nil
 }
 
+func (n *Node) ListAgents(ctx context.Context, rr domain.ReadRequest) ([]*lemonadev1.AgentView, error) {
+	res, err := n.raw.ListAgents(ctx, connect.NewRequest(&lemonadev1.ListAgentsRequest{ReadRequest: ReadRequestProto(rr)}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.GetAgents(), nil
+}
+
+func (n *Node) ListObservedSessions(ctx context.Context, rr domain.ReadRequest, adapterName string) (*lemonadev1.ListObservedSessionsResponse, error) {
+	res, err := n.raw.ListObservedSessions(ctx, connect.NewRequest(&lemonadev1.ListObservedSessionsRequest{ReadRequest: ReadRequestProto(rr), Adapter: adapterName}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (n *Node) GetObservedSession(ctx context.Context, rr domain.ReadRequest, adapterName, nativeSessionID string) (*lemonadev1.GetObservedSessionResponse, error) {
+	res, err := n.raw.GetObservedSession(ctx, connect.NewRequest(&lemonadev1.GetObservedSessionRequest{ReadRequest: ReadRequestProto(rr), Adapter: adapterName, NativeSessionId: nativeSessionID}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
 func SignedSnapshotFromProto(p *lemonadev1.SignedDirectorySnapshot) *domain.SignedSnapshot {
 	if p == nil {
 		return nil

@@ -1,0 +1,15 @@
+$ codex --version (read-only)
+codex-cli 0.178.0
+$ claude --version (read-only)
+2.1.339 (Claude Code)
+$ opencode --version (read-only)
+opencode v2.4.3
+$ claude agents --json --all (read-only observation)
+[]
+
+$ opencode --standalone session list --format json (read-only observation)
+[]
+
+$ codex app-server initialize/model/list (read-only probe)
+initialize: ok
+model/list: ok

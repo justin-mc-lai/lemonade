@@ -108,9 +108,17 @@ CREATE TABLE fake_effects (
 // Migrations returns the node database migrations. Event tables are owned by
 // internal/eventstore and embedded in the same node schema.
 func Migrations() []store.Migration {
-	return []store.Migration{{
-		Version: 1,
-		Name:    "node_runtime",
-		SQL:     nodeSchemaSQL + eventstore.SchemaSQL,
-	}}
+	return []store.Migration{
+		{
+			Version: 1,
+			Name:    "node_runtime",
+			SQL:     nodeSchemaSQL + eventstore.SchemaSQL,
+		},
+		{
+			Version: 2,
+			Name:    "session_observed_source_model_label",
+			SQL: `ALTER TABLE sessions ADD COLUMN observed_source TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN model_label TEXT NOT NULL DEFAULT '';`,
+		},
+	}
 }

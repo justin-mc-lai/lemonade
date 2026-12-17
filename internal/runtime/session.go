@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"sort"
 
 	"github.com/lemonade-app/lemonade/internal/adapter"
 	"github.com/lemonade-app/lemonade/internal/domain"
@@ -31,6 +32,8 @@ type sessionRecord struct {
 	CurrentIncarnationID string
 	ControlEpoch         uint64
 	AdapterConfig        []byte
+	ObservedSource       string
+	ModelLabel           string
 	CreatedAt            int64
 	UpdatedAt            int64
 }
@@ -54,8 +57,8 @@ func loadSessionQ(ctx context.Context, q interface {
 }, sessionID string) (*sessionRecord, error) {
 	var s sessionRecord
 	var cfg []byte
-	err := q.QueryRowContext(ctx, `SELECT session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, created_at, updated_at FROM sessions WHERE session_id = ?`, sessionID).
-		Scan(&s.SessionID, &s.Adapter, &s.NativeSessionRef, &s.CurrentIncarnationID, &s.ControlEpoch, &cfg, &s.CreatedAt, &s.UpdatedAt)
+	err := q.QueryRowContext(ctx, `SELECT session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, observed_source, model_label, created_at, updated_at FROM sessions WHERE session_id = ?`, sessionID).
+		Scan(&s.SessionID, &s.Adapter, &s.NativeSessionRef, &s.CurrentIncarnationID, &s.ControlEpoch, &cfg, &s.ObservedSource, &s.ModelLabel, &s.CreatedAt, &s.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -112,6 +115,8 @@ func sessionView(sess *sessionRecord, inc *incarnationRecord) *SessionView {
 		NativeSessionRef: sess.NativeSessionRef,
 		IncarnationID:    sess.CurrentIncarnationID,
 		Epoch:            sess.ControlEpoch,
+		ObservedSource:   sess.ObservedSource,
+		ModelLabel:       sess.ModelLabel,
 		CreatedAt:        sess.CreatedAt,
 		UpdatedAt:        sess.UpdatedAt,
 	}
@@ -166,6 +171,10 @@ type eventPayload struct {
 	ExecutionStatus  string   `json:"execution_status,omitempty"`
 	ResultCode       string   `json:"result_code,omitempty"`
 	Output           string   `json:"output,omitempty"`
+	Executed         *bool    `json:"executed,omitempty"`
+	ObservedSource   string   `json:"observed_source,omitempty"`
+	ModelLabel       string   `json:"model_label,omitempty"`
+	Model            string   `json:"model,omitempty"`
 }
 
 func appendEvent(ctx context.Context, ap *eventstore.Appender, streamID, eventType, visibility string, now int64,
@@ -221,13 +230,15 @@ func (n *Node) transitionTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Appe
 		actorID = "daemon"
 	}
 	_, err = appendEvent(ctx, ap, sess.SessionID, EventSessionStateChanged, eventstore.VisibilityMetadata, now,
-		actorKind, actorID, causation, sess.Adapter, adapter.VersionFake, sess.NativeSessionRef,
+		actorKind, actorID, causation, sess.Adapter, n.adapterVersion(sess.Adapter), sess.NativeSessionRef,
 		eventPayload{SessionID: sess.SessionID, IncarnationID: inc.IncarnationID, From: from, To: to, Epoch: epoch})
 	return err
 }
 
-func (n *Node) insertIncarnationTx(ctx context.Context, tx *sql.Tx, sess *sessionRecord, incarnationID string, epoch uint64, now int64) (*incarnationRecord, error) {
-	caps := adapter.DefaultCapabilities().List()
+func (n *Node) insertIncarnationTx(ctx context.Context, tx *sql.Tx, sess *sessionRecord, incarnationID string, epoch uint64, now int64, caps []string) (*incarnationRecord, error) {
+	if caps == nil {
+		caps = []string{}
+	}
 	capsJSON, _ := json.Marshal(caps)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO session_incarnations(
 		incarnation_id, session_id, adapter, native_session_ref, state, capabilities, created_epoch, started_at, ended_at, created_at, updated_at
@@ -250,6 +261,41 @@ func (n *Node) insertIncarnationTx(ctx context.Context, tx *sql.Tx, sess *sessio
 }
 
 func (n *Node) nodeStreamID() string { return "node:" + n.cfg.NodeID }
+
+func (n *Node) adapterByName(name string) adapter.Adapter {
+	if name == adapter.NameFake {
+		return n.fake
+	}
+	if n.adapters == nil {
+		return nil
+	}
+	return n.adapters[name]
+}
+
+func (n *Node) adapterVersion(name string) string {
+	if name == "" || name == adapter.NameFake {
+		return adapter.VersionFake
+	}
+	if ad := n.adapterByName(name); ad != nil {
+		if v := ad.Version(); v != "" {
+			return v
+		}
+	}
+	return "1.0.0"
+}
+
+func (n *Node) adapterList() []adapter.Adapter {
+	names := make([]string, 0, len(n.adapters))
+	for name := range n.adapters {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	out := make([]adapter.Adapter, 0, len(names))
+	for _, name := range names {
+		out = append(out, n.adapters[name])
+	}
+	return out
+}
 
 func eventView(ev eventstore.Event) *EventView {
 	return &EventView{

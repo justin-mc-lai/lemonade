@@ -47,6 +47,8 @@ const (
 	CodePreconditionFailed       = "precondition_failed"
 	CodeCommandIDConflict        = "command_id_conflict"
 	CodeUnsupportedCapability    = "unsupported_capability"
+	CodeAgentUnavailable         = "agent_unavailable"
+	CodeAgentProtocolError       = "agent_protocol_error"
 	CodeInvalidState             = "invalid_state"
 	CodeApprovalExpired          = "approval_expired"
 	CodeApprovalConflict         = "approval_conflict"

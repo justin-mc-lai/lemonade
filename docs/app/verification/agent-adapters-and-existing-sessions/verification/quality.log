@@ -1,0 +1,10 @@
+$ GOPROXY=off go vet ./...
+exit=0
+$ GOPROXY=off go build ./...
+exit=0
+$ openspec validate agent-adapters-and-existing-sessions --strict
+Change 'agent-adapters-and-existing-sessions' is valid
+exit=0
+$ python3 scripts/openspec_gate.py --repo .
+lemonade openspec gate passed
+exit=0

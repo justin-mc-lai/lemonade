@@ -7,12 +7,14 @@ import (
 )
 
 const (
-	CommandTypeSessionStart    = "session.start"
-	CommandTypeSessionSend     = "session.send_prompt"
-	CommandTypeSessionPause    = "session.pause"
-	CommandTypeSessionResume   = "session.resume"
-	CommandTypeSessionStop     = "session.stop"
-	CommandTypeApprovalResolve = "approval.resolve"
+	CommandTypeSessionStart     = "session.start"
+	CommandTypeSessionSend      = "session.send_prompt"
+	CommandTypeSessionPause     = "session.pause"
+	CommandTypeSessionResume    = "session.resume"
+	CommandTypeSessionStop      = "session.stop"
+	CommandTypeSessionRestore   = "session.restore"
+	CommandTypeSessionInterrupt = "session.interrupt"
+	CommandTypeApprovalResolve  = "approval.resolve"
 
 	OutcomeCompleted   = "completed"
 	OutcomeFailed      = "failed"
@@ -235,4 +237,50 @@ func DecodeApprovalResolvePayload(b []byte) (ApprovalResolvePayload, error) {
 		return ApprovalResolvePayload{}, Err(CodeInvalidPayload)
 	}
 	return ApprovalResolvePayload{ApprovalID: id, Decision: dec}, nil
+}
+
+type SessionRestorePayload struct {
+	Adapter         string
+	NativeSessionID string
+	Scenario        []byte
+}
+
+func EncodeSessionRestorePayload(p SessionRestorePayload) []byte {
+	b, _ := Encode(StructValue(F(1, TextValue(p.Adapter)), F(2, TextValue(p.NativeSessionID)), F(3, BytesValue(p.Scenario))))
+	return b
+}
+
+func DecodeSessionRestorePayload(b []byte) (SessionRestorePayload, error) {
+	v, err := Decode(b)
+	if err != nil {
+		return SessionRestorePayload{}, Err(CodeInvalidPayload)
+	}
+	adapter, err := fieldText(v, 1)
+	if err != nil {
+		return SessionRestorePayload{}, Err(CodeInvalidPayload)
+	}
+	nativeID, err := fieldText(v, 2)
+	if err != nil {
+		return SessionRestorePayload{}, Err(CodeInvalidPayload)
+	}
+	scenario, err := fieldBytes(v, 3)
+	if err != nil {
+		return SessionRestorePayload{}, Err(CodeInvalidPayload)
+	}
+	return SessionRestorePayload{Adapter: adapter, NativeSessionID: nativeID, Scenario: scenario}, nil
+}
+
+type SessionInterruptPayload struct{}
+
+func EncodeSessionInterruptPayload() []byte {
+	b, _ := Encode(StructValue())
+	return b
+}
+
+func DecodeSessionInterruptPayload(b []byte) error {
+	v, err := Decode(b)
+	if err != nil || v.Kind != KindStruct {
+		return Err(CodeInvalidPayload)
+	}
+	return nil
 }

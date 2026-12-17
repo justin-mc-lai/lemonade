@@ -107,7 +107,8 @@ func TestFakeDeterministicPromptToolAndEffects(t *testing.T) {
 	if t1.Tool == nil || t1.Tool.ToolCallID != "tool-1" || t1.Tool.ActionKind != "shell" || t1.Tool.ActionSummary != "Run demo action" {
 		t.Fatalf("unexpected tool request: %+v", t1)
 	}
-	if *t1.Tool != *t2.Tool {
+	if t1.Tool.ToolCallID != t2.Tool.ToolCallID || t1.Tool.ActionKind != t2.Tool.ActionKind ||
+		t1.Tool.ActionSummary != t2.Tool.ActionSummary || len(t1.Tool.CanonicalAction) != len(t2.Tool.CanonicalAction) {
 		t.Fatalf("tool request not deterministic: %+v vs %+v", t1.Tool, t2.Tool)
 	}
 

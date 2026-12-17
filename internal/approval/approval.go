@@ -941,3 +941,78 @@ func hexString(b []byte) string {
 	}
 	return string(out)
 }
+
+// ResolveManagedTx applies an approval decision for a managed adapter session.
+// Both approve and deny create a queued execution and move the session from
+// waiting_approval to running so the runtime can continue the adapter turn
+// outside the write transaction.
+func ResolveManagedTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Appender, in ResolveInput, nowMillis int64) (*ResolveOutcome, error) {
+	req, err := GetRequest(ctx, tx, in.ApprovalID)
+	if err != nil {
+		if de, ok := domain.AsError(err); ok && de.Code == domain.CodeNotFound {
+			return &ResolveOutcome{RejectCode: domain.CodeNotFound}, nil
+		}
+		return nil, err
+	}
+	decision, ok := normalizeDecision(in.Decision)
+	if !ok {
+		return &ResolveOutcome{Request: req, RejectCode: domain.CodeInvalidPayload}, nil
+	}
+	targetStatus := domain.ApprovalDenied
+	if decision == DecisionApprove {
+		targetStatus = domain.ApprovalApproved
+	}
+	switch req.Status {
+	case domain.ApprovalPending:
+		info, err := loadSessionInfo(ctx, tx, req.SessionID, req.IncarnationID)
+		if err != nil {
+			if de, ok := domain.AsError(err); ok && de.Code == domain.CodeNotFound {
+				return &ResolveOutcome{Request: req, RejectCode: domain.CodeNotFound}, nil
+			}
+			return nil, err
+		}
+		if req.ControlEpoch != info.ControlEpoch || info.CurrentIncarnationID != req.IncarnationID {
+			if err := setApprovalTerminalTx(ctx, tx, ap, req, domain.ApprovalSuperseded, nowMillis, in.CausationID); err != nil {
+				return nil, err
+			}
+			return &ResolveOutcome{Request: req, Status: domain.ApprovalSuperseded, RejectCode: domain.CodeStaleEpoch}, nil
+		}
+		if nowMillis > req.ExpiresAt {
+			if err := expireOneTx(ctx, tx, ap, req, nowMillis, in.CausationID); err != nil {
+				return nil, err
+			}
+			return &ResolveOutcome{Request: req, Status: domain.ApprovalExpired, RejectCode: domain.CodeApprovalExpired}, nil
+		}
+		if info.State != domain.IncarnationWaitingApproval {
+			return &ResolveOutcome{Request: req, RejectCode: domain.CodeInvalidState}, nil
+		}
+		if !allowedContains(req.AllowedDecisions, decision) {
+			return &ResolveOutcome{Request: req, RejectCode: domain.CodeInvalidPayload}, nil
+		}
+		if err := setApprovalTerminalTx(ctx, tx, ap, req, targetStatus, nowMillis, in.CausationID); err != nil {
+			return nil, err
+		}
+		execID := domain.NewID("exec")
+		if _, err := tx.ExecContext(ctx, `INSERT INTO approval_executions(
+			execution_id, approval_id, status, result_code, effect_key, output, created_at, updated_at
+		) VALUES(?,?,?,?,?,?,?,?)`,
+			execID, req.ApprovalID, ExecutionQueued, "", execID, "", nowMillis, nowMillis); err != nil {
+			return nil, domain.Err(domain.CodeInternal)
+		}
+		if err := transitionSessionTx(ctx, tx, ap, info, domain.IncarnationRunning, info.ControlEpoch, nowMillis, in.CausationID); err != nil {
+			return nil, err
+		}
+		exec := &Execution{ExecutionID: execID, ApprovalID: req.ApprovalID, Status: ExecutionQueued, EffectKey: execID, CreatedAt: nowMillis, UpdatedAt: nowMillis}
+		return &ResolveOutcome{Request: req, Status: targetStatus, Execution: exec}, nil
+	case domain.ApprovalApproved, domain.ApprovalDenied:
+		if req.Status == targetStatus {
+			exec, _ := GetExecutionByApproval(ctx, tx, req.ApprovalID)
+			return &ResolveOutcome{Request: req, Status: req.Status, Idempotent: true, Execution: exec}, nil
+		}
+		return &ResolveOutcome{Request: req, RejectCode: domain.CodeApprovalConflict}, nil
+	case domain.ApprovalExpired:
+		return &ResolveOutcome{Request: req, Status: domain.ApprovalExpired, RejectCode: domain.CodeApprovalExpired}, nil
+	default:
+		return &ResolveOutcome{Request: req, Status: req.Status, RejectCode: domain.CodeApprovalNotPending}, nil
+	}
+}
