@@ -79,4 +79,13 @@ const (
 	CodeFileLocked               = "file_locked"
 	CodeUnknownMigration         = "unknown_migration"
 	CodeSecretRejected           = "secret_inline_payload"
+
+	CodeLeaseConflict       = "lease_conflict"
+	CodeLeaseNotActive      = "lease_not_active"
+	CodeStaleLease          = "stale_lease"
+	CodeUnsafeWorkspacePath = "unsafe_workspace_path"
+	CodeDirtyWorkspace      = "dirty_workspace"
+	CodeWorktreeConflict    = "worktree_conflict"
+	CodeInvalidBaseRef      = "invalid_base_ref"
+	CodeCheckpointLimit     = "checkpoint_limit"
 )

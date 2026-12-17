@@ -120,5 +120,67 @@ func Migrations() []store.Migration {
 			SQL: `ALTER TABLE sessions ADD COLUMN observed_source TEXT NOT NULL DEFAULT '';
 ALTER TABLE sessions ADD COLUMN model_label TEXT NOT NULL DEFAULT '';`,
 		},
+		{
+			Version: 3,
+			Name:    "workspace_isolation",
+			SQL: `CREATE TABLE IF NOT EXISTS workspace_resolutions (
+  spec_id TEXT NOT NULL,
+  attempt_id TEXT NOT NULL,
+  space_short TEXT NOT NULL,
+  encoded BLOB NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (spec_id, attempt_id)
+);
+
+CREATE TABLE IF NOT EXISTS worktrees (
+  worktree_id TEXT PRIMARY KEY,
+  spec_id TEXT NOT NULL,
+  repo_id TEXT NOT NULL,
+  attempt_id TEXT NOT NULL,
+  base_sha TEXT NOT NULL,
+  head_sha TEXT NOT NULL DEFAULT '',
+  tree_sha TEXT NOT NULL DEFAULT '',
+  branch TEXT NOT NULL,
+  path TEXT NOT NULL,
+  status TEXT NOT NULL,
+  clean INTEGER NOT NULL DEFAULT 1,
+  conflict INTEGER NOT NULL DEFAULT 0,
+  cleaned INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS worktrees_attempt_repo_idx ON worktrees(attempt_id, repo_id);
+
+CREATE TABLE IF NOT EXISTS leases (
+  lease_id TEXT PRIMARY KEY,
+  worktree_id TEXT NOT NULL,
+  repo_id TEXT NOT NULL,
+  attempt_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  epoch INTEGER NOT NULL,
+  state TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  checkpoint_seq INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS leases_active_worktree_idx ON leases(worktree_id) WHERE state = 'active';
+CREATE INDEX IF NOT EXISTS leases_worktree_idx ON leases(worktree_id, epoch);
+
+CREATE TABLE IF NOT EXISTS checkpoints (
+  checkpoint_id TEXT PRIMARY KEY,
+  worktree_id TEXT NOT NULL,
+  lease_id TEXT NOT NULL,
+  head_sha TEXT NOT NULL,
+  tree_sha TEXT NOT NULL,
+  untracked_files BLOB NOT NULL DEFAULT x'',
+  event_cursor TEXT NOT NULL DEFAULT '',
+  seq INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS checkpoints_worktree_idx ON checkpoints(worktree_id, seq);
+`,
+		},
 	}
 }

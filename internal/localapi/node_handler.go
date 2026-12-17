@@ -225,3 +225,111 @@ func (h *NodeHandler) GetObservedSession(ctx context.Context, req *connect.Reque
 	}
 	return connect.NewResponse(out), nil
 }
+
+func worktreeToProto(w *domain.Worktree) *lemonadev1.WorktreeView {
+	if w == nil {
+		return nil
+	}
+	return &lemonadev1.WorktreeView{
+		WorktreeId: w.WorktreeID, RepositoryId: w.RepositoryID, AttemptId: w.AttemptID,
+		BaseSha: w.BaseSHA, HeadSha: w.HeadSHA, TreeSha: w.TreeSHA,
+		Branch: w.Branch, Status: w.Status, Clean: w.Clean,
+	}
+}
+
+func resolvedWorkspaceToProto(r *domain.ResolvedWorkspace) *lemonadev1.WorkspaceView {
+	if r == nil {
+		return nil
+	}
+	out := &lemonadev1.WorkspaceView{SpecId: r.SpecID, AttemptId: r.AttemptID}
+	for i := range r.Worktrees {
+		out.Worktrees = append(out.Worktrees, worktreeToProto(&r.Worktrees[i]))
+	}
+	for repoID, prefixes := range r.Prefixes {
+		out.Prefixes = append(out.Prefixes, &lemonadev1.WorkspacePrefixView{
+			RepositoryId: repoID, PathPrefixes: append([]string(nil), prefixes...),
+		})
+	}
+	return out
+}
+
+func leaseToProto(l *domain.WorktreeLease) *lemonadev1.WorktreeLeaseView {
+	if l == nil {
+		return nil
+	}
+	return &lemonadev1.WorktreeLeaseView{
+		LeaseId: l.LeaseID, WorktreeId: l.WorktreeID, RepositoryId: l.RepositoryID,
+		AttemptId: l.AttemptID, SessionId: l.SessionID, Epoch: l.Epoch,
+		State: l.State, ExpiresAt: l.ExpiresAt, CheckpointSeq: l.CheckpointSeq,
+	}
+}
+
+func checkpointToProto(c domain.WorkspaceCheckpoint) *lemonadev1.WorkspaceCheckpointView {
+	return &lemonadev1.WorkspaceCheckpointView{
+		CheckpointId: c.CheckpointID, WorktreeId: c.WorktreeID, LeaseId: c.LeaseID,
+		HeadSha: c.HeadSHA, TreeSha: c.TreeSHA,
+		UntrackedFiles: append([]string(nil), c.UntrackedFiles...),
+		EventCursor:    c.EventCursor, Seq: c.Seq, CreatedAt: c.CreatedAt,
+	}
+}
+
+// workspaceTargetMismatch returns invalid_read_request when a signed read
+// request's target_id does not match the resource ID carried by the RPC.
+func workspaceTargetMismatch(rr domain.ReadRequest, id string) error {
+	if rr.TargetID != id {
+		return domain.Err(domain.CodeInvalidReadRequest)
+	}
+	return nil
+}
+
+func (h *NodeHandler) GetWorkspace(ctx context.Context, req *connect.Request[lemonadev1.GetWorkspaceRequest]) (*connect.Response[lemonadev1.GetWorkspaceResponse], error) {
+	rr := FromProtoReadRequest(req.Msg.GetReadRequest())
+	if err := workspaceTargetMismatch(rr, req.Msg.GetSpecId()); err != nil {
+		return nil, ToConnectError(err)
+	}
+	res, err := h.node.GetWorkspace(ctx, rr, req.Msg.GetSpecId())
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.GetWorkspaceResponse{Workspace: resolvedWorkspaceToProto(res)}), nil
+}
+
+func (h *NodeHandler) GetWorktree(ctx context.Context, req *connect.Request[lemonadev1.GetWorktreeRequest]) (*connect.Response[lemonadev1.GetWorktreeResponse], error) {
+	rr := FromProtoReadRequest(req.Msg.GetReadRequest())
+	if err := workspaceTargetMismatch(rr, req.Msg.GetWorktreeId()); err != nil {
+		return nil, ToConnectError(err)
+	}
+	res, err := h.node.GetWorktree(ctx, rr, req.Msg.GetWorktreeId())
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.GetWorktreeResponse{Worktree: worktreeToProto(res)}), nil
+}
+
+func (h *NodeHandler) GetLease(ctx context.Context, req *connect.Request[lemonadev1.GetLeaseRequest]) (*connect.Response[lemonadev1.GetLeaseResponse], error) {
+	rr := FromProtoReadRequest(req.Msg.GetReadRequest())
+	if err := workspaceTargetMismatch(rr, req.Msg.GetLeaseId()); err != nil {
+		return nil, ToConnectError(err)
+	}
+	res, err := h.node.GetLease(ctx, rr, req.Msg.GetLeaseId())
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.GetLeaseResponse{Lease: leaseToProto(res)}), nil
+}
+
+func (h *NodeHandler) ListCheckpoints(ctx context.Context, req *connect.Request[lemonadev1.ListCheckpointsRequest]) (*connect.Response[lemonadev1.ListCheckpointsResponse], error) {
+	rr := FromProtoReadRequest(req.Msg.GetReadRequest())
+	if err := workspaceTargetMismatch(rr, req.Msg.GetWorktreeId()); err != nil {
+		return nil, ToConnectError(err)
+	}
+	list, err := h.node.ListCheckpoints(ctx, rr, req.Msg.GetWorktreeId())
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	out := &lemonadev1.ListCheckpointsResponse{}
+	for _, c := range list {
+		out.Checkpoints = append(out.Checkpoints, checkpointToProto(c))
+	}
+	return connect.NewResponse(out), nil
+}

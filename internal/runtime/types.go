@@ -8,6 +8,7 @@ import (
 	"github.com/lemonade-app/lemonade/internal/adapter"
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/keystore"
+	"github.com/lemonade-app/lemonade/internal/workspace"
 )
 
 type DirectoryClient interface {
@@ -32,6 +33,10 @@ type Config struct {
 	ChannelSyncBudget        time.Duration
 	Logger                   *slog.Logger
 	Adapters                 map[string]adapter.Adapter
+	WorkspaceRoot            string
+	GitPath                  string
+	RepoSources              map[string]workspace.RepoSource
+	UserCheckoutPaths        []string
 }
 
 type CommandResult struct {

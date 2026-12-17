@@ -72,6 +72,12 @@ func main() {
 	codexBin := flag.String("codex-bin", "codex", "Codex CLI executable (PATH name or path)")
 	claudeBin := flag.String("claude-bin", "claude", "Claude Code CLI executable (PATH name or path)")
 	opencodeBin := flag.String("opencode-bin", "opencode", "OpenCode CLI executable (PATH name or path)")
+	workspaceRoot := flag.String("workspace-root", "", "managed workspace root (default <data-dir>/workspaces/<node-id>)")
+	gitBin := flag.String("git-bin", "git", "git executable (PATH name or path)")
+	workspaceConfig := flag.String("workspace-config", "", "optional JSON file with repo_sources/user_checkout_paths")
+	var repoSourceList, userCheckoutList stringList
+	flag.Var(&repoSourceList, "repo-source", "managed repo source as repo_id=/absolute/path (repeatable)")
+	flag.Var(&userCheckoutList, "user-checkout", "user main checkout path to reject (absolute, repeatable)")
 	flag.Parse()
 	if *dataDir == "" || *controlSocket == "" || *spaceID == "" || *nodeID == "" || *authorityKey == "" {
 		os.Exit(2)
@@ -93,11 +99,20 @@ func main() {
 	if *keysDir == "" {
 		*keysDir = filepath.Join(*dataDir, "keys")
 	}
+	logger := slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	workspaceAssembly, err := buildWorkspaceAssembly(*workspaceRoot, *gitBin, *workspaceConfig, repoSourceList, userCheckoutList, *dataDir, *nodeID)
+	if err != nil {
+		logger.Error("workspace_config_invalid", "code", errorCode(err))
+		os.Exit(2)
+	}
+	if err := os.MkdirAll(workspaceAssembly.WorkspaceRoot, 0o700); err != nil {
+		logger.Error("workspace_root_failed", "code", errorCode(err))
+		os.Exit(1)
+	}
 	authPub, err := hex.DecodeString(*authorityKey)
 	if err != nil || len(authPub) != 32 {
 		os.Exit(2)
 	}
-	logger := slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	ks, err := keystore.NewFileKeyStore(*keysDir)
 	if err != nil {
 		logger.Error("keystore_failed")
@@ -117,7 +132,11 @@ func main() {
 		Keys: ks, Clock: domain.RealClock{}, DirectoryClient: dirReader,
 		ApprovalTTL: *approvalTTL, ReadRequestTTL: *readTTL, OfflineGrace: *offlineGrace,
 		RetentionCount: *retentionCount, RetentionDuration: *retentionDuration,
-		Logger: logger,
+		Logger:            logger,
+		WorkspaceRoot:     workspaceAssembly.WorkspaceRoot,
+		GitPath:           workspaceAssembly.GitPath,
+		RepoSources:       workspaceAssembly.RepoSources,
+		UserCheckoutPaths: workspaceAssembly.UserCheckoutPaths,
 		Adapters: map[string]adapter.Adapter{
 			"codex":    codex.New(*codexBin),
 			"claude":   claude.New(*claudeBin),

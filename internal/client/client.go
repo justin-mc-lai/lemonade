@@ -211,6 +211,136 @@ func (n *Node) GetObservedSession(ctx context.Context, rr domain.ReadRequest, ad
 	return res.Msg, nil
 }
 
+// WorkspaceView is a read-only view of a resolved workspace. It deliberately
+// omits filesystem paths, raw git output, and secrets.
+type WorkspaceView struct {
+	SpecID    string
+	AttemptID string
+	Worktrees []WorktreeView
+	Prefixes  map[string][]string
+}
+
+type WorktreeView struct {
+	WorktreeID   string
+	RepositoryID string
+	AttemptID    string
+	BaseSHA      string
+	HeadSHA      string
+	TreeSHA      string
+	Branch       string
+	Status       string
+	Clean        bool
+}
+
+type WorktreeLeaseView struct {
+	LeaseID       string
+	WorktreeID    string
+	RepositoryID  string
+	AttemptID     string
+	SessionID     string
+	Epoch         uint64
+	State         string
+	ExpiresAt     int64
+	CheckpointSeq uint64
+}
+
+type WorkspaceCheckpointView struct {
+	CheckpointID   string
+	WorktreeID     string
+	LeaseID        string
+	HeadSHA        string
+	TreeSHA        string
+	UntrackedFiles []string
+	EventCursor    string
+	Seq            uint64
+	CreatedAt      int64
+}
+
+func workspaceViewFromProto(p *lemonadev1.WorkspaceView) *WorkspaceView {
+	if p == nil {
+		return nil
+	}
+	v := &WorkspaceView{SpecID: p.GetSpecId(), AttemptID: p.GetAttemptId(), Prefixes: make(map[string][]string)}
+	for _, w := range p.GetWorktrees() {
+		v.Worktrees = append(v.Worktrees, WorktreeView{
+			WorktreeID: w.GetWorktreeId(), RepositoryID: w.GetRepositoryId(), AttemptID: w.GetAttemptId(),
+			BaseSHA: w.GetBaseSha(), HeadSHA: w.GetHeadSha(), TreeSHA: w.GetTreeSha(),
+			Branch: w.GetBranch(), Status: w.GetStatus(), Clean: w.GetClean(),
+		})
+	}
+	for _, pg := range p.GetPrefixes() {
+		v.Prefixes[pg.GetRepositoryId()] = append([]string(nil), pg.GetPathPrefixes()...)
+	}
+	return v
+}
+
+func worktreeViewFromProto(p *lemonadev1.WorktreeView) *WorktreeView {
+	if p == nil {
+		return nil
+	}
+	return &WorktreeView{
+		WorktreeID: p.GetWorktreeId(), RepositoryID: p.GetRepositoryId(), AttemptID: p.GetAttemptId(),
+		BaseSHA: p.GetBaseSha(), HeadSHA: p.GetHeadSha(), TreeSHA: p.GetTreeSha(),
+		Branch: p.GetBranch(), Status: p.GetStatus(), Clean: p.GetClean(),
+	}
+}
+
+func leaseViewFromProto(p *lemonadev1.WorktreeLeaseView) *WorktreeLeaseView {
+	if p == nil {
+		return nil
+	}
+	return &WorktreeLeaseView{
+		LeaseID: p.GetLeaseId(), WorktreeID: p.GetWorktreeId(), RepositoryID: p.GetRepositoryId(),
+		AttemptID: p.GetAttemptId(), SessionID: p.GetSessionId(), Epoch: p.GetEpoch(),
+		State: p.GetState(), ExpiresAt: p.GetExpiresAt(), CheckpointSeq: p.GetCheckpointSeq(),
+	}
+}
+
+func checkpointViewFromProto(p *lemonadev1.WorkspaceCheckpointView) WorkspaceCheckpointView {
+	return WorkspaceCheckpointView{
+		CheckpointID: p.GetCheckpointId(), WorktreeID: p.GetWorktreeId(), LeaseID: p.GetLeaseId(),
+		HeadSHA: p.GetHeadSha(), TreeSHA: p.GetTreeSha(),
+		UntrackedFiles: append([]string(nil), p.GetUntrackedFiles()...),
+		EventCursor:    p.GetEventCursor(), Seq: p.GetSeq(), CreatedAt: p.GetCreatedAt(),
+	}
+}
+
+func (n *Node) GetWorkspace(ctx context.Context, rr domain.ReadRequest, specID string) (*WorkspaceView, error) {
+	res, err := n.raw.GetWorkspace(ctx, connect.NewRequest(&lemonadev1.GetWorkspaceRequest{ReadRequest: ReadRequestProto(rr), SpecId: specID}))
+	if err != nil {
+		return nil, err
+	}
+	return workspaceViewFromProto(res.Msg.GetWorkspace()), nil
+}
+
+func (n *Node) GetWorktree(ctx context.Context, rr domain.ReadRequest, worktreeID string) (*WorktreeView, error) {
+	res, err := n.raw.GetWorktree(ctx, connect.NewRequest(&lemonadev1.GetWorktreeRequest{ReadRequest: ReadRequestProto(rr), WorktreeId: worktreeID}))
+	if err != nil {
+		return nil, err
+	}
+	return worktreeViewFromProto(res.Msg.GetWorktree()), nil
+}
+
+func (n *Node) GetLease(ctx context.Context, rr domain.ReadRequest, leaseID string) (*WorktreeLeaseView, error) {
+	res, err := n.raw.GetLease(ctx, connect.NewRequest(&lemonadev1.GetLeaseRequest{ReadRequest: ReadRequestProto(rr), LeaseId: leaseID}))
+	if err != nil {
+		return nil, err
+	}
+	return leaseViewFromProto(res.Msg.GetLease()), nil
+}
+
+func (n *Node) ListCheckpoints(ctx context.Context, rr domain.ReadRequest, worktreeID string) ([]WorkspaceCheckpointView, error) {
+	res, err := n.raw.ListCheckpoints(ctx, connect.NewRequest(&lemonadev1.ListCheckpointsRequest{ReadRequest: ReadRequestProto(rr), WorktreeId: worktreeID}))
+	if err != nil {
+		return nil, err
+	}
+	var out []WorkspaceCheckpointView
+	for _, c := range res.Msg.GetCheckpoints() {
+		out = append(out, checkpointViewFromProto(c))
+	}
+	return out, nil
+}
+
 func SignedSnapshotFromProto(p *lemonadev1.SignedDirectorySnapshot) *domain.SignedSnapshot {
 	if p == nil {
 		return nil

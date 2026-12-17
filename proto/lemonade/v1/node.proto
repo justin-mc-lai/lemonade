@@ -16,6 +16,10 @@ service NodeService {
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
   rpc ListObservedSessions(ListObservedSessionsRequest) returns (ListObservedSessionsResponse);
   rpc GetObservedSession(GetObservedSessionRequest) returns (GetObservedSessionResponse);
+  rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
+  rpc GetWorktree(GetWorktreeRequest) returns (GetWorktreeResponse);
+  rpc GetLease(GetLeaseRequest) returns (GetLeaseResponse);
+  rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse);
 }
 
 message CommandTarget {
@@ -252,4 +256,90 @@ message ObservedEventView {
 message GetObservedSessionResponse {
   ObservedSessionView session = 1;
   repeated ObservedEventView events = 2;
+}
+
+// Workspace read views expose only stable IDs and observable state. Paths,
+// raw git output, and secrets are intentionally absent.
+message WorktreeView {
+  string worktree_id = 1;
+  string repository_id = 2;
+  string attempt_id = 3;
+  string base_sha = 4;
+  string head_sha = 5;
+  string tree_sha = 6;
+  string branch = 7;
+  string status = 8;
+  bool clean = 9;
+}
+
+message WorkspacePrefixView {
+  string repository_id = 1;
+  repeated string path_prefixes = 2;
+}
+
+message WorkspaceView {
+  string spec_id = 1;
+  string attempt_id = 2;
+  repeated WorktreeView worktrees = 3;
+  repeated WorkspacePrefixView prefixes = 4;
+}
+
+message WorktreeLeaseView {
+  string lease_id = 1;
+  string worktree_id = 2;
+  string repository_id = 3;
+  string attempt_id = 4;
+  string session_id = 5;
+  uint64 epoch = 6;
+  string state = 7;
+  int64 expires_at = 8;
+  uint64 checkpoint_seq = 9;
+}
+
+message WorkspaceCheckpointView {
+  string checkpoint_id = 1;
+  string worktree_id = 2;
+  string lease_id = 3;
+  string head_sha = 4;
+  string tree_sha = 5;
+  repeated string untracked_files = 6;
+  string event_cursor = 7;
+  uint64 seq = 8;
+  int64 created_at = 9;
+}
+
+message GetWorkspaceRequest {
+  ReadRequest read_request = 1;
+  string spec_id = 2;
+}
+
+message GetWorkspaceResponse {
+  WorkspaceView workspace = 1;
+}
+
+message GetWorktreeRequest {
+  ReadRequest read_request = 1;
+  string worktree_id = 2;
+}
+
+message GetWorktreeResponse {
+  WorktreeView worktree = 1;
+}
+
+message GetLeaseRequest {
+  ReadRequest read_request = 1;
+  string lease_id = 2;
+}
+
+message GetLeaseResponse {
+  WorktreeLeaseView lease = 1;
+}
+
+message ListCheckpointsRequest {
+  ReadRequest read_request = 1;
+  string worktree_id = 2;
+}
+
+message ListCheckpointsResponse {
+  repeated WorkspaceCheckpointView checkpoints = 1;
 }

@@ -2281,6 +2281,836 @@ func (x *GetObservedSessionResponse) GetEvents() []*ObservedEventView {
 	return nil
 }
 
+// Workspace read views expose only stable IDs and observable state. Paths,
+// raw git output, and secrets are intentionally absent.
+type WorktreeView struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorktreeId    string                 `protobuf:"bytes,1,opt,name=worktree_id,json=worktreeId,proto3" json:"worktree_id,omitempty"`
+	RepositoryId  string                 `protobuf:"bytes,2,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	AttemptId     string                 `protobuf:"bytes,3,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	BaseSha       string                 `protobuf:"bytes,4,opt,name=base_sha,json=baseSha,proto3" json:"base_sha,omitempty"`
+	HeadSha       string                 `protobuf:"bytes,5,opt,name=head_sha,json=headSha,proto3" json:"head_sha,omitempty"`
+	TreeSha       string                 `protobuf:"bytes,6,opt,name=tree_sha,json=treeSha,proto3" json:"tree_sha,omitempty"`
+	Branch        string                 `protobuf:"bytes,7,opt,name=branch,proto3" json:"branch,omitempty"`
+	Status        string                 `protobuf:"bytes,8,opt,name=status,proto3" json:"status,omitempty"`
+	Clean         bool                   `protobuf:"varint,9,opt,name=clean,proto3" json:"clean,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorktreeView) Reset() {
+	*x = WorktreeView{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorktreeView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorktreeView) ProtoMessage() {}
+
+func (x *WorktreeView) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorktreeView.ProtoReflect.Descriptor instead.
+func (*WorktreeView) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *WorktreeView) GetWorktreeId() string {
+	if x != nil {
+		return x.WorktreeId
+	}
+	return ""
+}
+
+func (x *WorktreeView) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *WorktreeView) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *WorktreeView) GetBaseSha() string {
+	if x != nil {
+		return x.BaseSha
+	}
+	return ""
+}
+
+func (x *WorktreeView) GetHeadSha() string {
+	if x != nil {
+		return x.HeadSha
+	}
+	return ""
+}
+
+func (x *WorktreeView) GetTreeSha() string {
+	if x != nil {
+		return x.TreeSha
+	}
+	return ""
+}
+
+func (x *WorktreeView) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *WorktreeView) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *WorktreeView) GetClean() bool {
+	if x != nil {
+		return x.Clean
+	}
+	return false
+}
+
+type WorkspacePrefixView struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RepositoryId  string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	PathPrefixes  []string               `protobuf:"bytes,2,rep,name=path_prefixes,json=pathPrefixes,proto3" json:"path_prefixes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspacePrefixView) Reset() {
+	*x = WorkspacePrefixView{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspacePrefixView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspacePrefixView) ProtoMessage() {}
+
+func (x *WorkspacePrefixView) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspacePrefixView.ProtoReflect.Descriptor instead.
+func (*WorkspacePrefixView) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *WorkspacePrefixView) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *WorkspacePrefixView) GetPathPrefixes() []string {
+	if x != nil {
+		return x.PathPrefixes
+	}
+	return nil
+}
+
+type WorkspaceView struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SpecId        string                 `protobuf:"bytes,1,opt,name=spec_id,json=specId,proto3" json:"spec_id,omitempty"`
+	AttemptId     string                 `protobuf:"bytes,2,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	Worktrees     []*WorktreeView        `protobuf:"bytes,3,rep,name=worktrees,proto3" json:"worktrees,omitempty"`
+	Prefixes      []*WorkspacePrefixView `protobuf:"bytes,4,rep,name=prefixes,proto3" json:"prefixes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkspaceView) Reset() {
+	*x = WorkspaceView{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceView) ProtoMessage() {}
+
+func (x *WorkspaceView) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceView.ProtoReflect.Descriptor instead.
+func (*WorkspaceView) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *WorkspaceView) GetSpecId() string {
+	if x != nil {
+		return x.SpecId
+	}
+	return ""
+}
+
+func (x *WorkspaceView) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *WorkspaceView) GetWorktrees() []*WorktreeView {
+	if x != nil {
+		return x.Worktrees
+	}
+	return nil
+}
+
+func (x *WorkspaceView) GetPrefixes() []*WorkspacePrefixView {
+	if x != nil {
+		return x.Prefixes
+	}
+	return nil
+}
+
+type WorktreeLeaseView struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LeaseId       string                 `protobuf:"bytes,1,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
+	WorktreeId    string                 `protobuf:"bytes,2,opt,name=worktree_id,json=worktreeId,proto3" json:"worktree_id,omitempty"`
+	RepositoryId  string                 `protobuf:"bytes,3,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	AttemptId     string                 `protobuf:"bytes,4,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	SessionId     string                 `protobuf:"bytes,5,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Epoch         uint64                 `protobuf:"varint,6,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	State         string                 `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"`
+	ExpiresAt     int64                  `protobuf:"varint,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	CheckpointSeq uint64                 `protobuf:"varint,9,opt,name=checkpoint_seq,json=checkpointSeq,proto3" json:"checkpoint_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorktreeLeaseView) Reset() {
+	*x = WorktreeLeaseView{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorktreeLeaseView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorktreeLeaseView) ProtoMessage() {}
+
+func (x *WorktreeLeaseView) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorktreeLeaseView.ProtoReflect.Descriptor instead.
+func (*WorktreeLeaseView) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *WorktreeLeaseView) GetLeaseId() string {
+	if x != nil {
+		return x.LeaseId
+	}
+	return ""
+}
+
+func (x *WorktreeLeaseView) GetWorktreeId() string {
+	if x != nil {
+		return x.WorktreeId
+	}
+	return ""
+}
+
+func (x *WorktreeLeaseView) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *WorktreeLeaseView) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *WorktreeLeaseView) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *WorktreeLeaseView) GetEpoch() uint64 {
+	if x != nil {
+		return x.Epoch
+	}
+	return 0
+}
+
+func (x *WorktreeLeaseView) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *WorktreeLeaseView) GetExpiresAt() int64 {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return 0
+}
+
+func (x *WorktreeLeaseView) GetCheckpointSeq() uint64 {
+	if x != nil {
+		return x.CheckpointSeq
+	}
+	return 0
+}
+
+type WorkspaceCheckpointView struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	CheckpointId   string                 `protobuf:"bytes,1,opt,name=checkpoint_id,json=checkpointId,proto3" json:"checkpoint_id,omitempty"`
+	WorktreeId     string                 `protobuf:"bytes,2,opt,name=worktree_id,json=worktreeId,proto3" json:"worktree_id,omitempty"`
+	LeaseId        string                 `protobuf:"bytes,3,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
+	HeadSha        string                 `protobuf:"bytes,4,opt,name=head_sha,json=headSha,proto3" json:"head_sha,omitempty"`
+	TreeSha        string                 `protobuf:"bytes,5,opt,name=tree_sha,json=treeSha,proto3" json:"tree_sha,omitempty"`
+	UntrackedFiles []string               `protobuf:"bytes,6,rep,name=untracked_files,json=untrackedFiles,proto3" json:"untracked_files,omitempty"`
+	EventCursor    string                 `protobuf:"bytes,7,opt,name=event_cursor,json=eventCursor,proto3" json:"event_cursor,omitempty"`
+	Seq            uint64                 `protobuf:"varint,8,opt,name=seq,proto3" json:"seq,omitempty"`
+	CreatedAt      int64                  `protobuf:"varint,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *WorkspaceCheckpointView) Reset() {
+	*x = WorkspaceCheckpointView{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkspaceCheckpointView) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkspaceCheckpointView) ProtoMessage() {}
+
+func (x *WorkspaceCheckpointView) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkspaceCheckpointView.ProtoReflect.Descriptor instead.
+func (*WorkspaceCheckpointView) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *WorkspaceCheckpointView) GetCheckpointId() string {
+	if x != nil {
+		return x.CheckpointId
+	}
+	return ""
+}
+
+func (x *WorkspaceCheckpointView) GetWorktreeId() string {
+	if x != nil {
+		return x.WorktreeId
+	}
+	return ""
+}
+
+func (x *WorkspaceCheckpointView) GetLeaseId() string {
+	if x != nil {
+		return x.LeaseId
+	}
+	return ""
+}
+
+func (x *WorkspaceCheckpointView) GetHeadSha() string {
+	if x != nil {
+		return x.HeadSha
+	}
+	return ""
+}
+
+func (x *WorkspaceCheckpointView) GetTreeSha() string {
+	if x != nil {
+		return x.TreeSha
+	}
+	return ""
+}
+
+func (x *WorkspaceCheckpointView) GetUntrackedFiles() []string {
+	if x != nil {
+		return x.UntrackedFiles
+	}
+	return nil
+}
+
+func (x *WorkspaceCheckpointView) GetEventCursor() string {
+	if x != nil {
+		return x.EventCursor
+	}
+	return ""
+}
+
+func (x *WorkspaceCheckpointView) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *WorkspaceCheckpointView) GetCreatedAt() int64 {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return 0
+}
+
+type GetWorkspaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest   *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	SpecId        string                 `protobuf:"bytes,2,opt,name=spec_id,json=specId,proto3" json:"spec_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceRequest) Reset() {
+	*x = GetWorkspaceRequest{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceRequest) ProtoMessage() {}
+
+func (x *GetWorkspaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceRequest.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *GetWorkspaceRequest) GetReadRequest() *ReadRequest {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+func (x *GetWorkspaceRequest) GetSpecId() string {
+	if x != nil {
+		return x.SpecId
+	}
+	return ""
+}
+
+type GetWorkspaceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Workspace     *WorkspaceView         `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorkspaceResponse) Reset() {
+	*x = GetWorkspaceResponse{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorkspaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorkspaceResponse) ProtoMessage() {}
+
+func (x *GetWorkspaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorkspaceResponse.ProtoReflect.Descriptor instead.
+func (*GetWorkspaceResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *GetWorkspaceResponse) GetWorkspace() *WorkspaceView {
+	if x != nil {
+		return x.Workspace
+	}
+	return nil
+}
+
+type GetWorktreeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest   *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	WorktreeId    string                 `protobuf:"bytes,2,opt,name=worktree_id,json=worktreeId,proto3" json:"worktree_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorktreeRequest) Reset() {
+	*x = GetWorktreeRequest{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorktreeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorktreeRequest) ProtoMessage() {}
+
+func (x *GetWorktreeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorktreeRequest.ProtoReflect.Descriptor instead.
+func (*GetWorktreeRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *GetWorktreeRequest) GetReadRequest() *ReadRequest {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+func (x *GetWorktreeRequest) GetWorktreeId() string {
+	if x != nil {
+		return x.WorktreeId
+	}
+	return ""
+}
+
+type GetWorktreeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Worktree      *WorktreeView          `protobuf:"bytes,1,opt,name=worktree,proto3" json:"worktree,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetWorktreeResponse) Reset() {
+	*x = GetWorktreeResponse{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetWorktreeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetWorktreeResponse) ProtoMessage() {}
+
+func (x *GetWorktreeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetWorktreeResponse.ProtoReflect.Descriptor instead.
+func (*GetWorktreeResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *GetWorktreeResponse) GetWorktree() *WorktreeView {
+	if x != nil {
+		return x.Worktree
+	}
+	return nil
+}
+
+type GetLeaseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest   *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	LeaseId       string                 `protobuf:"bytes,2,opt,name=lease_id,json=leaseId,proto3" json:"lease_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLeaseRequest) Reset() {
+	*x = GetLeaseRequest{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLeaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLeaseRequest) ProtoMessage() {}
+
+func (x *GetLeaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLeaseRequest.ProtoReflect.Descriptor instead.
+func (*GetLeaseRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *GetLeaseRequest) GetReadRequest() *ReadRequest {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+func (x *GetLeaseRequest) GetLeaseId() string {
+	if x != nil {
+		return x.LeaseId
+	}
+	return ""
+}
+
+type GetLeaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Lease         *WorktreeLeaseView     `protobuf:"bytes,1,opt,name=lease,proto3" json:"lease,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLeaseResponse) Reset() {
+	*x = GetLeaseResponse{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLeaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLeaseResponse) ProtoMessage() {}
+
+func (x *GetLeaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLeaseResponse.ProtoReflect.Descriptor instead.
+func (*GetLeaseResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *GetLeaseResponse) GetLease() *WorktreeLeaseView {
+	if x != nil {
+		return x.Lease
+	}
+	return nil
+}
+
+type ListCheckpointsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest   *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	WorktreeId    string                 `protobuf:"bytes,2,opt,name=worktree_id,json=worktreeId,proto3" json:"worktree_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCheckpointsRequest) Reset() {
+	*x = ListCheckpointsRequest{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCheckpointsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCheckpointsRequest) ProtoMessage() {}
+
+func (x *ListCheckpointsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCheckpointsRequest.ProtoReflect.Descriptor instead.
+func (*ListCheckpointsRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *ListCheckpointsRequest) GetReadRequest() *ReadRequest {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+func (x *ListCheckpointsRequest) GetWorktreeId() string {
+	if x != nil {
+		return x.WorktreeId
+	}
+	return ""
+}
+
+type ListCheckpointsResponse struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Checkpoints   []*WorkspaceCheckpointView `protobuf:"bytes,1,rep,name=checkpoints,proto3" json:"checkpoints,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListCheckpointsResponse) Reset() {
+	*x = ListCheckpointsResponse{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListCheckpointsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListCheckpointsResponse) ProtoMessage() {}
+
+func (x *ListCheckpointsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListCheckpointsResponse.ProtoReflect.Descriptor instead.
+func (*ListCheckpointsResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *ListCheckpointsResponse) GetCheckpoints() []*WorkspaceCheckpointView {
+	if x != nil {
+		return x.Checkpoints
+	}
+	return nil
+}
+
 var File_lemonade_v1_node_proto protoreflect.FileDescriptor
 
 const file_lemonade_v1_node_proto_rawDesc = "" +
@@ -2501,7 +3331,76 @@ const file_lemonade_v1_node_proto_rawDesc = "" +
 	"\x06cursor\x18\b \x01(\tR\x06cursor\"\x90\x01\n" +
 	"\x1aGetObservedSessionResponse\x12:\n" +
 	"\asession\x18\x01 \x01(\v2 .lemonade.v1.ObservedSessionViewR\asession\x126\n" +
-	"\x06events\x18\x02 \x03(\v2\x1e.lemonade.v1.ObservedEventViewR\x06events2\xc2\x06\n" +
+	"\x06events\x18\x02 \x03(\v2\x1e.lemonade.v1.ObservedEventViewR\x06events\"\x8a\x02\n" +
+	"\fWorktreeView\x12\x1f\n" +
+	"\vworktree_id\x18\x01 \x01(\tR\n" +
+	"worktreeId\x12#\n" +
+	"\rrepository_id\x18\x02 \x01(\tR\frepositoryId\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x03 \x01(\tR\tattemptId\x12\x19\n" +
+	"\bbase_sha\x18\x04 \x01(\tR\abaseSha\x12\x19\n" +
+	"\bhead_sha\x18\x05 \x01(\tR\aheadSha\x12\x19\n" +
+	"\btree_sha\x18\x06 \x01(\tR\atreeSha\x12\x16\n" +
+	"\x06branch\x18\a \x01(\tR\x06branch\x12\x16\n" +
+	"\x06status\x18\b \x01(\tR\x06status\x12\x14\n" +
+	"\x05clean\x18\t \x01(\bR\x05clean\"_\n" +
+	"\x13WorkspacePrefixView\x12#\n" +
+	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12#\n" +
+	"\rpath_prefixes\x18\x02 \x03(\tR\fpathPrefixes\"\xbe\x01\n" +
+	"\rWorkspaceView\x12\x17\n" +
+	"\aspec_id\x18\x01 \x01(\tR\x06specId\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x02 \x01(\tR\tattemptId\x127\n" +
+	"\tworktrees\x18\x03 \x03(\v2\x19.lemonade.v1.WorktreeViewR\tworktrees\x12<\n" +
+	"\bprefixes\x18\x04 \x03(\v2 .lemonade.v1.WorkspacePrefixViewR\bprefixes\"\xa4\x02\n" +
+	"\x11WorktreeLeaseView\x12\x19\n" +
+	"\blease_id\x18\x01 \x01(\tR\aleaseId\x12\x1f\n" +
+	"\vworktree_id\x18\x02 \x01(\tR\n" +
+	"worktreeId\x12#\n" +
+	"\rrepository_id\x18\x03 \x01(\tR\frepositoryId\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x04 \x01(\tR\tattemptId\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x05 \x01(\tR\tsessionId\x12\x14\n" +
+	"\x05epoch\x18\x06 \x01(\x04R\x05epoch\x12\x14\n" +
+	"\x05state\x18\a \x01(\tR\x05state\x12\x1d\n" +
+	"\n" +
+	"expires_at\x18\b \x01(\x03R\texpiresAt\x12%\n" +
+	"\x0echeckpoint_seq\x18\t \x01(\x04R\rcheckpointSeq\"\xad\x02\n" +
+	"\x17WorkspaceCheckpointView\x12#\n" +
+	"\rcheckpoint_id\x18\x01 \x01(\tR\fcheckpointId\x12\x1f\n" +
+	"\vworktree_id\x18\x02 \x01(\tR\n" +
+	"worktreeId\x12\x19\n" +
+	"\blease_id\x18\x03 \x01(\tR\aleaseId\x12\x19\n" +
+	"\bhead_sha\x18\x04 \x01(\tR\aheadSha\x12\x19\n" +
+	"\btree_sha\x18\x05 \x01(\tR\atreeSha\x12'\n" +
+	"\x0funtracked_files\x18\x06 \x03(\tR\x0euntrackedFiles\x12!\n" +
+	"\fevent_cursor\x18\a \x01(\tR\veventCursor\x12\x10\n" +
+	"\x03seq\x18\b \x01(\x04R\x03seq\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\t \x01(\x03R\tcreatedAt\"k\n" +
+	"\x13GetWorkspaceRequest\x12;\n" +
+	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\x12\x17\n" +
+	"\aspec_id\x18\x02 \x01(\tR\x06specId\"P\n" +
+	"\x14GetWorkspaceResponse\x128\n" +
+	"\tworkspace\x18\x01 \x01(\v2\x1a.lemonade.v1.WorkspaceViewR\tworkspace\"r\n" +
+	"\x12GetWorktreeRequest\x12;\n" +
+	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\x12\x1f\n" +
+	"\vworktree_id\x18\x02 \x01(\tR\n" +
+	"worktreeId\"L\n" +
+	"\x13GetWorktreeResponse\x125\n" +
+	"\bworktree\x18\x01 \x01(\v2\x19.lemonade.v1.WorktreeViewR\bworktree\"i\n" +
+	"\x0fGetLeaseRequest\x12;\n" +
+	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\x12\x19\n" +
+	"\blease_id\x18\x02 \x01(\tR\aleaseId\"H\n" +
+	"\x10GetLeaseResponse\x124\n" +
+	"\x05lease\x18\x01 \x01(\v2\x1e.lemonade.v1.WorktreeLeaseViewR\x05lease\"v\n" +
+	"\x16ListCheckpointsRequest\x12;\n" +
+	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\x12\x1f\n" +
+	"\vworktree_id\x18\x02 \x01(\tR\n" +
+	"worktreeId\"a\n" +
+	"\x17ListCheckpointsResponse\x12F\n" +
+	"\vcheckpoints\x18\x01 \x03(\v2$.lemonade.v1.WorkspaceCheckpointViewR\vcheckpoints2\x90\t\n" +
 	"\vNodeService\x12V\n" +
 	"\rSubmitCommand\x12!.lemonade.v1.SubmitCommandRequest\x1a\".lemonade.v1.SubmitCommandResponse\x12_\n" +
 	"\x10GetCommandResult\x12$.lemonade.v1.GetCommandResultRequest\x1a%.lemonade.v1.GetCommandResultResponse\x12P\n" +
@@ -2513,7 +3412,11 @@ const file_lemonade_v1_node_proto_rawDesc = "" +
 	"\n" +
 	"ListAgents\x12\x1e.lemonade.v1.ListAgentsRequest\x1a\x1f.lemonade.v1.ListAgentsResponse\x12k\n" +
 	"\x14ListObservedSessions\x12(.lemonade.v1.ListObservedSessionsRequest\x1a).lemonade.v1.ListObservedSessionsResponse\x12e\n" +
-	"\x12GetObservedSession\x12&.lemonade.v1.GetObservedSessionRequest\x1a'.lemonade.v1.GetObservedSessionResponseBOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
+	"\x12GetObservedSession\x12&.lemonade.v1.GetObservedSessionRequest\x1a'.lemonade.v1.GetObservedSessionResponse\x12S\n" +
+	"\fGetWorkspace\x12 .lemonade.v1.GetWorkspaceRequest\x1a!.lemonade.v1.GetWorkspaceResponse\x12P\n" +
+	"\vGetWorktree\x12\x1f.lemonade.v1.GetWorktreeRequest\x1a .lemonade.v1.GetWorktreeResponse\x12G\n" +
+	"\bGetLease\x12\x1c.lemonade.v1.GetLeaseRequest\x1a\x1d.lemonade.v1.GetLeaseResponse\x12\\\n" +
+	"\x0fListCheckpoints\x12#.lemonade.v1.ListCheckpointsRequest\x1a$.lemonade.v1.ListCheckpointsResponseBOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
 
 var (
 	file_lemonade_v1_node_proto_rawDescOnce sync.Once
@@ -2527,7 +3430,7 @@ func file_lemonade_v1_node_proto_rawDescGZIP() []byte {
 	return file_lemonade_v1_node_proto_rawDescData
 }
 
-var file_lemonade_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_lemonade_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_lemonade_v1_node_proto_goTypes = []any{
 	(*CommandTarget)(nil),                // 0: lemonade.v1.CommandTarget
 	(*CommandActor)(nil),                 // 1: lemonade.v1.CommandActor
@@ -2560,58 +3463,89 @@ var file_lemonade_v1_node_proto_goTypes = []any{
 	(*GetObservedSessionRequest)(nil),    // 28: lemonade.v1.GetObservedSessionRequest
 	(*ObservedEventView)(nil),            // 29: lemonade.v1.ObservedEventView
 	(*GetObservedSessionResponse)(nil),   // 30: lemonade.v1.GetObservedSessionResponse
-	(*ReadRequest)(nil),                  // 31: lemonade.v1.ReadRequest
+	(*WorktreeView)(nil),                 // 31: lemonade.v1.WorktreeView
+	(*WorkspacePrefixView)(nil),          // 32: lemonade.v1.WorkspacePrefixView
+	(*WorkspaceView)(nil),                // 33: lemonade.v1.WorkspaceView
+	(*WorktreeLeaseView)(nil),            // 34: lemonade.v1.WorktreeLeaseView
+	(*WorkspaceCheckpointView)(nil),      // 35: lemonade.v1.WorkspaceCheckpointView
+	(*GetWorkspaceRequest)(nil),          // 36: lemonade.v1.GetWorkspaceRequest
+	(*GetWorkspaceResponse)(nil),         // 37: lemonade.v1.GetWorkspaceResponse
+	(*GetWorktreeRequest)(nil),           // 38: lemonade.v1.GetWorktreeRequest
+	(*GetWorktreeResponse)(nil),          // 39: lemonade.v1.GetWorktreeResponse
+	(*GetLeaseRequest)(nil),              // 40: lemonade.v1.GetLeaseRequest
+	(*GetLeaseResponse)(nil),             // 41: lemonade.v1.GetLeaseResponse
+	(*ListCheckpointsRequest)(nil),       // 42: lemonade.v1.ListCheckpointsRequest
+	(*ListCheckpointsResponse)(nil),      // 43: lemonade.v1.ListCheckpointsResponse
+	(*ReadRequest)(nil),                  // 44: lemonade.v1.ReadRequest
 }
 var file_lemonade_v1_node_proto_depIdxs = []int32{
 	0,  // 0: lemonade.v1.CommandEnvelope.target:type_name -> lemonade.v1.CommandTarget
 	1,  // 1: lemonade.v1.CommandEnvelope.actor:type_name -> lemonade.v1.CommandActor
 	2,  // 2: lemonade.v1.CommandEnvelope.preconditions:type_name -> lemonade.v1.CommandPreconditions
 	3,  // 3: lemonade.v1.SubmitCommandRequest.command:type_name -> lemonade.v1.CommandEnvelope
-	31, // 4: lemonade.v1.GetCommandResultRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	44, // 4: lemonade.v1.GetCommandResultRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	5,  // 5: lemonade.v1.GetCommandResultResponse.result:type_name -> lemonade.v1.SubmitCommandResponse
 	8,  // 6: lemonade.v1.SnapshotView.session:type_name -> lemonade.v1.SessionView
 	9,  // 7: lemonade.v1.SnapshotView.pending_approvals:type_name -> lemonade.v1.ApprovalView
-	31, // 8: lemonade.v1.GetSnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	44, // 8: lemonade.v1.GetSnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	10, // 9: lemonade.v1.GetSnapshotResponse.snapshot:type_name -> lemonade.v1.SnapshotView
-	31, // 10: lemonade.v1.SubscribeEventsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	44, // 10: lemonade.v1.SubscribeEventsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	10, // 11: lemonade.v1.SubscribeEventsResponse.snapshot:type_name -> lemonade.v1.SnapshotView
 	11, // 12: lemonade.v1.SubscribeEventsResponse.event:type_name -> lemonade.v1.EventView
-	31, // 13: lemonade.v1.GetSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	44, // 13: lemonade.v1.GetSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	8,  // 14: lemonade.v1.GetSessionResponse.session:type_name -> lemonade.v1.SessionView
-	31, // 15: lemonade.v1.ListApprovalsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	44, // 15: lemonade.v1.ListApprovalsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	9,  // 16: lemonade.v1.ListApprovalsResponse.approvals:type_name -> lemonade.v1.ApprovalView
-	31, // 17: lemonade.v1.ListAgentsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	44, // 17: lemonade.v1.ListAgentsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	21, // 18: lemonade.v1.AgentView.models:type_name -> lemonade.v1.ModelLabel
 	22, // 19: lemonade.v1.ListAgentsResponse.agents:type_name -> lemonade.v1.AgentView
-	31, // 20: lemonade.v1.ListObservedSessionsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	44, // 20: lemonade.v1.ListObservedSessionsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	26, // 21: lemonade.v1.ListObservedSessionsResponse.sessions:type_name -> lemonade.v1.ObservedSessionView
 	25, // 22: lemonade.v1.ListObservedSessionsResponse.errors:type_name -> lemonade.v1.ObservedSourceError
-	31, // 23: lemonade.v1.GetObservedSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	44, // 23: lemonade.v1.GetObservedSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	26, // 24: lemonade.v1.GetObservedSessionResponse.session:type_name -> lemonade.v1.ObservedSessionView
 	29, // 25: lemonade.v1.GetObservedSessionResponse.events:type_name -> lemonade.v1.ObservedEventView
-	4,  // 26: lemonade.v1.NodeService.SubmitCommand:input_type -> lemonade.v1.SubmitCommandRequest
-	6,  // 27: lemonade.v1.NodeService.GetCommandResult:input_type -> lemonade.v1.GetCommandResultRequest
-	12, // 28: lemonade.v1.NodeService.GetSnapshot:input_type -> lemonade.v1.GetSnapshotRequest
-	14, // 29: lemonade.v1.NodeService.SubscribeEvents:input_type -> lemonade.v1.SubscribeEventsRequest
-	16, // 30: lemonade.v1.NodeService.GetSession:input_type -> lemonade.v1.GetSessionRequest
-	18, // 31: lemonade.v1.NodeService.ListApprovals:input_type -> lemonade.v1.ListApprovalsRequest
-	20, // 32: lemonade.v1.NodeService.ListAgents:input_type -> lemonade.v1.ListAgentsRequest
-	24, // 33: lemonade.v1.NodeService.ListObservedSessions:input_type -> lemonade.v1.ListObservedSessionsRequest
-	28, // 34: lemonade.v1.NodeService.GetObservedSession:input_type -> lemonade.v1.GetObservedSessionRequest
-	5,  // 35: lemonade.v1.NodeService.SubmitCommand:output_type -> lemonade.v1.SubmitCommandResponse
-	7,  // 36: lemonade.v1.NodeService.GetCommandResult:output_type -> lemonade.v1.GetCommandResultResponse
-	13, // 37: lemonade.v1.NodeService.GetSnapshot:output_type -> lemonade.v1.GetSnapshotResponse
-	15, // 38: lemonade.v1.NodeService.SubscribeEvents:output_type -> lemonade.v1.SubscribeEventsResponse
-	17, // 39: lemonade.v1.NodeService.GetSession:output_type -> lemonade.v1.GetSessionResponse
-	19, // 40: lemonade.v1.NodeService.ListApprovals:output_type -> lemonade.v1.ListApprovalsResponse
-	23, // 41: lemonade.v1.NodeService.ListAgents:output_type -> lemonade.v1.ListAgentsResponse
-	27, // 42: lemonade.v1.NodeService.ListObservedSessions:output_type -> lemonade.v1.ListObservedSessionsResponse
-	30, // 43: lemonade.v1.NodeService.GetObservedSession:output_type -> lemonade.v1.GetObservedSessionResponse
-	35, // [35:44] is the sub-list for method output_type
-	26, // [26:35] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	31, // 26: lemonade.v1.WorkspaceView.worktrees:type_name -> lemonade.v1.WorktreeView
+	32, // 27: lemonade.v1.WorkspaceView.prefixes:type_name -> lemonade.v1.WorkspacePrefixView
+	44, // 28: lemonade.v1.GetWorkspaceRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	33, // 29: lemonade.v1.GetWorkspaceResponse.workspace:type_name -> lemonade.v1.WorkspaceView
+	44, // 30: lemonade.v1.GetWorktreeRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	31, // 31: lemonade.v1.GetWorktreeResponse.worktree:type_name -> lemonade.v1.WorktreeView
+	44, // 32: lemonade.v1.GetLeaseRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	34, // 33: lemonade.v1.GetLeaseResponse.lease:type_name -> lemonade.v1.WorktreeLeaseView
+	44, // 34: lemonade.v1.ListCheckpointsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	35, // 35: lemonade.v1.ListCheckpointsResponse.checkpoints:type_name -> lemonade.v1.WorkspaceCheckpointView
+	4,  // 36: lemonade.v1.NodeService.SubmitCommand:input_type -> lemonade.v1.SubmitCommandRequest
+	6,  // 37: lemonade.v1.NodeService.GetCommandResult:input_type -> lemonade.v1.GetCommandResultRequest
+	12, // 38: lemonade.v1.NodeService.GetSnapshot:input_type -> lemonade.v1.GetSnapshotRequest
+	14, // 39: lemonade.v1.NodeService.SubscribeEvents:input_type -> lemonade.v1.SubscribeEventsRequest
+	16, // 40: lemonade.v1.NodeService.GetSession:input_type -> lemonade.v1.GetSessionRequest
+	18, // 41: lemonade.v1.NodeService.ListApprovals:input_type -> lemonade.v1.ListApprovalsRequest
+	20, // 42: lemonade.v1.NodeService.ListAgents:input_type -> lemonade.v1.ListAgentsRequest
+	24, // 43: lemonade.v1.NodeService.ListObservedSessions:input_type -> lemonade.v1.ListObservedSessionsRequest
+	28, // 44: lemonade.v1.NodeService.GetObservedSession:input_type -> lemonade.v1.GetObservedSessionRequest
+	36, // 45: lemonade.v1.NodeService.GetWorkspace:input_type -> lemonade.v1.GetWorkspaceRequest
+	38, // 46: lemonade.v1.NodeService.GetWorktree:input_type -> lemonade.v1.GetWorktreeRequest
+	40, // 47: lemonade.v1.NodeService.GetLease:input_type -> lemonade.v1.GetLeaseRequest
+	42, // 48: lemonade.v1.NodeService.ListCheckpoints:input_type -> lemonade.v1.ListCheckpointsRequest
+	5,  // 49: lemonade.v1.NodeService.SubmitCommand:output_type -> lemonade.v1.SubmitCommandResponse
+	7,  // 50: lemonade.v1.NodeService.GetCommandResult:output_type -> lemonade.v1.GetCommandResultResponse
+	13, // 51: lemonade.v1.NodeService.GetSnapshot:output_type -> lemonade.v1.GetSnapshotResponse
+	15, // 52: lemonade.v1.NodeService.SubscribeEvents:output_type -> lemonade.v1.SubscribeEventsResponse
+	17, // 53: lemonade.v1.NodeService.GetSession:output_type -> lemonade.v1.GetSessionResponse
+	19, // 54: lemonade.v1.NodeService.ListApprovals:output_type -> lemonade.v1.ListApprovalsResponse
+	23, // 55: lemonade.v1.NodeService.ListAgents:output_type -> lemonade.v1.ListAgentsResponse
+	27, // 56: lemonade.v1.NodeService.ListObservedSessions:output_type -> lemonade.v1.ListObservedSessionsResponse
+	30, // 57: lemonade.v1.NodeService.GetObservedSession:output_type -> lemonade.v1.GetObservedSessionResponse
+	37, // 58: lemonade.v1.NodeService.GetWorkspace:output_type -> lemonade.v1.GetWorkspaceResponse
+	39, // 59: lemonade.v1.NodeService.GetWorktree:output_type -> lemonade.v1.GetWorktreeResponse
+	41, // 60: lemonade.v1.NodeService.GetLease:output_type -> lemonade.v1.GetLeaseResponse
+	43, // 61: lemonade.v1.NodeService.ListCheckpoints:output_type -> lemonade.v1.ListCheckpointsResponse
+	49, // [49:62] is the sub-list for method output_type
+	36, // [36:49] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_lemonade_v1_node_proto_init() }
@@ -2626,7 +3560,7 @@ func file_lemonade_v1_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lemonade_v1_node_proto_rawDesc), len(file_lemonade_v1_node_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   31,
+			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

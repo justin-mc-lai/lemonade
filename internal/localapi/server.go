@@ -44,6 +44,13 @@ func ToConnectError(err error) error {
 	case domain.CodeCommandExpired, domain.CodeStaleEpoch, domain.CodePreconditionFailed,
 		domain.CodeInvalidState, domain.CodeApprovalSkipped, domain.CodeApprovalInputChanged:
 		code = connect.CodeFailedPrecondition
+	case domain.CodeLeaseConflict, domain.CodeLeaseNotActive, domain.CodeStaleLease,
+		domain.CodeDirtyWorkspace, domain.CodeWorktreeConflict, domain.CodeUnsafeWorkspacePath:
+		code = connect.CodeFailedPrecondition
+	case domain.CodeCheckpointLimit:
+		code = connect.CodeResourceExhausted
+	case domain.CodeInvalidBaseRef:
+		code = connect.CodeInvalidArgument
 	case domain.CodeUnsupportedCapability:
 		code = connect.CodeUnimplemented
 	case domain.CodeAuthorizationUnavailable, domain.CodeSpaceNotInitialized,

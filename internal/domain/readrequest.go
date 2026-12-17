@@ -13,6 +13,10 @@ const (
 	RequestKindListAgents        = "list_agents"
 	RequestKindListObserved      = "list_observed_sessions"
 	RequestKindObservedSession   = "observed_session"
+	RequestKindWorkspace         = "workspace"
+	RequestKindWorktree          = "worktree"
+	RequestKindLease             = "lease"
+	RequestKindCheckpoint        = "checkpoint"
 
 	SignerKindDevice = "device"
 	SignerKindNode   = "node"

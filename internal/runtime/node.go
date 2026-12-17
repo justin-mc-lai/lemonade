@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -20,6 +21,7 @@ import (
 	"github.com/lemonade-app/lemonade/internal/eventstore"
 	"github.com/lemonade-app/lemonade/internal/keystore"
 	"github.com/lemonade-app/lemonade/internal/store"
+	"github.com/lemonade-app/lemonade/internal/workspace"
 )
 
 type nodeMeta struct {
@@ -38,14 +40,15 @@ type nodeMeta struct {
 }
 
 type Node struct {
-	cfg      Config
-	clock    domain.Clock
-	db       *store.DB
-	keys     keystore.KeyStore
-	fake     *adapter.Fake
-	adapters map[string]adapter.Adapter
-	hub      *eventstore.Hub
-	log      *slog.Logger
+	cfg          Config
+	clock        domain.Clock
+	db           *store.DB
+	keys         keystore.KeyStore
+	fake         *adapter.Fake
+	adapters     map[string]adapter.Adapter
+	hub          *eventstore.Hub
+	log          *slog.Logger
+	workspaceMgr *workspace.Manager
 
 	nodePriv  ed25519.PrivateKey
 	nodePub   ed25519.PublicKey
@@ -106,6 +109,12 @@ func Open(ctx context.Context, cfg Config) (*Node, error) {
 		return nil, domain.Err(domain.CodeInvalidPayload)
 	}
 	cfg = defaultConfig(cfg)
+	if cfg.WorkspaceRoot == "" {
+		cfg.WorkspaceRoot = filepath.Join(cfg.DataDir, "workspaces", cfg.NodeID)
+	}
+	if err := os.MkdirAll(cfg.WorkspaceRoot, 0o700); err != nil {
+		return nil, domain.Err(domain.CodeUnsafeWorkspacePath)
+	}
 	db, err := store.Open(store.Config{Dir: cfg.DataDir, DBName: "node"})
 	if err != nil {
 		return nil, err
@@ -170,13 +179,24 @@ func Open(ctx context.Context, cfg Config) (*Node, error) {
 		n.cancel()
 		return nil, err
 	}
+	if err := n.initWorkspace(ctx); err != nil {
+		_ = db.Close()
+		n.cancel()
+		return nil, err
+	}
 	// Best-effort directory sync at startup.
 	_ = n.SyncDirectory(ctx)
-	// Crash recovery before serving any request.
+	// Crash recovery runs after the workspace manager is restored so creating
+	// worktrees and expired leases converge before the node serves commands.
 	n.mu.Lock()
 	err = n.recoverLocked(ctx)
 	n.mu.Unlock()
 	if err != nil {
+		_ = db.Close()
+		n.cancel()
+		return nil, err
+	}
+	if err := n.persistWorkspaceState(ctx); err != nil {
 		_ = db.Close()
 		n.cancel()
 		return nil, err

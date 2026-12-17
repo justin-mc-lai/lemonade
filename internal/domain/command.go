@@ -16,6 +16,13 @@ const (
 	CommandTypeSessionInterrupt = "session.interrupt"
 	CommandTypeApprovalResolve  = "approval.resolve"
 
+	CommandTypeWorkspaceResolve      = "workspace.resolve"
+	CommandTypeWorkspaceLeaseAcquire = "workspace.lease.acquire"
+	CommandTypeWorkspaceLeaseRenew   = "workspace.lease.renew"
+	CommandTypeWorkspaceLeaseRelease = "workspace.lease.release"
+	CommandTypeWorkspaceCheckpoint   = "workspace.checkpoint"
+	CommandTypeWorkspaceCleanup      = "workspace.cleanup"
+
 	OutcomeCompleted   = "completed"
 	OutcomeFailed      = "failed"
 	OutcomeInterrupted = "interrupted"

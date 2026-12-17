@@ -57,6 +57,16 @@ const (
 	// NodeServiceGetObservedSessionProcedure is the fully-qualified name of the NodeService's
 	// GetObservedSession RPC.
 	NodeServiceGetObservedSessionProcedure = "/lemonade.v1.NodeService/GetObservedSession"
+	// NodeServiceGetWorkspaceProcedure is the fully-qualified name of the NodeService's GetWorkspace
+	// RPC.
+	NodeServiceGetWorkspaceProcedure = "/lemonade.v1.NodeService/GetWorkspace"
+	// NodeServiceGetWorktreeProcedure is the fully-qualified name of the NodeService's GetWorktree RPC.
+	NodeServiceGetWorktreeProcedure = "/lemonade.v1.NodeService/GetWorktree"
+	// NodeServiceGetLeaseProcedure is the fully-qualified name of the NodeService's GetLease RPC.
+	NodeServiceGetLeaseProcedure = "/lemonade.v1.NodeService/GetLease"
+	// NodeServiceListCheckpointsProcedure is the fully-qualified name of the NodeService's
+	// ListCheckpoints RPC.
+	NodeServiceListCheckpointsProcedure = "/lemonade.v1.NodeService/ListCheckpoints"
 )
 
 // NodeServiceClient is a client for the lemonade.v1.NodeService service.
@@ -70,6 +80,10 @@ type NodeServiceClient interface {
 	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
 	ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error)
 	GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error)
+	GetWorkspace(context.Context, *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error)
+	GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error)
+	GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error)
+	ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error)
 }
 
 // NewNodeServiceClient constructs a client for the lemonade.v1.NodeService service. By default, it
@@ -137,6 +151,30 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("GetObservedSession")),
 			connect.WithClientOptions(opts...),
 		),
+		getWorkspace: connect.NewClient[v1.GetWorkspaceRequest, v1.GetWorkspaceResponse](
+			httpClient,
+			baseURL+NodeServiceGetWorkspaceProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("GetWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		getWorktree: connect.NewClient[v1.GetWorktreeRequest, v1.GetWorktreeResponse](
+			httpClient,
+			baseURL+NodeServiceGetWorktreeProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("GetWorktree")),
+			connect.WithClientOptions(opts...),
+		),
+		getLease: connect.NewClient[v1.GetLeaseRequest, v1.GetLeaseResponse](
+			httpClient,
+			baseURL+NodeServiceGetLeaseProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("GetLease")),
+			connect.WithClientOptions(opts...),
+		),
+		listCheckpoints: connect.NewClient[v1.ListCheckpointsRequest, v1.ListCheckpointsResponse](
+			httpClient,
+			baseURL+NodeServiceListCheckpointsProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("ListCheckpoints")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -151,6 +189,10 @@ type nodeServiceClient struct {
 	listAgents           *connect.Client[v1.ListAgentsRequest, v1.ListAgentsResponse]
 	listObservedSessions *connect.Client[v1.ListObservedSessionsRequest, v1.ListObservedSessionsResponse]
 	getObservedSession   *connect.Client[v1.GetObservedSessionRequest, v1.GetObservedSessionResponse]
+	getWorkspace         *connect.Client[v1.GetWorkspaceRequest, v1.GetWorkspaceResponse]
+	getWorktree          *connect.Client[v1.GetWorktreeRequest, v1.GetWorktreeResponse]
+	getLease             *connect.Client[v1.GetLeaseRequest, v1.GetLeaseResponse]
+	listCheckpoints      *connect.Client[v1.ListCheckpointsRequest, v1.ListCheckpointsResponse]
 }
 
 // SubmitCommand calls lemonade.v1.NodeService.SubmitCommand.
@@ -198,6 +240,26 @@ func (c *nodeServiceClient) GetObservedSession(ctx context.Context, req *connect
 	return c.getObservedSession.CallUnary(ctx, req)
 }
 
+// GetWorkspace calls lemonade.v1.NodeService.GetWorkspace.
+func (c *nodeServiceClient) GetWorkspace(ctx context.Context, req *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error) {
+	return c.getWorkspace.CallUnary(ctx, req)
+}
+
+// GetWorktree calls lemonade.v1.NodeService.GetWorktree.
+func (c *nodeServiceClient) GetWorktree(ctx context.Context, req *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error) {
+	return c.getWorktree.CallUnary(ctx, req)
+}
+
+// GetLease calls lemonade.v1.NodeService.GetLease.
+func (c *nodeServiceClient) GetLease(ctx context.Context, req *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error) {
+	return c.getLease.CallUnary(ctx, req)
+}
+
+// ListCheckpoints calls lemonade.v1.NodeService.ListCheckpoints.
+func (c *nodeServiceClient) ListCheckpoints(ctx context.Context, req *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error) {
+	return c.listCheckpoints.CallUnary(ctx, req)
+}
+
 // NodeServiceHandler is an implementation of the lemonade.v1.NodeService service.
 type NodeServiceHandler interface {
 	SubmitCommand(context.Context, *connect.Request[v1.SubmitCommandRequest]) (*connect.Response[v1.SubmitCommandResponse], error)
@@ -209,6 +271,10 @@ type NodeServiceHandler interface {
 	ListAgents(context.Context, *connect.Request[v1.ListAgentsRequest]) (*connect.Response[v1.ListAgentsResponse], error)
 	ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error)
 	GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error)
+	GetWorkspace(context.Context, *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error)
+	GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error)
+	GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error)
+	ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error)
 }
 
 // NewNodeServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -272,6 +338,30 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("GetObservedSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceGetWorkspaceHandler := connect.NewUnaryHandler(
+		NodeServiceGetWorkspaceProcedure,
+		svc.GetWorkspace,
+		connect.WithSchema(nodeServiceMethods.ByName("GetWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nodeServiceGetWorktreeHandler := connect.NewUnaryHandler(
+		NodeServiceGetWorktreeProcedure,
+		svc.GetWorktree,
+		connect.WithSchema(nodeServiceMethods.ByName("GetWorktree")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nodeServiceGetLeaseHandler := connect.NewUnaryHandler(
+		NodeServiceGetLeaseProcedure,
+		svc.GetLease,
+		connect.WithSchema(nodeServiceMethods.ByName("GetLease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	nodeServiceListCheckpointsHandler := connect.NewUnaryHandler(
+		NodeServiceListCheckpointsProcedure,
+		svc.ListCheckpoints,
+		connect.WithSchema(nodeServiceMethods.ByName("ListCheckpoints")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lemonade.v1.NodeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NodeServiceSubmitCommandProcedure:
@@ -292,6 +382,14 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceListObservedSessionsHandler.ServeHTTP(w, r)
 		case NodeServiceGetObservedSessionProcedure:
 			nodeServiceGetObservedSessionHandler.ServeHTTP(w, r)
+		case NodeServiceGetWorkspaceProcedure:
+			nodeServiceGetWorkspaceHandler.ServeHTTP(w, r)
+		case NodeServiceGetWorktreeProcedure:
+			nodeServiceGetWorktreeHandler.ServeHTTP(w, r)
+		case NodeServiceGetLeaseProcedure:
+			nodeServiceGetLeaseHandler.ServeHTTP(w, r)
+		case NodeServiceListCheckpointsProcedure:
+			nodeServiceListCheckpointsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -335,4 +433,20 @@ func (UnimplementedNodeServiceHandler) ListObservedSessions(context.Context, *co
 
 func (UnimplementedNodeServiceHandler) GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.GetObservedSession is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) GetWorkspace(context.Context, *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.GetWorkspace is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.GetWorktree is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.GetLease is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.ListCheckpoints is not implemented"))
 }
