@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+package lemonade.v1;
+
+option go_package = "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1";
+
+message NodeScope {
+  bool all = 1;
+  repeated string node_ids = 2;
+}
+
+message ErrorDetail {
+  string code = 1;
+  bool retryable = 2;
+  uint64 version = 3;
+}
+
+message SignedDirectorySnapshot {
+  bytes snapshot_bytes = 1;
+  bytes signature = 2;
+  uint64 directory_seq = 3;
+  uint64 auth_version = 4;
+  int64 issued_at = 5;
+  int64 valid_until = 6;
+  bytes digest = 7;
+}
+
+message DevicePublicKeys {
+  string device_id = 1;
+  bytes ed25519_public_key = 2;
+  bytes x25519_public_key = 3;
+}
+
+message ReadRequest {
+  uint32 schema_version = 1;
+  string space_id = 2;
+  string request_id = 3;
+  string signer_kind = 4;
+  string signer_id = 5;
+  string target_service = 6;
+  string request_kind = 7;
+  string target_id = 8;
+  bytes query = 9;
+  int64 issued_at = 10;
+  int64 expires_at = 11;
+  bytes signature = 12;
+}

@@ -1,0 +1,106 @@
+package runtime
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/lemonade-app/lemonade/internal/domain"
+	"github.com/lemonade-app/lemonade/internal/keystore"
+)
+
+type DirectoryClient interface {
+	GetDirectorySnapshot(ctx context.Context, rr domain.ReadRequest) (*domain.SignedSnapshot, error)
+}
+
+type Config struct {
+	DataDir                  string
+	NodeID                   string
+	SpaceID                  string
+	AuthorityPublicKey       []byte
+	Keys                     keystore.KeyStore
+	Clock                    domain.Clock
+	DirectoryClient          DirectoryClient
+	ApprovalTTL              time.Duration
+	ReadRequestTTL           time.Duration
+	OfflineGrace             time.Duration
+	RetentionCount           int
+	RetentionDuration        time.Duration
+	SubscriptionBuffer       int
+	SubscriptionWriteTimeout time.Duration
+	Logger                   *slog.Logger
+}
+
+type CommandResult struct {
+	CommandID     string
+	Status        string
+	Outcome       string
+	ReasonCode    string
+	ResultJSON    []byte
+	SessionID     string
+	IncarnationID string
+	ApprovalID    string
+}
+
+type SessionView struct {
+	SessionID        string
+	Adapter          string
+	NativeSessionRef string
+	IncarnationID    string
+	State            string
+	Epoch            uint64
+	Capabilities     []string
+	CreatedAt        int64
+	UpdatedAt        int64
+}
+
+type ApprovalView struct {
+	ApprovalID       string
+	SessionID        string
+	IncarnationID    string
+	Epoch            uint64
+	ToolCallID       string
+	ActionKind       string
+	ActionSummary    string
+	Status           string
+	ExpiresAt        int64
+	AllowedDecisions []string
+	CreatedAt        int64
+	ResolvedAt       int64
+}
+
+type Snapshot struct {
+	StreamID            string
+	SnapshotSeq         uint64
+	PrunedThroughSeq    uint64
+	Session             *SessionView
+	PendingApprovals    []ApprovalView
+	AdapterCapabilities []string
+}
+
+type EventView struct {
+	SchemaVersion   uint32
+	EventID         string
+	StreamID        string
+	Seq             uint64
+	Type            string
+	OccurredAt      int64
+	ActorKind       string
+	ActorID         string
+	CausationID     string
+	AdapterName     string
+	AdapterVersion  string
+	NativeSessionID string
+	NativeCursor    string
+	Visibility      string
+	Payload         []byte
+	PayloadSHA256   []byte
+	ContentRef      string
+}
+
+type SubscriptionFrame struct {
+	Reset     bool
+	Snapshot  *Snapshot
+	Event     *EventView
+	ErrorCode string
+}

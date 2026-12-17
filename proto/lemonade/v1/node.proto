@@ -1,0 +1,171 @@
+syntax = "proto3";
+
+package lemonade.v1;
+
+option go_package = "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1";
+
+import "lemonade/v1/common.proto";
+
+service NodeService {
+  rpc SubmitCommand(SubmitCommandRequest) returns (SubmitCommandResponse);
+  rpc GetCommandResult(GetCommandResultRequest) returns (GetCommandResultResponse);
+  rpc GetSnapshot(GetSnapshotRequest) returns (GetSnapshotResponse);
+  rpc SubscribeEvents(SubscribeEventsRequest) returns (stream SubscribeEventsResponse);
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse);
+  rpc ListApprovals(ListApprovalsRequest) returns (ListApprovalsResponse);
+}
+
+message CommandTarget {
+  string node_id = 1;
+  string session_id = 2;
+  string incarnation_id = 3;
+}
+
+message CommandActor {
+  string kind = 1;
+  string id = 2;
+  string device_id = 3;
+}
+
+message CommandPreconditions {
+  uint64 epoch = 1;
+  string state = 2;
+  uint64 expected_seq = 3;
+}
+
+message CommandEnvelope {
+  uint32 schema_version = 1;
+  string space_id = 2;
+  string command_id = 3;
+  string type = 4;
+  CommandTarget target = 5;
+  CommandActor actor = 6;
+  int64 issued_at = 7;
+  int64 expires_at = 8;
+  CommandPreconditions preconditions = 9;
+  bytes payload = 10;
+  bytes payload_hash = 11;
+  string signer_id = 12;
+  bytes signature = 13;
+}
+
+message SubmitCommandRequest {
+  CommandEnvelope command = 1;
+}
+
+message SubmitCommandResponse {
+  string command_id = 1;
+  string status = 2;
+  string outcome = 3;
+  string reason_code = 4;
+  bytes result_json = 5;
+  string session_id = 6;
+  string incarnation_id = 7;
+  string approval_id = 8;
+}
+
+message GetCommandResultRequest {
+  ReadRequest read_request = 1;
+  string command_id = 2;
+}
+
+message GetCommandResultResponse {
+  SubmitCommandResponse result = 1;
+}
+
+message SessionView {
+  string session_id = 1;
+  string adapter = 2;
+  string native_session_ref = 3;
+  string incarnation_id = 4;
+  string state = 5;
+  uint64 epoch = 6;
+  repeated string capabilities = 7;
+  int64 created_at = 8;
+  int64 updated_at = 9;
+}
+
+message ApprovalView {
+  string approval_id = 1;
+  string session_id = 2;
+  string incarnation_id = 3;
+  uint64 epoch = 4;
+  string tool_call_id = 5;
+  string action_kind = 6;
+  string action_summary = 7;
+  string status = 8;
+  int64 expires_at = 9;
+  repeated string allowed_decisions = 10;
+  int64 created_at = 11;
+  int64 resolved_at = 12;
+}
+
+message SnapshotView {
+  string stream_id = 1;
+  uint64 snapshot_seq = 2;
+  uint64 pruned_through_seq = 3;
+  SessionView session = 4;
+  repeated ApprovalView pending_approvals = 5;
+  repeated string adapter_capabilities = 6;
+}
+
+message EventView {
+  uint32 schema_version = 1;
+  string event_id = 2;
+  string stream_id = 3;
+  uint64 seq = 4;
+  string type = 5;
+  int64 occurred_at = 6;
+  string actor_kind = 7;
+  string actor_id = 8;
+  string causation_id = 9;
+  string adapter_name = 10;
+  string adapter_version = 11;
+  string native_session_id = 12;
+  string native_cursor = 13;
+  string visibility = 14;
+  bytes payload = 15;
+  bytes payload_sha256 = 16;
+  string content_ref = 17;
+}
+
+message GetSnapshotRequest {
+  ReadRequest read_request = 1;
+  string stream_id = 2;
+  string session_id = 3;
+}
+
+message GetSnapshotResponse {
+  SnapshotView snapshot = 1;
+}
+
+message SubscribeEventsRequest {
+  ReadRequest read_request = 1;
+  string stream_id = 2;
+  uint64 after_seq = 3;
+}
+
+message SubscribeEventsResponse {
+  bool reset = 1;
+  SnapshotView snapshot = 2;
+  EventView event = 3;
+  string error_code = 4;
+}
+
+message GetSessionRequest {
+  ReadRequest read_request = 1;
+  string session_id = 2;
+}
+
+message GetSessionResponse {
+  SessionView session = 1;
+}
+
+message ListApprovalsRequest {
+  ReadRequest read_request = 1;
+  string session_id = 2;
+}
+
+message ListApprovalsResponse {
+  repeated ApprovalView approvals = 1;
+}

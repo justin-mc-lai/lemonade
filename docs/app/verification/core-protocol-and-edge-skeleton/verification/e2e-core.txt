@@ -1,0 +1,6 @@
+$ go test -race -count=1 -v -run ^TestCoreHappyAndDenialFlows$ ./tests/e2e/...
+=== RUN   TestCoreHappyAndDenialFlows
+--- PASS: TestCoreHappyAndDenialFlows (3.03s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	8.527s
+exit=0

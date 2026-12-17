@@ -1,0 +1,12 @@
+$ go test -race -count=1 -v -run TestCoreRecoveryAndRevocation ./tests/e2e/...
+=== RUN   TestCoreRecoveryAndRevocation_RenewalOffline
+--- PASS: TestCoreRecoveryAndRevocation_RenewalOffline (6.71s)
+=== RUN   TestCoreRecoveryAndRevocation_RevocationSubscription
+--- PASS: TestCoreRecoveryAndRevocation_RevocationSubscription (0.33s)
+=== RUN   TestCoreRecoveryAndRevocation_CrashNoReplay
+--- PASS: TestCoreRecoveryAndRevocation_CrashNoReplay (1.89s)
+=== RUN   TestCoreRecoveryAndRevocation_RetentionReset
+--- PASS: TestCoreRecoveryAndRevocation_RetentionReset (0.33s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	15.263s
+exit=0

@@ -1,0 +1,188 @@
+package localapi
+
+import (
+	"context"
+
+	"connectrpc.com/connect"
+
+	"github.com/lemonade-app/lemonade/internal/control"
+	"github.com/lemonade-app/lemonade/internal/domain"
+	lemonadev1 "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1"
+	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
+)
+
+type ControlHandler struct {
+	svc *control.Service
+}
+
+func NewControlHandler(svc *control.Service) *ControlHandler { return &ControlHandler{svc: svc} }
+
+var _ lemonadev1connect.ControlServiceHandler = (*ControlHandler)(nil)
+
+func (h *ControlHandler) InitializeSpace(ctx context.Context, req *connect.Request[lemonadev1.InitializeSpaceRequest]) (*connect.Response[lemonadev1.InitializeSpaceResponse], error) {
+	m := req.Msg
+	dev := m.GetDevice()
+	if dev == nil {
+		return nil, ToConnectError(domain.Err(domain.CodeInvalidPayload))
+	}
+	res, err := h.svc.InitializeSpace(ctx, control.InitRequest{
+		SpaceName: m.GetSpaceName(), DeviceID: dev.GetDeviceId(),
+		Ed25519Public: dev.GetEd25519PublicKey(), X25519Public: dev.GetX25519PublicKey(),
+		Nonce: m.GetNonce(), IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(),
+		IdempotencyKey: m.GetIdempotencyKey(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.InitializeSpaceResponse{
+		SpaceId: res.SpaceID, AuthorityPublicKey: res.AuthorityPublicKey,
+		AuthorityFingerprint: res.AuthorityFingerprint,
+		AuthVersion:          res.AuthVersion, DirectorySeq: res.DirectorySeq,
+	}), nil
+}
+
+func (h *ControlHandler) IssueInvite(ctx context.Context, req *connect.Request[lemonadev1.IssueInviteRequest]) (*connect.Response[lemonadev1.IssueInviteResponse], error) {
+	m := req.Msg
+	res, err := h.svc.IssueInvite(ctx, control.IssueInviteRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(), Role: m.GetRole(),
+		NodeScope: scopeFromProto(m.GetNodeScope()), IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(),
+		Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.IssueInviteResponse{
+		InviteId: res.InviteID, Token: res.Token, Role: res.Role, NodeScope: scopeToProto(res.NodeScope),
+		ExpiresAt: res.ExpiresAt, Status: res.Status, TokenReturned: res.TokenReturned,
+	}), nil
+}
+
+func (h *ControlHandler) ClaimInvite(ctx context.Context, req *connect.Request[lemonadev1.ClaimInviteRequest]) (*connect.Response[lemonadev1.ClaimInviteResponse], error) {
+	m := req.Msg
+	dev := m.GetDevice()
+	if dev == nil {
+		return nil, ToConnectError(domain.Err(domain.CodeInvalidPayload))
+	}
+	res, err := h.svc.ClaimInvite(ctx, control.ClaimInviteRequest{
+		Token: m.GetToken(), DeviceID: dev.GetDeviceId(),
+		Ed25519Public: dev.GetEd25519PublicKey(), X25519Public: dev.GetX25519PublicKey(),
+		Nonce: m.GetNonce(), IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.ClaimInviteResponse{
+		ClaimId: res.ClaimID, InviteId: res.InviteID, Status: res.Status, ExpiresAt: res.ExpiresAt,
+	}), nil
+}
+
+func (h *ControlHandler) ApproveInviteClaim(ctx context.Context, req *connect.Request[lemonadev1.ApproveInviteClaimRequest]) (*connect.Response[lemonadev1.ApproveInviteClaimResponse], error) {
+	m := req.Msg
+	res, err := h.svc.ApproveInviteClaim(ctx, control.ApproveInviteClaimRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(), ClaimID: m.GetClaimId(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.ApproveInviteClaimResponse{
+		DeviceId: res.DeviceID, Role: res.Role, NodeScope: scopeToProto(res.NodeScope),
+		AuthVersion: res.AuthVersion, DirectorySeq: res.DirectorySeq,
+	}), nil
+}
+
+func (h *ControlHandler) RevokeInvite(ctx context.Context, req *connect.Request[lemonadev1.RevokeInviteRequest]) (*connect.Response[lemonadev1.RevokeInviteResponse], error) {
+	m := req.Msg
+	res, err := h.svc.RevokeInvite(ctx, control.RevokeInviteRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(), InviteID: m.GetInviteId(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.RevokeInviteResponse{
+		InviteId: res.InviteID, Status: res.Status, AuthVersion: res.AuthVersion, DirectorySeq: res.DirectorySeq,
+	}), nil
+}
+
+func (h *ControlHandler) UpdateDeviceAuthorization(ctx context.Context, req *connect.Request[lemonadev1.UpdateDeviceAuthorizationRequest]) (*connect.Response[lemonadev1.UpdateDeviceAuthorizationResponse], error) {
+	m := req.Msg
+	res, err := h.svc.UpdateDeviceAuthorization(ctx, control.UpdateDeviceAuthRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(), TargetDeviceID: m.GetTargetDeviceId(),
+		Role: m.GetRole(), NodeScope: scopeFromProto(m.GetNodeScope()),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.UpdateDeviceAuthorizationResponse{
+		DeviceId: res.DeviceID, Role: res.Role, NodeScope: scopeToProto(res.NodeScope),
+		AuthVersion: res.AuthVersion, DirectorySeq: res.DirectorySeq,
+	}), nil
+}
+
+func (h *ControlHandler) RevokeDevice(ctx context.Context, req *connect.Request[lemonadev1.RevokeDeviceRequest]) (*connect.Response[lemonadev1.RevokeDeviceResponse], error) {
+	m := req.Msg
+	res, err := h.svc.RevokeDevice(ctx, control.RevokeDeviceRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(), TargetDeviceID: m.GetTargetDeviceId(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.RevokeDeviceResponse{
+		TargetDeviceId: res.TargetDeviceID, Status: res.Status, AuthVersion: res.AuthVersion, DirectorySeq: res.DirectorySeq,
+	}), nil
+}
+
+func (h *ControlHandler) RegisterNode(ctx context.Context, req *connect.Request[lemonadev1.RegisterNodeRequest]) (*connect.Response[lemonadev1.RegisterNodeResponse], error) {
+	m := req.Msg
+	res, err := h.svc.RegisterNode(ctx, control.RegisterNodeRequest{
+		SpaceID: m.GetSpaceId(), NodeID: m.GetNodeId(),
+		Ed25519Public: m.GetEd25519PublicKey(), X25519Public: m.GetX25519PublicKey(),
+		Name: m.GetName(), Nonce: m.GetNonce(),
+		NodeIssuedAt: m.GetNodeIssuedAt(), NodeExpiresAt: m.GetNodeExpiresAt(), NodeSignature: m.GetNodeSignature(),
+		OwnerOpID: m.GetOwnerOpId(), OwnerDeviceID: m.GetOwnerDeviceId(),
+		OwnerIssuedAt: m.GetOwnerIssuedAt(), OwnerExpiresAt: m.GetOwnerExpiresAt(), OwnerSignature: m.GetOwnerSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.RegisterNodeResponse{
+		NodeId: res.NodeID, SpaceId: res.SpaceID, AuthorityPublicKey: res.AuthorityPublicKey,
+		AuthorityFingerprint: res.AuthorityFingerprint, AuthVersion: res.AuthVersion,
+		DirectorySeq: res.DirectorySeq, Snapshot: SignedSnapshotToProto(res.Snapshot),
+	}), nil
+}
+
+func (h *ControlHandler) RevokeNode(ctx context.Context, req *connect.Request[lemonadev1.RevokeNodeRequest]) (*connect.Response[lemonadev1.RevokeNodeResponse], error) {
+	m := req.Msg
+	res, err := h.svc.RevokeNode(ctx, control.RevokeNodeRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(), NodeID: m.GetNodeId(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.RevokeNodeResponse{
+		NodeId: res.NodeID, Status: res.Status, AuthVersion: res.AuthVersion, DirectorySeq: res.DirectorySeq,
+	}), nil
+}
+
+func (h *ControlHandler) GetDirectorySnapshot(ctx context.Context, req *connect.Request[lemonadev1.GetDirectorySnapshotRequest]) (*connect.Response[lemonadev1.GetDirectorySnapshotResponse], error) {
+	snap, err := h.svc.GetDirectorySnapshot(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()))
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.GetDirectorySnapshotResponse{Snapshot: SignedSnapshotToProto(snap)}), nil
+}
+
+func (h *ControlHandler) WatchDirectoryVersion(ctx context.Context, req *connect.Request[lemonadev1.WatchDirectoryVersionRequest], stream *connect.ServerStream[lemonadev1.WatchDirectoryVersionResponse]) error {
+	err := h.svc.WatchDirectoryVersion(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()), func(v domain.DirectoryVersion) error {
+		return stream.Send(DirectoryVersionToProto(v))
+	})
+	if err != nil {
+		return ToConnectError(err)
+	}
+	return nil
+}

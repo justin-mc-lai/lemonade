@@ -24,10 +24,10 @@
 
 ### Requirement: 会话运行实例状态机
 
-每个受管运行 SHALL 绑定唯一 `SessionIncarnation`、所属 `Session` 与单调 `session_epoch`；只有合法迁移可改变状态，`exited` 与 `failed` MUST 为终态，恢复已退出或失败会话 MUST 创建新运行实例而不复活旧实例。
+每个受管运行 SHALL 绑定唯一 `SessionIncarnation`、所属 `Session` 与单调 `control_epoch`；只有合法迁移可改变状态，`exited` 与 `failed` MUST 为终态，恢复已退出或失败会话 MUST 创建新运行实例而不复活旧实例。
 
 #### Scenario: 合法生命周期迁移
-- **WHEN** 受管运行依次经历创建、运行、等待输入、等待审批、恢复运行、暂停、恢复并退出
+- **WHEN** 受管运行依次经历创建、运行、等待审批、恢复运行、等待输入、暂停、恢复并退出
 - **THEN** 每次合法迁移都持久化新状态、递增相关游标并追加对应状态事件
 
 #### Scenario: 非法状态迁移
@@ -40,7 +40,7 @@
 
 ### Requirement: 本地接管递增会话纪元
 
-本机用户接管或从暂停恢复受管会话前，daemon SHALL 先退出当前控制边界、递增 `session_epoch` 并持久化状态，再接受新的控制；使用旧 epoch 的延迟命令 MUST 被拒绝且不产生副作用。
+本机用户接管或从暂停恢复受管会话前，daemon SHALL 先退出当前控制边界、递增 `control_epoch` 并持久化状态，再接受新的控制；使用旧 epoch 的延迟命令 MUST 被拒绝且不产生副作用。
 
 #### Scenario: 本机接管使旧命令失效
 - **WHEN** 本机用户接管会话时已有一个使用旧 epoch 的远端命令稍后到达
@@ -72,7 +72,7 @@
 
 #### Scenario: 写入秘密可见性事件
 - **WHEN** 适配器报告仅带内联正文的 `secret` 事件
-- **THEN** daemon 拒绝写入或仅接受带不透明内容引用的载荷，事件表与日志中不存在正文
+- **THEN** daemon 以 `secret_inline_payload` 拒绝写入，事件表与日志中不存在正文；只有带不透明内容引用与摘要的 `secret` 事件才被接受
 
 #### Scenario: 读取秘密事件引用
 - **WHEN** 已授权客户端请求读取 `secret` 事件
@@ -120,7 +120,7 @@
 
 ### Requirement: 签名命令统一校验
 
-每条控制命令 SHALL 携带唯一 `command_id`、Space、目标、行为者与设备、签发/过期时间、前置条件、载荷哈希和有效 Ed25519 签名；对尚未存在的新命令，daemon MUST 在执行前校验域分离签名、成员、角色、节点范围、撤销版本、可信时钟有效期和前置状态，失败只返回稳定拒绝且无副作用。
+每条控制命令 SHALL 携带唯一 `command_id`、Space、目标、行为者与设备、签发/过期时间、前置条件、载荷哈希和有效 Ed25519 签名；对尚未存在的新命令，daemon MUST 在执行前校验域分离签名、成员、角色、节点范围、撤销版本、可信时钟有效期和前置状态，失败只返回稳定拒绝且不产生业务状态或工具副作用；确定性拒绝写入 `rejected` 终态与 `command.rejected` 事件。
 
 #### Scenario: 篡改签名覆盖字段
 - **WHEN** 命令的 Space、目标、类型、时间、前置条件或载荷在签名后被修改
@@ -140,7 +140,7 @@
 
 #### Scenario: 跨目标或跨用途重放
 - **WHEN** 已签名命令被改投另一目标、另一 Space 或另一签名用途
-- **THEN** 域分离校验失败并拒绝请求
+- **THEN** 改投另一签名用途因域标签不匹配而验签失败；改投另一目标或 Space 因签名覆盖字段不匹配而验签失败；两者均被拒绝且不改变状态
 
 ### Requirement: 命令收件箱幂等
 
@@ -196,11 +196,11 @@
 
 #### Scenario: 已批准但未执行时重启
 - **WHEN** 审批决定提交后、工具执行前进程被终止
-- **THEN** 重启不自动执行旧动作，执行记录为中断且必须由新的命令和有效批准继续
+- **THEN** 重启不自动执行旧动作，执行记录为 `interrupted`；若会话仍处于 `waiting_approval`，恢复到 `waiting_input` 并递增 `control_epoch`，旧批准因 epoch 不匹配失效，后续继续必须使用新的 `command_id` 和新的 `control_epoch` 创建新审批请求；若会话已暂停或处于终态则保持原状态
 
 ### Requirement: 审批请求绑定与状态机
 
-审批请求 SHALL 仅由 `waiting_approval` 的受管运行创建，并绑定 `tool_call_id`、动作摘要、规范动作字节的 `input_hash`、`session_epoch`、过期时间和允许决定集合；决定 MUST 经单写者从 `pending` 一次性进入 `approved`、`denied`、`expired`、`cancelled` 或 `superseded` 终态。
+审批请求 SHALL 仅由 `waiting_approval` 的受管运行创建，并绑定 `tool_call_id`、动作摘要、规范动作字节的 `input_hash`、`control_epoch`、过期时间和允许决定集合；决定 MUST 经单写者从 `pending` 一次性进入 `approved`、`denied`、`expired`、`cancelled` 或 `superseded` 终态。
 
 #### Scenario: 创建待审批请求
 - **WHEN** 受管运行处于 `waiting_approval` 并上报待执行工具调用
@@ -208,7 +208,7 @@
 
 #### Scenario: 相同工具调用但动作内容变化
 - **WHEN** 同一 `incarnation` 与 epoch 下重复上报相同 `tool_call_id`，但动作摘要或规范动作字节的 `input_hash` 不同
-- **THEN** daemon 拒绝冲突或取代原请求，不把新内容合并进原批准，也不执行任一动作
+- **THEN** daemon 以 `approval_conflict` 拒绝，保留原请求不变，不把新内容合并进原批准，也不执行任一动作
 
 #### Scenario: 冲突决定与幂等决定
 - **WHEN** 同一待审批请求收到相同决定重复提交或收到相反决定
@@ -219,12 +219,20 @@
 - **THEN** daemon 使用自身时钟将请求置为 `expired` 并拒绝批准
 
 #### Scenario: 状态或纪元失效
-- **WHEN** 会话暂停、退出、本地接管或输入哈希变化使待审批请求失效
-- **THEN** 未决定请求转为 `superseded` 或 `cancelled`，旧批准不能继续执行
+- **WHEN** 会话暂停或本地接管递增 epoch 使待审批请求失效
+- **THEN** 未决定请求确定性转为 `superseded`，旧批准不能继续执行
+
+#### Scenario: 会话终止使待审批请求失效
+- **WHEN** 会话进入 `exited` 或 `failed` 使待审批请求失效
+- **THEN** 未决定请求确定性转为 `cancelled`，旧批准不能继续执行
+
+#### Scenario: 输入哈希变化使待审批请求失效
+- **WHEN** 同一 `tool_call_id` 以不同输入哈希重复上报
+- **THEN** 新请求以 `approval_conflict` 拒绝，原请求保持不变，旧批准不得用于新输入
 
 ### Requirement: 审批后执行前再校验
 
-批准是决定而非执行完成；daemon SHALL 在动作执行前再次校验审批状态、动作摘要、规范动作字节的 `input_hash`、`session_epoch`、会话状态与有效期，并分别记录审批决定和工具执行结果；校验失败 MUST 不执行动作，旧批准不得复用于新输入。
+批准是决定而非执行完成；daemon SHALL 在动作执行前再次校验审批状态、动作摘要、规范动作字节的 `input_hash`、`control_epoch`、会话状态与有效期，并分别记录审批决定和工具执行结果；校验失败 MUST 不执行动作，旧批准不得复用于新输入。
 
 #### Scenario: 有效批准执行一次
 - **WHEN** 审批在有效期内批准且执行前输入哈希、epoch 和会话状态仍匹配
@@ -232,7 +240,7 @@
 
 #### Scenario: 执行前条件失效
 - **WHEN** 批准提交后动作执行前输入变化、epoch 过期、会话暂停或审批超过有效期
-- **THEN** daemon 不启动工具、不产生副作用，并把执行记为带稳定原因的跳过或失败
+- **THEN** daemon 不启动工具、不产生副作用，并把执行确定性记为 `skipped` 与对应稳定原因码（`approval_expired`、`stale_epoch`、`invalid_state` 或 `approval_input_changed`）；仅当会话仍处于 `waiting_approval` 时迁移到 `waiting_input`，会话已暂停则保持 `paused`，已进入终态则保持终态
 
 #### Scenario: 重复决定不重复动作
 - **WHEN** 已批准的请求收到重复批准或另一路径的重试

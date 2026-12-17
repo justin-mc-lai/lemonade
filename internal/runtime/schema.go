@@ -1,0 +1,116 @@
+package runtime
+
+import (
+	"github.com/lemonade-app/lemonade/internal/eventstore"
+	"github.com/lemonade-app/lemonade/internal/store"
+)
+
+const nodeSchemaSQL = `
+CREATE TABLE node_meta (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  space_id TEXT NOT NULL,
+  node_id TEXT NOT NULL,
+  authority_public_key BLOB NOT NULL,
+  directory_seq INTEGER NOT NULL DEFAULT 0,
+  auth_version INTEGER NOT NULL DEFAULT 0,
+  snapshot_digest BLOB,
+  snapshot_bytes BLOB,
+  snapshot_signature BLOB,
+  snapshot_issued_at INTEGER NOT NULL DEFAULT 0,
+  valid_until INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE sessions (
+  session_id TEXT PRIMARY KEY,
+  adapter TEXT NOT NULL,
+  native_session_ref TEXT NOT NULL,
+  current_incarnation_id TEXT NOT NULL,
+  control_epoch INTEGER NOT NULL,
+  adapter_config BLOB NOT NULL DEFAULT x'',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE session_incarnations (
+  incarnation_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(session_id),
+  adapter TEXT NOT NULL,
+  native_session_ref TEXT NOT NULL,
+  state TEXT NOT NULL,
+  capabilities TEXT NOT NULL,
+  created_epoch INTEGER NOT NULL,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX session_incarnations_session_idx ON session_incarnations(session_id);
+
+CREATE TABLE command_inbox (
+  command_id TEXT PRIMARY KEY,
+  signer_id TEXT NOT NULL,
+  envelope_digest TEXT NOT NULL,
+  payload_hash BLOB NOT NULL,
+  command_type TEXT NOT NULL,
+  status TEXT NOT NULL,
+  outcome TEXT NOT NULL DEFAULT '',
+  reason_code TEXT NOT NULL DEFAULT '',
+  result_json BLOB NOT NULL DEFAULT x'',
+  session_id TEXT NOT NULL DEFAULT '',
+  incarnation_id TEXT NOT NULL DEFAULT '',
+  approval_id TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX command_inbox_session_idx ON command_inbox(session_id);
+
+CREATE TABLE approval_requests (
+  approval_id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL,
+  node_id TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  incarnation_id TEXT NOT NULL,
+  control_epoch INTEGER NOT NULL,
+  tool_call_id TEXT NOT NULL,
+  action_kind TEXT NOT NULL,
+  action_summary TEXT NOT NULL,
+  canonical_action BLOB NOT NULL,
+  input_hash BLOB NOT NULL,
+  allowed_decisions TEXT NOT NULL,
+  status TEXT NOT NULL,
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (incarnation_id, control_epoch, tool_call_id)
+);
+CREATE INDEX approval_requests_session_idx ON approval_requests(session_id);
+
+CREATE TABLE approval_executions (
+  execution_id TEXT PRIMARY KEY,
+  approval_id TEXT NOT NULL UNIQUE REFERENCES approval_requests(approval_id),
+  status TEXT NOT NULL,
+  result_code TEXT NOT NULL DEFAULT '',
+  effect_key TEXT NOT NULL,
+  output TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE fake_effects (
+  effect_key TEXT PRIMARY KEY,
+  tool_call_id TEXT NOT NULL,
+  input_hash BLOB NOT NULL,
+  applied_at INTEGER NOT NULL
+);
+`
+
+// Migrations returns the node database migrations. Event tables are owned by
+// internal/eventstore and embedded in the same node schema.
+func Migrations() []store.Migration {
+	return []store.Migration{{
+		Version: 1,
+		Name:    "node_runtime",
+		SQL:     nodeSchemaSQL + eventstore.SchemaSQL,
+	}}
+}

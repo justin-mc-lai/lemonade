@@ -24,7 +24,7 @@
 
 | # | change | capabilities | depends_on | milestone | acceptance | status |
 |---|---|---|---|---|---|---|
-| 1 | core-protocol-and-edge-skeleton | C1, C4 | - | M0 运行骨架 | 节点可配对。零账号创建 Space，设备本机生成密钥，一次性邀请单次有效，撤销版本生效。假适配器产生事件和待审批命令。断线重连按序号补齐。重复命令只产生一次效果。daemon 重启不重复执行旧命令。UX 验收：本 change 无界面，主流程 0 用户步骤、0 个新概念、异常下一步 N/A。 | spec_review |
+| 1 | core-protocol-and-edge-skeleton | C1, C4 | - | M0 运行骨架 | 节点可配对。零账号创建 Space，设备本机生成密钥，一次性邀请单次有效，撤销版本生效。假适配器产生事件和待审批命令。断线重连按序号补齐。重复命令只产生一次效果。daemon 重启不重复执行旧命令。UX 验收：本 change 无界面，主流程 0 用户步骤、0 个新概念、异常下一步 N/A。 | verified |
 | 2 | relay-and-path-fallback | C5 | core-protocol-and-edge-skeleton | M0 运行骨架 | 节点不开放入站端口。客户端优先 Tailscale/局域网直连，不可达时经中继完成加密流。中继无法解密测试载荷。局域网发现仅作提示，组播被阻断时能降级；撤销设备后旧凭证失效。 | planned |
 | 3 | agent-adapters-and-existing-sessions | C2 | core-protocol-and-edge-skeleton | M1 跨机工作 | 能发现并只读查看三类 CLI 的已有会话。至少一个受管适配器完成发送 prompt、拦截审批、批准后继续、停止和恢复。界面准确显示不支持的操作。上报本机已装 Agent、可用性及用户已配置模型标签，不读取或输出密钥。 | planned |
 | 4 | worktree-isolation | C3 | core-protocol-and-edge-skeleton | M1 跨机工作 | 同一 monorepo 的多个目录根共享一个 worktree 和租约，不同仓库分别创建。并发 Attempt 不共用写租约。主 checkout 保持干净。创建中途崩溃后可幂等恢复。脏工作区不会被清理。 | planned |

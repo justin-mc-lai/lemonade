@@ -36,6 +36,8 @@
 
 代码按所有权分层：`internal/domain` 保存纯状态与转换；`internal/control` 保存 Space 与目录；`internal/runtime` 保存会话和审批；`internal/eventstore` 保存事件、快照和 outbox；`internal/command` 保存签名校验与收件箱；`internal/approval` 保存审批和执行；`internal/adapter` 定义适配器端口与假实现；`internal/store` 管理 SQLite；`internal/keystore` 管理本机密钥；`internal/localapi` 只做本地传输和 Protobuf 映射。领域层不依赖 SQLite、ConnectRPC、Wails 或 React。
 
+`docs/app/tech-stack.md` 中的仓库布局是早期示意；本 change 以 D1 的模块边界为准，命名映射为：`cmd/lemonaded` → `cmd/lemonade-daemon`，`internal/session` → `internal/runtime`，`internal/auth` → `internal/control` + `internal/keystore`，`proto/` → `proto/lemonade/v1`（生成的 Go 代码与协议辅助放在 `internal/protocol`），`internal/transport` 在 change 2 引入。
+
 change 1 的服务只绑定本机受限端点：Unix 上为权限 `0600` 的 Unix domain socket，Windows 上为仅当前用户可访问的命名管道。默认不监听 TCP，不存在匿名远程创建入口。本地 ConnectRPC 只用于进程间边界和 server-streaming 测试；本地线路不是未来公网协议承诺，change 2 可在保持 Protobuf 与行为契约不变的前提下切换为 Noise/TLS、WebSocket 和转发层。
 
 管理器操作由现有 owner 设备的签名请求授权；初始化和首次认领只接受本地端点上的有效证明或有效邀请令牌。没有账户服务、密码校验或邮箱流程。
@@ -80,7 +82,7 @@ struct 的字段由 schema 版本确定，`count` 给出结束边界；非可选
 
 命令签名覆盖 `space_id`、`command_id`、类型、节点/会话/运行实例目标、行为者、设备 ID、`issued_at`、`expires_at`、前置条件（epoch、状态、expected_seq）和载荷原始字节哈希。域标签防止命令签名被改用作 Space 管理签名、读取请求、认领证明或审批输入签名；改投目标、Space 或用途都会验签失败。审批输入哈希覆盖规范动作字节、`action_kind`、`action_summary`、工具调用 ID、目标运行实例/会话/epoch 与 Space/节点；秘密动作正文使用节点内容引用而不是内联字节。
 
-邀请和初始化随机标识使用 CSPRNG。原始邀请令牌为 32 字节随机数的无填充 base64url 文本，只在高熵且隐藏输入的前提下比较。控制面只保存 `SHA-256("lemonade.invite-token.v1\0" || token_bytes)`；`IssueInvite` 首次响应返回一次原值，重试只返回元数据并标记令牌不再次可用，避免为了幂等而持久化原令牌。
+邀请和初始化随机标识使用 CSPRNG。原始邀请令牌为 32 字节随机数的无填充 base64url 文本，只在高熵且隐藏输入的前提下比较。控制面只保存 `SHA-256("lemonade.invite-token.v1\0" || token_bytes)`；`IssueInvite` 首次响应返回一次原值，幂等重试只返回邀请元数据且不再次返回原令牌，同时不使原令牌失效（原令牌仍可由目标设备在过期或撤销前使用一次），避免为了幂等而持久化原令牌。
 
 所有错误响应只返回稳定原因码、可重试标志和必要版本号。日志和审计通过白名单字段构造；测试使用哨兵令牌、哨兵私钥检查数据库、日志、错误、审计与导出均不包含原值。
 
@@ -114,7 +116,13 @@ issued -> claimed -> accepted
 
 设备撤销和节点登记都递增 `auth_version`。`auth_version` 是项目架构中的授权/撤销版本：确认成员、调整角色/范围、撤销设备、登记或撤销节点时在同一事务加一；签发邀请或尚未获得访问权的认领不递增。`directory_seq` 独立于 `auth_version`：每次签发或有效期续签都递增，因此无授权变化时也能更新 `valid_until`，但 `auth_version` 与目录授权状态保持不变。已签快照持久化在 `directory_snapshots`，服务重启不会丢失当前有效授权。目录快照包含当前全部成员和节点的状态及范围，因此节点总能识别 revoked 身份和旧版本。
 
-所有管理操作先校验操作者签名与用户要求，再在一个单一写者事务中完成“状态检查、状态写入、`auth_version` 递增（如适用）、审计写入、幂等结果写入”。审计触发器保证正常接口无法修改或删除审计。
+所有管理操作先校验操作者签名与用户要求，再在一个单一写者事务中完成“状态检查、状态写入、`auth_version` 递增（如适用）、`directory_seq` 递增与目录快照签名持久化、审计写入、幂等结果写入”。任何导致 `auth_version` 递增的提交都必须同时持久化新的已签名 `DirectorySnapshot`，不存在只更新授权而未签发新快照的可见窗口。审计触发器保证正常接口无法修改或删除审计。
+
+管理操作按以下顺序做确定性检查：先验签并确认行为者设备在目录中 active（否则 `membership_revoked` / `membership_not_active`），再确认行为者角色为 owner（否则 `role_denied`），再检查目标与业务约束（含 `last_owner_required`），最后执行状态写入。因此两个 owner 并发互相撤销时，先提交者成功；后提交者的行为者已被撤销，以 `membership_revoked` 拒绝，Space 始终至少保留一个 active owner。唯一 active owner 撤销自己时，行为者仍 active owner，但目标会使 active owner 数量归零，以 `last_owner_required` 拒绝。
+
+邀请可由 owner 通过 `RevokeInvite` 主动撤销：`issued`/`claimed` 状态在同一事务转为终态 `revoked`，并记录审计与幂等结果；已处于终态的邀请重复撤销幂等返回原状态且不重复递增版本或写审计副作用。撤销设备时，设备本身转为 `revoked`，该设备签发的尚未接受邀请（`issued`/`claimed`）在同一事务转为 `revoked`，其待确认认领不可再确认；已接受的邀请历史记录保持不变。已撤销设备的原公钥、原 `device_id` 不得再次认领或登记。
+
+节点登记流程：节点先在本机生成独立的 Ed25519/X25519 密钥，并用 `lemonade.node-register.v1` 域签名登记证明，覆盖 `space_id`、`node_id`、两把公钥、名称、nonce、签发与过期时间；owner 再以 `lemonade.space-op.v1` 的 `register_node` 操作签名授权，操作载荷包含该节点登记证明的规范字节或摘要与幂等键。控制面在同一事务内验证 owner 授权与节点自签名证明、检查节点标识与公钥唯一性及撤销状态、写入 active 节点、递增 `auth_version`、签发并持久化新目录快照。响应返回节点记录、`space_id`、Space 权威公钥与指纹、当前 `auth_version`/`directory_seq` 及已签名目录快照；节点在首次登记时固定该权威公钥，后续只信任它签发的快照。重复相同登记返回原结果且不重复递增版本；同一节点 ID 更换公钥以 `node_key_conflict` 拒绝；已撤销节点复用原身份以 `node_revoked` 拒绝；非 owner 或无效节点证明以稳定授权/签名错误拒绝。
 
 ### D4 已签名目录快照与撤销收敛
 
@@ -124,7 +132,7 @@ issued -> claimed -> accepted
 - `directory_seq` 等于已应用值：只有完整摘要相同才幂等返回，不同摘要拒绝。
 - `directory_seq` 高于已应用值：接受更高或相同的 `auth_version`，并整体替换授权目录；快照中缺失的旧身份不再视为存在。
 
-控制面只向已登记且 active 的节点返回签名快照或变更通知，节点请求必须携带自身签名的读请求。`GetDirectorySnapshot` 由控制面单一写者读取最新快照；若当前时间已进入 `snapshot_renewal_lead`（默认 12 小时）或快照已过期，则在同一事务递增 `directory_seq`、保持 `auth_version` 和授权目录不变、以新的 `issued_at`/`valid_until` 重新签名并持久化。这样无授权变化的续签不会破坏单调性，也不会与旧快照不可区分。
+控制面只向已登记且 active 的节点返回签名快照或变更通知，节点请求必须携带自身签名的读请求。每次 `auth_version` 递增的授权变更事务已同时签发并持久化新的 `directory_seq` 快照。`GetDirectorySnapshot` 由控制面单一写者读取最新快照；若当前时间已进入 `snapshot_renewal_lead`（默认 12 小时）或快照已过期，则在同一事务递增 `directory_seq`、保持 `auth_version` 和授权目录不变、以新的 `issued_at`/`valid_until` 重新签名并持久化。这样无授权变化的续签不会破坏单调性，也不会与旧快照不可区分。
 
 节点处理路径如下：
 
@@ -151,11 +159,11 @@ issued -> claimed -> accepted
 | `events` | `stream_id`、`seq`、`event_id`、envelope、`payload_sha256`、内容引用 | 主键 `(stream_id, seq)`，`event_id` 全局唯一 |
 | `runtime_outbox` | 事件 ID、主题、投递状态、尝试次数 | 与状态、事件同事务写入 |
 | `command_inbox` | `command_id`、签名信封摘要、载荷哈希、状态、稳定结果、时间 | 终态保留，不按时间提前清理 |
-| `approval_requests` | 审批 ID、运行实例、工具调用 ID、`action_kind`、`action_summary`、`canonical_action`、`input_hash`、epoch、允许决定、过期时间、状态 | 一个工具调用最多一个请求；摘要、规范动作与哈希必须互相匹配 |
+| `approval_requests` | 审批 ID、运行实例、工具调用 ID、`action_kind`、`action_summary`、`canonical_action`、`input_hash`、`control_epoch`、允许决定、过期时间、状态 | 同一 `(incarnation_id, control_epoch, tool_call_id)` 最多一个请求；摘要、规范动作与哈希必须互相匹配 |
 | `approval_executions` | 审批 ID、状态、结果码、效果键、时间 | 与审批决定分离 |
 | `fake_effects` | 效果键主键、工具调用 ID、输入哈希、应用时间 | 假适配器的一次性效果账本 |
 
-`sessions.control_epoch` 单调递增：创建会话时初始化；进入 `paused`、暂停期间本机接管、从 `paused` 恢复到 `running` 以及恢复已退出的原生上下文时都递增。`session.resume` 在同一 `SessionIncarnation` 上恢复被暂停的运行但使用更高 epoch；只有恢复 `exited`/`failed` 的原生上下文才创建新的 `incarnation_id`，同样使用更高 epoch。已签命令前置条件显式携带 epoch，旧命令因此失效。每个 `SessionIncarnation` 持久保存创建时 epoch 和当前状态。
+`sessions.control_epoch` 单调递增：创建会话时初始化；进入 `paused`、暂停期间本机接管、从 `paused` 恢复到 `running`、恢复已退出的原生上下文以及重启恢复将 `waiting_approval` 会话收敛到 `waiting_input` 时都递增。`session.resume` 在同一 `SessionIncarnation` 上恢复被暂停的运行但使用更高 epoch；只有恢复 `exited`/`failed` 的原生上下文才创建新的 `incarnation_id`，同样使用更高 epoch。已签命令前置条件显式携带 epoch，旧命令因此失效。每个 `SessionIncarnation` 持久保存创建时 epoch 和当前状态。
 
 `SessionIncarnation` 允许迁移：
 
@@ -168,7 +176,7 @@ issued -> claimed -> accepted
 | `paused` | `running`、`exited`、`failed` |
 | `exited`、`failed` | 无，终态 |
 
-所有不在表内的迁移返回稳定状态错误且不写状态。进入 `paused` 时同一事务将当前待审批请求置为 `superseded`；进入 `exited`/`failed` 时置为 `cancelled`。恢复后不恢复旧批准，必须由适配器基于新输入创建新请求。
+所有不在表内的迁移返回稳定状态错误且不写状态。进入 `paused`、本机接管或 epoch 递增时，同一事务将当前待审批请求置为 `superseded`；进入 `exited`/`failed` 时置为 `cancelled`。恢复后不恢复旧批准，必须由适配器基于新输入创建新请求。`secret` 可见性事件若携带内联正文一律拒绝写入（`secret_inline_payload`），只接受不透明内容引用与摘要。
 
 事件流用 `stream_heads.last_seq` 在写事务中分配连续序号。事件写入后只读，事件表与 `runtime_outbox`、业务状态同一事务提交。`occurred_at` 只用于展示。`secret` 可见性拒绝内联正文，只接受不透明内容引用和摘要。
 
@@ -183,7 +191,7 @@ issued -> claimed -> accepted
 1. 解析信封并检查大小上限；节点有机会时先尝试取得最新有效目录，但失败时不立即拒绝已有结果重试。然后从最新有效目录或最后已知目录（包含 revoked 身份，用于验签识别）找到签名设备公钥并验签，再核对声明载荷哈希。签名无效或设备仍未知时返回稳定错误，不读写收件箱，防止未认证方抢占合法 `command_id`。
 2. 单一写者先检查持久收件箱。若 `command_id` 已存在：签名者、完整签名信封摘要和载荷哈希都相同则直接返回已存当前状态或终态结果，不再检查当前授权、有效期或前置条件，也不追加事件或效果；任一摘要不同则返回 `command_id_conflict` 且不改原行。此步骤即使设备后来被撤销也可取回它原先提交命令的结果，但不授权新动作。
 3. 只有不存在的 `command_id` 进入新命令流程。节点在线时刷新签名目录；控制面明确报告节点已撤销则拒绝新命令。目录不可达时仅在缓存快照未过 `valid_until` 且本节点未被撤销时按离线模式继续；无法取得有效授权快照时返回可重试的 `authorization_unavailable`，不写收件箱，避免瞬时故障把合法命令固化为终态。
-4. 对新命令校验 active 成员、角色、节点范围、节点状态、可信时钟有效期和前置条件。确定性授权、过期或前置失败在单写者事务中写入终态 `rejected` 与稳定原因码，只追加 `command.rejected` 事件，不执行动作。
+4. 对新命令校验 active 成员、角色、节点范围、节点状态、可信时钟有效期和前置条件。确定性授权、过期或前置失败在单写者事务中写入终态 `rejected` 与稳定原因码，只追加 `command.rejected` 事件，不产生业务状态或工具副作用。已写入收件箱并具有终态的旧 `command_id` 仍按第 2 步幂等返回原终态，不因之后的撤销而重新执行或改变结果；离线节点在重连同步新目录后只拒绝尚未写入收件箱的新命令。
 5. 校验通过的简单命令在单写者事务中完成状态变化、业务事件、outbox 与 `command.completed`。需要异步执行的适配器命令先记录 `accepted`，由执行循环推进。
 
 `command_inbox` 终态为 `rejected`、`completed`、`failed`、`interrupted`。MVP 不清理终态墓碑，避免旧 ID 在重启或过期后被复用。`command.completed` 事件按架构中的事件类别表示“命令处理已经终结”，其载荷包含 `outcome=completed|failed|interrupted` 与稳定原因码，不暗示业务动作成功。
@@ -192,7 +200,7 @@ issued -> claimed -> accepted
 
 1. 加载本机固定根与最后有效目录快照，尝试同步控制面。
 2. 将 `accepted`/`running` 且未记录终态的命令原子转为 `interrupted`，追加对应终态事件；不重新调用适配器。
-3. 将 `queued`/`running` 的 `approval_executions` 原子转为 `interrupted`，追加 `tool.completed`（`executed=false`），不执行工具。
+3. 将 `queued`/`running` 的 `approval_executions` 原子转为 `interrupted`，追加 `tool.completed`（`executed=false`、`status=interrupted`），不执行工具；若对应会话仍处于 `waiting_approval`，在同一事务迁移到 `waiting_input` 并递增 `control_epoch`，使旧批准因 epoch 不匹配而失效。若会话已 `paused` 或处于终态，则保持原状态，仅记录执行中断。
 4. 保留已有终态命令、审批决定和效果账本。
 5. 启动本地服务。继续操作必须使用新 `command_id` 和新的有效审批。
 
@@ -200,7 +208,7 @@ issued -> claimed -> accepted
 
 ### D7 审批与工具执行分离
 
-`ApprovalRequest` 只在受管运行处于 `waiting_approval` 时由运行时根据适配器返回的工具请求创建。请求持久绑定 `tool_call_id`、`action_kind`、有界的 `action_summary`、规范动作字节 `canonical_action`、`input_hash`、epoch、过期时间和允许决定集合。`input_hash` 由 `lemonade.approval-input.v1` 域下的规范 struct 计算，覆盖 Space、节点、会话、运行实例、epoch、`tool_call_id`、`action_kind`、`action_summary` 与 `canonical_action` 字节；带秘密的动作只存节点内容引用，不内联密钥正文。写入前必须由上述字段重算并匹配 `input_hash`。同一运行实例/epoch 下相同 `tool_call_id` 且内容相同返回原请求；相同 ID 但摘要或哈希变化则拒绝冲突或取代原请求，不合并。
+`ApprovalRequest` 只在受管运行处于 `waiting_approval` 时由运行时根据适配器返回的工具请求创建。请求持久绑定 `tool_call_id`、`action_kind`、有界的 `action_summary`、规范动作字节 `canonical_action`、`input_hash`、epoch、过期时间和允许决定集合。`input_hash` 由 `lemonade.approval-input.v1` 域下的规范 struct 计算，覆盖 Space、节点、会话、运行实例、epoch、`tool_call_id`、`action_kind`、`action_summary` 与 `canonical_action` 字节；带秘密的动作只存节点内容引用，不内联密钥正文。写入前必须由上述字段重算并匹配 `input_hash`。同一运行实例/epoch 下相同 `tool_call_id` 且内容相同返回原请求；相同 ID 但动作摘要、规范动作字节或 `input_hash` 任一变化一律以 `approval_conflict` 拒绝，保留原请求不变，不合并、不执行任一动作。
 
 审批状态机：
 
@@ -212,14 +220,14 @@ pending -> approved
         -> superseded
 ```
 
-五个结果均为终态。`approved` 与 `denied` 仅当决定属于允许集合且由当前有权设备签名时由 `approval.resolve` 命令触发；`expired` 由 daemon 可信时钟或后台收敛判定；epoch 改变或输入变化将未决定请求置为 `superseded`；会话终止置为 `cancelled`。相同决定的幂等重试返回原结果，相反决定返回冲突。
+五个结果均为终态。`approved` 与 `denied` 仅当决定属于允许集合且由当前有权设备签名时由 `approval.resolve` 命令触发；`expired` 由 daemon 可信时钟或后台收敛判定；`control_epoch` 改变（暂停、本机接管、重启恢复）将未决定请求置为 `superseded`；会话终止置为 `cancelled`；同一 `(incarnation_id, control_epoch, tool_call_id)` 以不同内容/输入哈希重复上报一律以 `approval_conflict` 拒绝并保留原请求，不将其置为 `superseded`。相同决定的幂等重试返回原结果，相反决定返回冲突。
 
 批准决定与工具执行分开存储：
 
 1. `approval.resolve(approve)` 事务校验请求为 `pending`、未过期、epoch、动作摘要、规范动作与 `input_hash`、会话状态匹配，写入 `approved`、创建 `approval_executions(status=queued)` 并追加 `approval.resolved`。此时尚未执行工具。
 2. 单写者执行步骤重新从持久字段计算动作摘要、规范动作与 `input_hash`，要求仍满足 `approved`、epoch、`waiting_approval` 状态和有效期，并确认适配器当前待执行的规范动作字节与摘要等于存储值，然后创建 `running` 执行记录并调用适配器。任一字段或动作字节变化都不执行。假适配器是纯函数，不写数据库；运行时在单一事务中写入 `fake_effects`（以执行 ID 为键）、`tool.started`/`tool.completed`、会话状态变化、命令终态和 outbox。
-3. 若执行前任一条件变化，不调用适配器，把执行置为带稳定原因的 `skipped`/`failed`，不产生 `tool.started` 或效果。旧决定保持历史事实，但不能授权新输入，必须创建新审批请求。
-4. 拒绝、过期、取消或在执行前中断的请求不产生效果。重启恢复将未终结的执行转为 `interrupted`，绝不自动重试。
+3. 若执行前任一条件变化，不调用适配器，把执行确定性置为 `skipped` 并记录稳定原因码（如 `approval_expired`、`stale_epoch`、`invalid_state`、`approval_input_changed`），不产生 `tool.started` 或效果，并记录 `tool.completed(executed=false,status=skipped)`。会话状态按当前实际状态收敛：仅当会话仍处于 `waiting_approval` 时迁移到 `waiting_input`；若会话已 `paused` 则保持 `paused`，若已进入 `exited`/`failed` 终态则保持终态，不执行非法迁移。旧决定保持历史事实，但不能授权新输入，必须创建新审批请求。
+4. 拒绝、过期、取消或在执行前中断的请求不产生效果。重启恢复将未终结的执行转为 `interrupted`，绝不自动重试；若会话仍在 `waiting_approval`，恢复到 `waiting_input` 并递增 `control_epoch`。后续继续操作必须使用新的 `command_id` 与新的 `control_epoch` 触发适配器，适配器在新 epoch 下为同一 `tool_call_id` 创建新的待审批请求；旧 epoch 的已批准请求仅保留为历史事实，不能再次执行。
 
 正常批准且执行成功的会话流为 `waiting_approval -> running -> waiting_input`；拒绝或过期后收敛到 `waiting_input`，等待下一次提示或工具请求。事件名称沿用架构首版集合：实际启动工具才写 `tool.started`，所有工具尝试终结均写 `tool.completed`，用 `executed` 与 `status` 区分成功、失败、跳过和中断。
 
@@ -238,8 +246,8 @@ change 1 的命令目录为 `session.start`、`session.send_prompt`、`session.p
 控制面最小服务：
 
 - `InitializeSpace`：本地持有证明初始化唯一 Space 与 owner。
-- `IssueInvite`、`ClaimInvite`、`ApproveInviteClaim`、`RevokeInvite`：邀请生命周期。
-- `UpdateDeviceAuthorization`、`RevokeDevice`、`RegisterNode`、`RevokeNode`：成员范围、角色、撤销与节点目录；最后 active owner 保护在单一写者事务内执行。
+- `IssueInvite`、`ClaimInvite`、`ApproveInviteClaim`、`RevokeInvite`：邀请生命周期；撤销邀请只允许 active owner 签名，终态不可回退。
+- `UpdateDeviceAuthorization`、`RevokeDevice`、`RegisterNode`、`RevokeNode`：成员范围、角色、撤销与节点目录；最后 active owner 保护在单一写者事务内执行；`RegisterNode` 同时要求节点自签名登记证明与 owner 签名授权，并在响应中固定 Space 权威公钥与当前签名目录快照。
 - `GetDirectorySnapshot`、`WatchDirectoryVersion`：仅 active 节点以自身签名读请求拉取签名快照和接收版本变更通知。
 
 节点最小服务：

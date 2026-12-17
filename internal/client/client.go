@@ -1,0 +1,396 @@
+package client
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"time"
+
+	"connectrpc.com/connect"
+
+	"github.com/lemonade-app/lemonade/internal/domain"
+	"github.com/lemonade-app/lemonade/internal/keystore"
+	lemonadev1 "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1"
+	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
+)
+
+func UnixHTTPClient(socketPath string) *http.Client {
+	tr := &http.Transport{
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", socketPath)
+		},
+	}
+	return &http.Client{Transport: tr}
+}
+
+type Control struct {
+	raw lemonadev1connect.ControlServiceClient
+}
+
+func DialControl(socketPath string) *Control {
+	return &Control{raw: lemonadev1connect.NewControlServiceClient(UnixHTTPClient(socketPath), "http://localhost")}
+}
+
+func (c *Control) Raw() lemonadev1connect.ControlServiceClient { return c.raw }
+
+func (c *Control) InitializeSpace(ctx context.Context, req *lemonadev1.InitializeSpaceRequest) (*lemonadev1.InitializeSpaceResponse, error) {
+	res, err := c.raw.InitializeSpace(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) IssueInvite(ctx context.Context, req *lemonadev1.IssueInviteRequest) (*lemonadev1.IssueInviteResponse, error) {
+	res, err := c.raw.IssueInvite(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) ClaimInvite(ctx context.Context, req *lemonadev1.ClaimInviteRequest) (*lemonadev1.ClaimInviteResponse, error) {
+	res, err := c.raw.ClaimInvite(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) ApproveInviteClaim(ctx context.Context, req *lemonadev1.ApproveInviteClaimRequest) (*lemonadev1.ApproveInviteClaimResponse, error) {
+	res, err := c.raw.ApproveInviteClaim(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) RevokeInvite(ctx context.Context, req *lemonadev1.RevokeInviteRequest) (*lemonadev1.RevokeInviteResponse, error) {
+	res, err := c.raw.RevokeInvite(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) UpdateDeviceAuthorization(ctx context.Context, req *lemonadev1.UpdateDeviceAuthorizationRequest) (*lemonadev1.UpdateDeviceAuthorizationResponse, error) {
+	res, err := c.raw.UpdateDeviceAuthorization(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) RevokeDevice(ctx context.Context, req *lemonadev1.RevokeDeviceRequest) (*lemonadev1.RevokeDeviceResponse, error) {
+	res, err := c.raw.RevokeDevice(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) RegisterNode(ctx context.Context, req *lemonadev1.RegisterNodeRequest) (*lemonadev1.RegisterNodeResponse, error) {
+	res, err := c.raw.RegisterNode(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) RevokeNode(ctx context.Context, req *lemonadev1.RevokeNodeRequest) (*lemonadev1.RevokeNodeResponse, error) {
+	res, err := c.raw.RevokeNode(ctx, connect.NewRequest(req))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) GetDirectorySnapshot(ctx context.Context, rr domain.ReadRequest) (*domain.SignedSnapshot, error) {
+	res, err := c.raw.GetDirectorySnapshot(ctx, connect.NewRequest(&lemonadev1.GetDirectorySnapshotRequest{ReadRequest: ReadRequestProto(rr)}))
+	if err != nil {
+		return nil, err
+	}
+	return SignedSnapshotFromProto(res.Msg.GetSnapshot()), nil
+}
+
+func (c *Control) WatchDirectoryVersion(ctx context.Context, rr domain.ReadRequest) (*connect.ServerStreamForClient[lemonadev1.WatchDirectoryVersionResponse], error) {
+	return c.raw.WatchDirectoryVersion(ctx, connect.NewRequest(&lemonadev1.WatchDirectoryVersionRequest{ReadRequest: ReadRequestProto(rr)}))
+}
+
+type Node struct {
+	raw lemonadev1connect.NodeServiceClient
+}
+
+func DialNode(socketPath string) *Node {
+	return &Node{raw: lemonadev1connect.NewNodeServiceClient(UnixHTTPClient(socketPath), "http://localhost")}
+}
+
+func (n *Node) Raw() lemonadev1connect.NodeServiceClient { return n.raw }
+
+func (n *Node) SubmitCommand(ctx context.Context, env domain.CommandEnvelope) (*lemonadev1.SubmitCommandResponse, error) {
+	res, err := n.raw.SubmitCommand(ctx, connect.NewRequest(&lemonadev1.SubmitCommandRequest{Command: CommandToProto(env)}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (n *Node) GetCommandResult(ctx context.Context, rr domain.ReadRequest, commandID string) (*lemonadev1.SubmitCommandResponse, error) {
+	res, err := n.raw.GetCommandResult(ctx, connect.NewRequest(&lemonadev1.GetCommandResultRequest{ReadRequest: ReadRequestProto(rr), CommandId: commandID}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.GetResult(), nil
+}
+
+func (n *Node) GetSnapshot(ctx context.Context, rr domain.ReadRequest, streamID, sessionID string) (*lemonadev1.SnapshotView, error) {
+	res, err := n.raw.GetSnapshot(ctx, connect.NewRequest(&lemonadev1.GetSnapshotRequest{ReadRequest: ReadRequestProto(rr), StreamId: streamID, SessionId: sessionID}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.GetSnapshot(), nil
+}
+
+func (n *Node) SubscribeEvents(ctx context.Context, rr domain.ReadRequest, streamID string, afterSeq uint64) (*connect.ServerStreamForClient[lemonadev1.SubscribeEventsResponse], error) {
+	return n.raw.SubscribeEvents(ctx, connect.NewRequest(&lemonadev1.SubscribeEventsRequest{ReadRequest: ReadRequestProto(rr), StreamId: streamID, AfterSeq: afterSeq}))
+}
+
+func (n *Node) GetSession(ctx context.Context, rr domain.ReadRequest, sessionID string) (*lemonadev1.SessionView, error) {
+	res, err := n.raw.GetSession(ctx, connect.NewRequest(&lemonadev1.GetSessionRequest{ReadRequest: ReadRequestProto(rr), SessionId: sessionID}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.GetSession(), nil
+}
+
+func (n *Node) ListApprovals(ctx context.Context, rr domain.ReadRequest, sessionID string) ([]*lemonadev1.ApprovalView, error) {
+	res, err := n.raw.ListApprovals(ctx, connect.NewRequest(&lemonadev1.ListApprovalsRequest{ReadRequest: ReadRequestProto(rr), SessionId: sessionID}))
+	if err != nil {
+		return nil, err
+	}
+	return res.Msg.GetApprovals(), nil
+}
+
+func SignedSnapshotFromProto(p *lemonadev1.SignedDirectorySnapshot) *domain.SignedSnapshot {
+	if p == nil {
+		return nil
+	}
+	return &domain.SignedSnapshot{
+		Blob: p.GetSnapshotBytes(), Signature: p.GetSignature(), Digest: p.GetDigest(),
+		DirectorySeq: p.GetDirectorySeq(), AuthVersion: p.GetAuthVersion(),
+		IssuedAt: p.GetIssuedAt(), ValidUntil: p.GetValidUntil(),
+	}
+}
+
+func ReadRequestProto(rr domain.ReadRequest) *lemonadev1.ReadRequest {
+	return &lemonadev1.ReadRequest{
+		SchemaVersion: rr.SchemaVersion, SpaceId: rr.SpaceID, RequestId: rr.RequestID,
+		SignerKind: rr.SignerKind, SignerId: rr.SignerID, TargetService: rr.TargetService,
+		RequestKind: rr.RequestKind, TargetId: rr.TargetID, Query: rr.Query,
+		IssuedAt: rr.IssuedAt, ExpiresAt: rr.ExpiresAt, Signature: rr.Signature,
+	}
+}
+
+func CommandToProto(env domain.CommandEnvelope) *lemonadev1.CommandEnvelope {
+	return &lemonadev1.CommandEnvelope{
+		SchemaVersion: env.SchemaVersion, SpaceId: env.SpaceID, CommandId: env.CommandID, Type: env.Type,
+		Target:   &lemonadev1.CommandTarget{NodeId: env.Target.NodeID, SessionId: env.Target.SessionID, IncarnationId: env.Target.IncarnationID},
+		Actor:    &lemonadev1.CommandActor{Kind: env.Actor.Kind, Id: env.Actor.ID, DeviceId: env.Actor.DeviceID},
+		IssuedAt: env.IssuedAt, ExpiresAt: env.ExpiresAt,
+		Preconditions: &lemonadev1.CommandPreconditions{Epoch: env.Preconditions.Epoch, State: env.Preconditions.State, ExpectedSeq: env.Preconditions.ExpectedSeq},
+		Payload:       env.Payload, PayloadHash: env.PayloadHash, SignerId: env.SignerID, Signature: env.Signature,
+	}
+}
+
+// Identity is a device or node key pair loaded from the KeyStore.
+type Identity struct {
+	ID     string
+	EdPriv []byte
+	EdPub  []byte
+	XPriv  []byte
+	XPub   []byte
+}
+
+func LoadOrCreateIdentity(ctx context.Context, ks keystore.KeyStore, id string) (*Identity, error) {
+	edPriv, err := ks.GetOrCreate(ctx, id, keystore.KindEd25519)
+	if err != nil {
+		return nil, err
+	}
+	edPub, err := ks.PublicKey(ctx, id, keystore.KindEd25519)
+	if err != nil {
+		return nil, err
+	}
+	xPriv, err := ks.GetOrCreate(ctx, id, keystore.KindX25519)
+	if err != nil {
+		return nil, err
+	}
+	xPub, err := ks.PublicKey(ctx, id, keystore.KindX25519)
+	if err != nil {
+		return nil, err
+	}
+	return &Identity{ID: id, EdPriv: edPriv, EdPub: edPub, XPriv: xPriv, XPub: xPub}, nil
+}
+
+func (d *Identity) ProtoKeys() *lemonadev1.DevicePublicKeys {
+	return &lemonadev1.DevicePublicKeys{DeviceId: d.ID, Ed25519PublicKey: d.EdPub, X25519PublicKey: d.XPub}
+}
+
+func (d *Identity) SignedInitRequest(spaceName, nonce, idemKey string, issuedAt, expiresAt int64) (*lemonadev1.InitializeSpaceRequest, error) {
+	sig, err := domain.SignInitProof(d.EdPriv, spaceName, d.ID, d.EdPub, d.XPub, nonce, issuedAt, expiresAt, idemKey)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.InitializeSpaceRequest{
+		SpaceName: spaceName, Device: d.ProtoKeys(), Nonce: nonce,
+		IssuedAt: issuedAt, ExpiresAt: expiresAt, IdempotencyKey: idemKey, Signature: sig,
+	}, nil
+}
+
+func (d *Identity) SignedClaimRequest(token, nonce string, issuedAt, expiresAt int64) (*lemonadev1.ClaimInviteRequest, error) {
+	digest, err := domain.InviteTokenDigest(token)
+	if err != nil {
+		return nil, err
+	}
+	sig, err := domain.SignClaimProof(d.EdPriv, digest, d.ID, d.EdPub, d.XPub, nonce, issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.ClaimInviteRequest{
+		Token: token, Device: d.ProtoKeys(), Nonce: nonce,
+		IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig,
+	}, nil
+}
+
+func (d *Identity) signOp(spaceID, opID, opType, targetID string, payload []byte, issuedAt, expiresAt int64) ([]byte, error) {
+	op := domain.SpaceOp{SpaceID: spaceID, OpID: opID, OpType: opType, DeviceID: d.ID, IssuedAt: issuedAt, ExpiresAt: expiresAt, TargetID: targetID, Payload: payload}
+	return domain.SignSpaceOp(d.EdPriv, op)
+}
+
+func (d *Identity) SignedIssueInviteRequest(spaceID, opID, role string, scope domain.NodeScope, issuedAt, expiresAt int64) (*lemonadev1.IssueInviteRequest, error) {
+	scope = domain.NormalizeScope(scope)
+	sig, err := d.signOp(spaceID, opID, "issue_invite", "", domain.EncodeIssueInvitePayload(role, scope), issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.IssueInviteRequest{
+		SpaceId: spaceID, OpId: opID, DeviceId: d.ID, Role: role,
+		NodeScope: &lemonadev1.NodeScope{All: scope.All, NodeIds: scope.NodeIDs},
+		IssuedAt:  issuedAt, ExpiresAt: expiresAt, Signature: sig,
+	}, nil
+}
+
+func (d *Identity) SignedApproveInviteClaimRequest(spaceID, opID, claimID string, issuedAt, expiresAt int64) (*lemonadev1.ApproveInviteClaimRequest, error) {
+	sig, err := d.signOp(spaceID, opID, "approve_invite_claim", claimID, domain.EncodeApproveClaimPayload(claimID), issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.ApproveInviteClaimRequest{SpaceId: spaceID, OpId: opID, DeviceId: d.ID, ClaimId: claimID, IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig}, nil
+}
+
+func (d *Identity) SignedRevokeInviteRequest(spaceID, opID, inviteID string, issuedAt, expiresAt int64) (*lemonadev1.RevokeInviteRequest, error) {
+	sig, err := d.signOp(spaceID, opID, "revoke_invite", inviteID, domain.EncodeRevokeInvitePayload(inviteID), issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.RevokeInviteRequest{SpaceId: spaceID, OpId: opID, DeviceId: d.ID, InviteId: inviteID, IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig}, nil
+}
+
+func (d *Identity) SignedUpdateDeviceAuthorizationRequest(spaceID, opID, targetDeviceID, role string, scope domain.NodeScope, issuedAt, expiresAt int64) (*lemonadev1.UpdateDeviceAuthorizationRequest, error) {
+	scope = domain.NormalizeScope(scope)
+	sig, err := d.signOp(spaceID, opID, "update_device_authorization", targetDeviceID, domain.EncodeUpdateAuthPayload(targetDeviceID, role, scope), issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.UpdateDeviceAuthorizationRequest{
+		SpaceId: spaceID, OpId: opID, DeviceId: d.ID, TargetDeviceId: targetDeviceID, Role: role,
+		NodeScope: &lemonadev1.NodeScope{All: scope.All, NodeIds: scope.NodeIDs},
+		IssuedAt:  issuedAt, ExpiresAt: expiresAt, Signature: sig,
+	}, nil
+}
+
+func (d *Identity) SignedRevokeDeviceRequest(spaceID, opID, targetDeviceID string, issuedAt, expiresAt int64) (*lemonadev1.RevokeDeviceRequest, error) {
+	sig, err := d.signOp(spaceID, opID, "revoke_device", targetDeviceID, domain.EncodeRevokeDevicePayload(targetDeviceID), issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.RevokeDeviceRequest{SpaceId: spaceID, OpId: opID, DeviceId: d.ID, TargetDeviceId: targetDeviceID, IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig}, nil
+}
+
+func (d *Identity) SignedRevokeNodeRequest(spaceID, opID, nodeID string, issuedAt, expiresAt int64) (*lemonadev1.RevokeNodeRequest, error) {
+	sig, err := d.signOp(spaceID, opID, "revoke_node", nodeID, domain.EncodeRevokeNodePayload(nodeID), issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.RevokeNodeRequest{SpaceId: spaceID, OpId: opID, DeviceId: d.ID, NodeId: nodeID, IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig}, nil
+}
+
+// SignedRegisterNodeRequest builds the owner-authorized registration carrying
+// the node's self-signed proof.
+func (d *Identity) SignedRegisterNodeRequest(spaceID, nodeID string, nodeEdPub, nodeXPub []byte, name, nodeNonce string, nodeIssuedAt, nodeExpiresAt int64, nodeSignature []byte, ownerOpID string, ownerIssuedAt, ownerExpiresAt int64) (*lemonadev1.RegisterNodeRequest, error) {
+	payload := domain.EncodeRegisterNodePayload(spaceID, nodeID, nodeEdPub, nodeXPub, name, nodeNonce, nodeIssuedAt, nodeExpiresAt)
+	sig, err := d.signOp(spaceID, ownerOpID, "register_node", nodeID, payload, ownerIssuedAt, ownerExpiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.RegisterNodeRequest{
+		SpaceId: spaceID, NodeId: nodeID, Ed25519PublicKey: nodeEdPub, X25519PublicKey: nodeXPub,
+		Name: name, Nonce: nodeNonce, NodeIssuedAt: nodeIssuedAt, NodeExpiresAt: nodeExpiresAt, NodeSignature: nodeSignature,
+		OwnerOpId: ownerOpID, OwnerDeviceId: d.ID, OwnerIssuedAt: ownerIssuedAt, OwnerExpiresAt: ownerExpiresAt, OwnerSignature: sig,
+	}, nil
+}
+
+func (d *Identity) SignNodeRegistration(spaceID, nodeID string, nodeEdPub, nodeXPub []byte, name, nonce string, issuedAt, expiresAt int64) ([]byte, error) {
+	return domain.SignNodeRegistration(d.EdPriv, spaceID, nodeID, nodeEdPub, nodeXPub, name, nonce, issuedAt, expiresAt)
+}
+
+// SignedReadRequest creates a domain read request signed by this identity.
+func (d *Identity) SignedReadRequest(signerKind, spaceID, targetService, requestKind, targetID string, query []byte, issuedAt, expiresAt int64) (domain.ReadRequest, error) {
+	rr := domain.ReadRequest{
+		SchemaVersion: 1, SpaceID: spaceID, RequestID: domain.NewID("req"), SignerKind: signerKind,
+		SignerID: d.ID, TargetService: targetService, RequestKind: requestKind, TargetID: targetID,
+		Query: query, IssuedAt: issuedAt, ExpiresAt: expiresAt,
+	}
+	if err := domain.SignReadRequest(d.EdPriv, &rr); err != nil {
+		return domain.ReadRequest{}, err
+	}
+	return rr, nil
+}
+
+// SignedCommand signs a command envelope for this device.
+func (d *Identity) SignedCommand(spaceID, commandID, cmdType string, target domain.CommandTarget, preconditions domain.CommandPreconditions, payload []byte, issuedAt, expiresAt int64) (domain.CommandEnvelope, error) {
+	env := domain.CommandEnvelope{
+		SchemaVersion: 1, SpaceID: spaceID, CommandID: commandID, Type: cmdType, Target: target,
+		Actor:    domain.CommandActor{Kind: "device", ID: d.ID, DeviceID: d.ID},
+		IssuedAt: issuedAt, ExpiresAt: expiresAt, Preconditions: preconditions,
+		Payload: payload, PayloadHash: domain.SHA256(payload), SignerID: d.ID,
+	}
+	if err := domain.SignCommandEnvelope(d.EdPriv, &env); err != nil {
+		return domain.CommandEnvelope{}, err
+	}
+	return env, nil
+}
+
+// DirectoryReader implements the node runtime DirectoryClient using a node
+// identity and control client.
+type DirectoryReader struct {
+	Control *Control
+	Node    *Identity
+	SpaceID string
+	Clock   domain.Clock
+}
+
+func (r *DirectoryReader) GetDirectorySnapshot(ctx context.Context, rr domain.ReadRequest) (*domain.SignedSnapshot, error) {
+	if r.Clock == nil {
+		r.Clock = domain.RealClock{}
+	}
+	if rr.RequestID == "" {
+		now := domain.NowMillis(r.Clock)
+		var err error
+		rr, err = r.Node.SignedReadRequest(domain.SignerKindNode, r.SpaceID, domain.TargetServiceControl, domain.RequestKindDirectorySnapshot, "", nil, now, now+int64(5*time.Minute/time.Millisecond))
+		if err != nil {
+			return nil, err
+		}
+	}
+	return r.Control.GetDirectorySnapshot(ctx, rr)
+}

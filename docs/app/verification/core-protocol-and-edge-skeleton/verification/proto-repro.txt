@@ -1,0 +1,7 @@
+$ make proto
+/Users/hainagou-laikunqi/go/bin/buf lint
+/Users/hainagou-laikunqi/go/bin/buf generate
+exit=0
+generated_tree_before=79d1d708d6888b1723d1f44ec496571c8e4563254e347240ae753ffe9f9e72cf  -
+generated_tree_after=79d1d708d6888b1723d1f44ec496571c8e4563254e347240ae753ffe9f9e72cf  -
+reproducible=identical

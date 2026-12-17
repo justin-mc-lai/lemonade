@@ -1,0 +1,43 @@
+$ go build -o /tmp/lemonade-change1-smoke/bin/{lemonade,lemonade-control,lemonade-daemon} ./cmd/...
+control_socket=srw------- /tmp/lemonade-change1-smoke/control.sock
+control_dir=drwx------ /tmp/lemonade-change1-smoke/control
+init={
+  "auth_version": 1,
+  "authority_fingerprint": "d06ee1c4c097a19e55170501a96cfdbe612f55479585156b0373a191023ab2f4",
+  "authority_public_key": "0010168b626f5b4b21233afabeaa5b9360139d15cd283c9a4c2fa8d4c9e711f4",
+  "directory_seq": 1,
+  "space_id": "space_01ma1d1m8yp3063828mwsnwwm8"
+}
+owner_key_mode=-rw------- /tmp/lemonade-change1-smoke/owner-keys/dev_owner.ed25519.key
+owner_keys_dir_mode=drwx------ /tmp/lemonade-change1-smoke/owner-keys
+register={
+  "auth_version": 2,
+  "authority_fingerprint": "d06ee1c4c097a19e55170501a96cfdbe612f55479585156b0373a191023ab2f4",
+  "authority_public_key": "0010168b626f5b4b21233afabeaa5b9360139d15cd283c9a4c2fa8d4c9e711f4",
+  "directory_seq": 2,
+  "node_id": "node_home",
+  "space_id": "space_01ma1d1m8yp3063828mwsnwwm8"
+}
+node_socket=srw------- /tmp/lemonade-change1-smoke/node.sock
+node_keys_dir_mode=drwx------ /tmp/lemonade-change1-smoke/node/keys
+snapshot={
+  "auth_version": 2,
+  "digest": "af60008c022c9580287dabb14a0966418a58336a3166894341792a6f91f88581",
+  "directory_seq": 2,
+  "issued_at": 1797491052917,
+  "valid_until": 1797750252917
+}
+control_db=/tmp/lemonade-change1-smoke/control/control.db
+node_db=/tmp/lemonade-change1-smoke/node/node.db
+control_log=/tmp/lemonade-change1-smoke/control.log
+node_log=/tmp/lemonade-change1-smoke/node.log
+--- control.log
+{"time":"2026-12-17T15:04:12.306924+08:00","level":"INFO","msg":"control_listening","socket":"/tmp/lemonade-change1-smoke/control.sock"}
+{"time":"2026-12-17T15:04:12.831069+08:00","level":"INFO","msg":"control","action":"initialize_space","result":"ok","code":""}
+{"time":"2026-12-17T15:04:12.918334+08:00","level":"INFO","msg":"control","action":"register_node","result":"ok","code":""}
+{"time":"2026-12-17T15:04:13.456855+08:00","level":"INFO","msg":"control","action":"get_directory_snapshot","result":"ok","code":""}
+{"time":"2026-12-17T15:04:13.502806+08:00","level":"INFO","msg":"control","action":"get_directory_snapshot","result":"ok","code":""}
+{"time":"2026-12-17T15:04:13.503846+08:00","level":"INFO","msg":"control_stopped"}
+--- node.log
+{"time":"2026-12-17T15:04:13.457906+08:00","level":"INFO","msg":"node_listening","socket":"/tmp/lemonade-change1-smoke/node.sock"}
+{"time":"2026-12-17T15:04:13.503852+08:00","level":"INFO","msg":"node_stopped"}

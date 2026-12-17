@@ -60,7 +60,7 @@ Space 主机 SHALL 为本 Space 在本机生成独立于任何设备密钥的权
 
 #### Scenario: 签发请求重试
 - **WHEN** 使用同一幂等键重试已提交的邀请签发请求
-- **THEN** 系统返回原邀请元数据，不创建第二个邀请且不再次返回可用令牌
+- **THEN** 系统返回原邀请元数据，不创建第二个邀请，不再次返回令牌原值且不使原令牌失效（过期或撤销前仍可使用一次）
 
 ### Requirement: 邀请单次认领
 
@@ -81,6 +81,22 @@ Space 主机 SHALL 为本 Space 在本机生成独立于任何设备密钥的权
 #### Scenario: 邀请过期或撤销
 - **WHEN** 设备使用已过期或已撤销的邀请提交认领
 - **THEN** 系统拒绝请求且不创建成员
+
+### Requirement: 邀请撤销与终态不可回退
+
+只有 active owner 设备 SHALL 能撤销尚未接受的邀请；撤销 MUST 在同一事务将 `issued`/`claimed` 邀请置为终态 `revoked`、记录审计与幂等结果，并阻止该邀请的待确认认领继续被确认。非 owner、已撤销设备或终态邀请的重复撤销 MUST 返回稳定拒绝或幂等原状态且不产生额外副作用。
+
+#### Scenario: owner 撤销未接受邀请
+- **WHEN** 有效 owner 撤销一个 `issued` 或 `claimed` 邀请
+- **THEN** 邀请转为终态 `revoked`，其待确认认领不能确认，系统写入审计且不创建成员
+
+#### Scenario: 非 owner 撤销邀请
+- **WHEN** collaborator、viewer 或已撤销设备尝试撤销邀请
+- **THEN** 系统拒绝请求且邀请保持原状态
+
+#### Scenario: 重复撤销邀请
+- **WHEN** owner 对已处于 `revoked` 的邀请重复提交相同撤销请求
+- **THEN** 系统幂等返回原终态，不重复递增版本或产生新的状态副作用
 
 ### Requirement: 所有者确认后成员生效
 
@@ -116,7 +132,7 @@ Space 主机 SHALL 为本 Space 在本机生成独立于任何设备密钥的权
 
 #### Scenario: 授权范围收窄
 - **WHEN** owner 移除某成员对某节点的范围授权并签发新目录版本
-- **THEN** 后续请求按新范围拒绝，且旧范围不能从局域网发现或设备地址恢复
+- **THEN** 后续请求按新范围拒绝，且客户端不能通过请求参数、网络地址或旧快照声明扩大权限
 
 ### Requirement: 设备撤销不可恢复
 
@@ -124,11 +140,11 @@ Space 主机 SHALL 为本 Space 在本机生成独立于任何设备密钥的权
 
 #### Scenario: owner 撤销 active 设备
 - **WHEN** 有效 owner 撤销一个 active 设备
-- **THEN** 成员状态变为 revoked、授权版本递增一次，重复撤销同一成员不再递增版本
+- **THEN** 成员状态变为 revoked、授权版本递增一次，该设备签发的未接受邀请在同一事务转为 revoked，已接受邀请历史记录不变，重复撤销同一成员不再递增版本
 
 #### Scenario: 非 owner 撤销
 - **WHEN** collaborator、viewer 或已撤销设备尝试撤销其他设备
-- **THEN** 系统拒绝请求且目标成员保持原状态
+- **THEN** 系统以稳定授权拒绝码拒绝请求且目标成员保持原状态
 
 #### Scenario: 撤销身份再次加入
 - **WHEN** 使用被撤销设备的原公钥或原身份认领新邀请
@@ -138,17 +154,21 @@ Space 主机 SHALL 为本 Space 在本机生成独立于任何设备密钥的权
 
 任何撤销设备、降级角色或收窄范围的操作 MUST 保证 Space 至少保留一个 active owner；当操作会使 active owner 数量变为零时，系统 SHALL 拒绝且不改变成员状态或授权版本。
 
-#### Scenario: 撤销唯一 owner
-- **WHEN** 唯一 active owner 尝试撤销自己或由其他设备尝试撤销该唯一 owner
-- **THEN** 系统以 `last_owner_required` 拒绝且成员保持 active
+#### Scenario: 唯一 owner 自撤或降级
+- **WHEN** 唯一 active owner 撤销自己或把自身角色改为 collaborator 或 viewer
+- **THEN** 系统以 `last_owner_required` 拒绝且成员保持 active，不递增授权版本
+
+#### Scenario: 非 owner 尝试撤销唯一 owner
+- **WHEN** collaborator、viewer 或已撤销设备尝试撤销唯一 active owner
+- **THEN** 系统先按行为者身份与角色以 `role_denied` 或 `membership_revoked` 拒绝，不进入最后所有者判断，目标成员保持 active
 
 #### Scenario: 并发撤销两个 owner
 - **WHEN** 两个仅有的 active owner 并发互相撤销
-- **THEN** 单一写者只允许一个撤销生效，另一个请求因将移除最后所有者而被拒绝
+- **THEN** 单一写者只允许先提交的一个撤销生效；后提交的请求因行为者已被撤销以 `membership_revoked` 拒绝，Space 始终至少保留一个 active owner
 
 #### Scenario: 降级唯一 owner
 - **WHEN** 操作试图把唯一 active owner 改为 collaborator 或 viewer
-- **THEN** 系统拒绝且不递增授权版本
+- **THEN** 系统以 `last_owner_required` 拒绝且不递增授权版本
 
 ### Requirement: 在线拒绝与离线撤销收敛
 
@@ -159,32 +179,36 @@ Space 主机 SHALL 为本 Space 在本机生成独立于任何设备密钥的权
 - **THEN** 节点关闭该活动流并拒绝后续命令且不产生副作用
 
 #### Scenario: 离线节点重连先同步
-- **WHEN** 离线节点保存了来自随后被撤销设备的待处理命令，并在重连时收到更高授权版本
-- **THEN** 节点先应用新版本再处理收件箱，并拒绝该设备的全部命令
+- **WHEN** 离线节点持有来自随后被撤销设备、尚未写入收件箱的新命令，并在重连时收到更高授权版本
+- **THEN** 节点先应用新版本再受理新命令，并拒绝该设备的全部新命令；已写入收件箱且有终态的旧命令按幂等规则返回原终态，不重新执行也不产生新副作用
 
 #### Scenario: 离线超过授权有效期
 - **WHEN** 节点持续无法同步且已签名目录快照超过有效期或配置的离线宽限期
 - **THEN** 节点拒绝新的远程命令，已运行的本地会话继续但不再接受过期授权
 
-#### Scenario: 客户端伪造时间或版本
-- **WHEN** 客户端在命令中提供更早时间或旧授权版本以绕过撤销
-- **THEN** 节点只使用自身可信时钟和最新有效快照，拒绝该命令
+#### Scenario: 客户端伪造时间或复用旧凭证
+- **WHEN** 客户端在命令中伪造更早的签发时间或更晚的过期时间，或复用旧快照中的旧凭证以绕过撤销
+- **THEN** 节点只使用自身可信时钟和最新有效快照校验，拒绝该命令
 
 ### Requirement: 节点身份登记与防覆盖
 
-节点 SHALL 在本机生成独立于桌面和移动设备的签名密钥，并经有效 owner 授权登记为唯一节点身份；重复同一登记 MUST 返回原结果，同一节点标识更换公钥或已撤销节点复用原身份 MUST 被拒绝且不覆盖原记录。
+节点 SHALL 在本机生成独立于桌面和移动设备的 Ed25519 与 X25519 密钥，提交由自身密钥按 `lemonade.node-register.v1` 域签名的登记证明（覆盖 `space_id`、`node_id`、两把公钥、名称、nonce、签发与过期时间），并由有效 owner 通过 `lemonade.space-op.v1` 的 `register_node` 操作签名授权；控制面 MUST 在单一写者事务中验证双方签名并创建唯一 active 节点身份，响应 MUST 返回并让节点固定 Space 权威公钥与当前已签名目录快照。重复同一登记 MUST 返回原结果且不重复递增版本，同一节点标识更换公钥或已撤销节点复用原身份 MUST 被拒绝且不覆盖原记录。
 
 #### Scenario: owner 登记节点
-- **WHEN** 节点提交由自身密钥签名的登记证明且 owner 授权其加入 Space
-- **THEN** 控制面创建一个 active 节点记录并保存其公钥、授权版本与登记来源
+- **WHEN** 节点提交由自身密钥签名的有效登记证明且 owner 提交有效签名授权
+- **THEN** 控制面原子创建一个 active 节点记录并保存其公钥、授权版本与登记来源，响应返回 Space 权威公钥、指纹、当前版本与已签名目录快照
+
+#### Scenario: 非 owner 或无效节点证明
+- **WHEN** 非 owner 设备提交登记授权，或节点登记证明签名无效、过期、跨 Space 或字段被篡改
+- **THEN** 系统以稳定授权或签名错误拒绝且不创建节点、不递增版本
 
 #### Scenario: 重复登记
-- **WHEN** 同一节点使用同一登记标识和公钥重试
-- **THEN** 系统返回原节点记录且不创建第二个节点
+- **WHEN** 同一节点使用同一登记标识、公钥和相同请求重试
+- **THEN** 系统返回原节点记录且不创建第二个节点、不重复递增授权版本
 
 #### Scenario: 公钥冲突或已撤销重登
 - **WHEN** 同一节点标识提交不同公钥，或已撤销节点复用原身份重登
-- **THEN** 系统以冲突或撤销错误拒绝且不修改原节点记录
+- **THEN** 系统分别以 `node_key_conflict` 或 `node_revoked` 拒绝且不修改原节点记录
 
 ### Requirement: 已签名目录快照与版本单调
 

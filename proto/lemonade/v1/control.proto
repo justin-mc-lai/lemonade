@@ -1,0 +1,213 @@
+syntax = "proto3";
+
+package lemonade.v1;
+
+option go_package = "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1";
+
+import "lemonade/v1/common.proto";
+
+service ControlService {
+  rpc InitializeSpace(InitializeSpaceRequest) returns (InitializeSpaceResponse);
+  rpc IssueInvite(IssueInviteRequest) returns (IssueInviteResponse);
+  rpc ClaimInvite(ClaimInviteRequest) returns (ClaimInviteResponse);
+  rpc ApproveInviteClaim(ApproveInviteClaimRequest) returns (ApproveInviteClaimResponse);
+  rpc RevokeInvite(RevokeInviteRequest) returns (RevokeInviteResponse);
+  rpc UpdateDeviceAuthorization(UpdateDeviceAuthorizationRequest) returns (UpdateDeviceAuthorizationResponse);
+  rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
+  rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeResponse);
+  rpc RevokeNode(RevokeNodeRequest) returns (RevokeNodeResponse);
+  rpc GetDirectorySnapshot(GetDirectorySnapshotRequest) returns (GetDirectorySnapshotResponse);
+  rpc WatchDirectoryVersion(WatchDirectoryVersionRequest) returns (stream WatchDirectoryVersionResponse);
+}
+
+message InitializeSpaceRequest {
+  string space_name = 1;
+  DevicePublicKeys device = 2;
+  string nonce = 3;
+  int64 issued_at = 4;
+  int64 expires_at = 5;
+  string idempotency_key = 6;
+  bytes signature = 7;
+}
+
+message InitializeSpaceResponse {
+  string space_id = 1;
+  bytes authority_public_key = 2;
+  string authority_fingerprint = 3;
+  uint64 auth_version = 4;
+  uint64 directory_seq = 5;
+}
+
+message IssueInviteRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string role = 4;
+  NodeScope node_scope = 5;
+  int64 issued_at = 6;
+  int64 expires_at = 7;
+  bytes signature = 8;
+}
+
+message IssueInviteResponse {
+  string invite_id = 1;
+  string token = 2;
+  string role = 3;
+  NodeScope node_scope = 4;
+  int64 expires_at = 5;
+  string status = 6;
+  bool token_returned = 7;
+}
+
+message ClaimInviteRequest {
+  string token = 1;
+  DevicePublicKeys device = 2;
+  string nonce = 3;
+  int64 issued_at = 4;
+  int64 expires_at = 5;
+  bytes signature = 6;
+}
+
+message ClaimInviteResponse {
+  string claim_id = 1;
+  string invite_id = 2;
+  string status = 3;
+  int64 expires_at = 4;
+}
+
+message ApproveInviteClaimRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string claim_id = 4;
+  int64 issued_at = 5;
+  int64 expires_at = 6;
+  bytes signature = 7;
+}
+
+message ApproveInviteClaimResponse {
+  string device_id = 1;
+  string role = 2;
+  NodeScope node_scope = 3;
+  uint64 auth_version = 4;
+  uint64 directory_seq = 5;
+}
+
+message RevokeInviteRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string invite_id = 4;
+  int64 issued_at = 5;
+  int64 expires_at = 6;
+  bytes signature = 7;
+}
+
+message RevokeInviteResponse {
+  string invite_id = 1;
+  string status = 2;
+  uint64 auth_version = 3;
+  uint64 directory_seq = 4;
+}
+
+message UpdateDeviceAuthorizationRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string target_device_id = 4;
+  string role = 5;
+  NodeScope node_scope = 6;
+  int64 issued_at = 7;
+  int64 expires_at = 8;
+  bytes signature = 9;
+}
+
+message UpdateDeviceAuthorizationResponse {
+  string device_id = 1;
+  string role = 2;
+  NodeScope node_scope = 3;
+  uint64 auth_version = 4;
+  uint64 directory_seq = 5;
+}
+
+message RevokeDeviceRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string target_device_id = 4;
+  int64 issued_at = 5;
+  int64 expires_at = 6;
+  bytes signature = 7;
+}
+
+message RevokeDeviceResponse {
+  string target_device_id = 1;
+  string status = 2;
+  uint64 auth_version = 3;
+  uint64 directory_seq = 4;
+}
+
+message RegisterNodeRequest {
+  string space_id = 1;
+  string node_id = 2;
+  bytes ed25519_public_key = 3;
+  bytes x25519_public_key = 4;
+  string name = 5;
+  string nonce = 6;
+  int64 node_issued_at = 7;
+  int64 node_expires_at = 8;
+  bytes node_signature = 9;
+  string owner_op_id = 10;
+  string owner_device_id = 11;
+  int64 owner_issued_at = 12;
+  int64 owner_expires_at = 13;
+  bytes owner_signature = 14;
+}
+
+message RegisterNodeResponse {
+  string node_id = 1;
+  string space_id = 2;
+  bytes authority_public_key = 3;
+  string authority_fingerprint = 4;
+  uint64 auth_version = 5;
+  uint64 directory_seq = 6;
+  SignedDirectorySnapshot snapshot = 7;
+}
+
+message RevokeNodeRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string node_id = 4;
+  int64 issued_at = 5;
+  int64 expires_at = 6;
+  bytes signature = 7;
+}
+
+message RevokeNodeResponse {
+  string node_id = 1;
+  string status = 2;
+  uint64 auth_version = 3;
+  uint64 directory_seq = 4;
+}
+
+message GetDirectorySnapshotRequest {
+  ReadRequest read_request = 1;
+}
+
+message GetDirectorySnapshotResponse {
+  SignedDirectorySnapshot snapshot = 1;
+}
+
+message WatchDirectoryVersionRequest {
+  ReadRequest read_request = 1;
+}
+
+message WatchDirectoryVersionResponse {
+  string space_id = 1;
+  uint64 directory_seq = 2;
+  uint64 auth_version = 3;
+  bytes digest = 4;
+  int64 issued_at = 5;
+  int64 valid_until = 6;
+}
