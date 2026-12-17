@@ -78,15 +78,16 @@ type NextAction struct {
 // WorkbenchView is the read-only first screen. Model keys and secrets never
 // enter this type.
 type WorkbenchView struct {
-	GeneratedAt string      `json:"generated_at"`
-	Freshness   Status      `json:"freshness"`
-	Goal        string      `json:"goal"`
-	Progress    string      `json:"progress"`
-	Risk        string      `json:"risk"`
-	NextAction  NextAction  `json:"next_action"`
-	Nodes       []NodeView  `json:"nodes"`
-	Status      StatusText  `json:"status"`
-	Diagnostics Diagnostics `json:"diagnostics,omitempty"`
+	GeneratedAt    string      `json:"generated_at"`
+	Freshness      Status      `json:"freshness"`
+	LastObservedAt string      `json:"last_observed_at,omitempty"`
+	Goal           string      `json:"goal"`
+	Progress       string      `json:"progress"`
+	Risk           string      `json:"risk"`
+	NextAction     NextAction  `json:"next_action"`
+	Nodes          []NodeView  `json:"nodes"`
+	Status         StatusText  `json:"status"`
+	Diagnostics    Diagnostics `json:"diagnostics,omitempty"`
 }
 
 // NodeView is a machine in the current Space.
@@ -125,19 +126,25 @@ type SessionView struct {
 
 // SessionDetailView is loaded on demand for one session.
 type SessionDetailView struct {
-	Session      SessionView    `json:"session"`
-	Terminal     TerminalView   `json:"terminal"`
-	FileTree     []FileEntry    `json:"file_tree"`
-	DiffPreview  DiffPreview    `json:"diff_preview"`
-	Approvals    []ApprovalView `json:"approvals"`
-	Capabilities []string       `json:"capabilities"`
-	Diagnostics  Diagnostics    `json:"diagnostics,omitempty"`
+	Session        SessionView    `json:"session"`
+	Terminal       TerminalView   `json:"terminal"`
+	FileTree       []FileEntry    `json:"file_tree"`
+	FileTreeStatus Status         `json:"file_tree_status,omitempty"`
+	FileTreeNote   string         `json:"file_tree_note,omitempty"`
+	DiffPreview    DiffPreview    `json:"diff_preview"`
+	Approvals      []ApprovalView `json:"approvals"`
+	Capabilities   []string       `json:"capabilities"`
+	Diagnostics    Diagnostics    `json:"diagnostics,omitempty"`
 }
 
-// TerminalView holds a bounded page of redacted terminal lines.
+// TerminalView holds a bounded page of redacted terminal lines. Status is
+// empty when lines came from an authoritative read, otherwise it names the
+// unsupported/offline state and Note explains why in user vocabulary.
 type TerminalView struct {
 	Lines      []TerminalLine `json:"lines"`
 	NextCursor string         `json:"next_cursor,omitempty"`
+	Status     Status         `json:"status,omitempty"`
+	Note       string         `json:"note,omitempty"`
 }
 
 type TerminalLine struct {

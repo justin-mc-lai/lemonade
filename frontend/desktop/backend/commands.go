@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/lemonade-app/lemonade/internal/domain"
@@ -47,17 +48,40 @@ type CommandService struct {
 	ttl     time.Duration
 	signer  *Signer
 	sink    CommandSink
+	reader  CommandResultReader
 	tracker *CommandTracker
+	mu      sync.RWMutex
+	nodeOf  map[string]string
+}
+
+// CommandResultReader reads a terminal command result through a signed node
+// read. It is the only way the UI can learn that a command finished.
+type CommandResultReader interface {
+	Read(ctx context.Context, spaceID, commandID string) (*CommandResultData, error)
 }
 
 func NewCommandService(clock domain.Clock, ttl time.Duration, signer *Signer, sink CommandSink) *CommandService {
+	return newCommandService(clock, ttl, signer, sink, nil)
+}
+
+func newCommandService(clock domain.Clock, ttl time.Duration, signer *Signer, sink CommandSink, reader CommandResultReader) *CommandService {
 	if clock == nil {
 		clock = domain.RealClock{}
 	}
 	if ttl <= 0 {
 		ttl = 5 * time.Minute
 	}
-	return &CommandService{clock: clock, ttl: ttl, signer: signer, sink: sink, tracker: NewCommandTracker()}
+	return &CommandService{clock: clock, ttl: ttl, signer: signer, sink: sink, reader: reader, tracker: NewCommandTracker(), nodeOf: map[string]string{}}
+}
+
+func (s *CommandService) SetResultReader(r CommandResultReader) { s.reader = r }
+
+// NodeForCommand reports the node a submitted command targeted. It is used to
+// route the authoritative result read to the same node.
+func (s *CommandService) NodeForCommand(commandID string) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.nodeOf[commandID]
 }
 
 // Submit signs and sends one command. The idempotency key is the command ID,
@@ -71,11 +95,33 @@ func (s *CommandService) Submit(ctx context.Context, req CommandRequest) (*Comma
 		return &CommandResult{CommandID: env.CommandID, State: s.tracker.State(env.CommandID), Status: StatusInProgress, Message: "已提交，请等待设备确认"}, nil
 	}
 	s.tracker.Submit(env.CommandID)
+	s.mu.Lock()
+	s.nodeOf[env.CommandID] = req.NodeID
+	s.mu.Unlock()
 	if err := s.sink.SubmitSigned(ctx, env); err != nil {
 		s.tracker.Apply(env.CommandID, domain.CommandFailed)
 		return &CommandResult{CommandID: env.CommandID, State: CommandFailure, Status: StatusFailure, Message: "提交失败，请重试"}, nil
 	}
 	return &CommandResult{CommandID: env.CommandID, State: CommandInProgress, Status: StatusInProgress, Message: "已提交，正在等待设备确认"}, nil
+}
+
+// ReadResult advances a submitted command only from an authoritative node
+// result. An unrecognized command or a transport failure never fabricates
+// success: the view stays in_progress until a terminal result is read.
+func (s *CommandService) ReadResult(ctx context.Context, spaceID, commandID string) (*CommandResult, error) {
+	if s.tracker.State(commandID) == CommandIdle {
+		return nil, domain.Err(domain.CodeNotFound)
+	}
+	if s.reader == nil {
+		return s.ApplyResult(commandID, ""), nil
+	}
+	data, err := s.reader.Read(ctx, spaceID, commandID)
+	if err != nil || data == nil {
+		return s.ApplyResult(commandID, ""), err
+	}
+	// Only a recognized, terminal node status can advance the tracker.
+	s.tracker.Apply(commandID, data.Status)
+	return s.ApplyResult(commandID, ""), nil
 }
 
 // ApplyResult advances only in_progress commands, and only once.
@@ -125,7 +171,7 @@ func commandPayload(req CommandRequest) (string, []byte, error) {
 		}
 		decision := "approve"
 		if req.Kind == "reject" {
-			decision = "reject"
+			decision = "deny"
 		}
 		return domain.CommandTypeApprovalResolve, domain.EncodeApprovalResolvePayload(domain.ApprovalResolvePayload{
 			ApprovalID: req.ApprovalID, Decision: decision,

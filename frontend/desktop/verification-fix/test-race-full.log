@@ -1,0 +1,30 @@
+ok  	github.com/lemonade-app/lemonade/adapters/claude	8.525s
+ok  	github.com/lemonade-app/lemonade/adapters/codex	9.243s
+ok  	github.com/lemonade-app/lemonade/adapters/opencode	9.603s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-control	[no test files]
+ok  	github.com/lemonade-app/lemonade/cmd/lemonade-daemon	4.387s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-desktop	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-relay	[no test files]
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	4.778s
+ok  	github.com/lemonade-app/lemonade/internal/adapter	5.213s
+ok  	github.com/lemonade-app/lemonade/internal/approval	6.442s
+ok  	github.com/lemonade-app/lemonade/internal/client	6.139s
+ok  	github.com/lemonade-app/lemonade/internal/command	6.770s
+ok  	github.com/lemonade-app/lemonade/internal/control	10.255s
+ok  	github.com/lemonade-app/lemonade/internal/discovery	5.562s
+ok  	github.com/lemonade-app/lemonade/internal/domain	5.685s
+ok  	github.com/lemonade-app/lemonade/internal/eventstore	6.327s
+ok  	github.com/lemonade-app/lemonade/internal/keystore	5.589s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	6.953s
+ok  	github.com/lemonade-app/lemonade/internal/protocol	6.160s
+ok  	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1	5.839s
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/runtime	19.398s
+ok  	github.com/lemonade-app/lemonade/internal/store	5.815s
+ok  	github.com/lemonade-app/lemonade/internal/transport	16.342s
+ok  	github.com/lemonade-app/lemonade/internal/workspace	10.181s
+ok  	github.com/lemonade-app/lemonade/tests/e2e	64.682s
+?   	github.com/lemonade-app/lemonade/tests/fakecli/claude	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/codex	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/opencode	[no test files]

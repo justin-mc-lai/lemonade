@@ -30,3 +30,24 @@
 - 未运行真实 Wails/WebView 或 Playwright 浏览器测试。不能据此声称真实 WebView 渲染、键盘遍历或像素级对比已通过。
 - 验证由 Go 后端 HTTP/JSON 契约测试、共享 view model 测试、资源内嵌测试和全仓 race/vet/build 覆盖。浏览器依赖恢复后仍需补跑 E2E 并保存截图。
 - 不归档、不合并 main、不做生产发布。
+
+## 独立评审修复复核（2026-12-17T14:23:22Z）
+
+首次独立实现评审在 `0b51f3e` 给出 REQUEST_CHANGES：3 blocker、1 major。修复在工作树完成，没有改写历史提交。
+
+- BLK-1：已加入 `GET /api/session-detail` 和 UI 会话详情入口；终端、文件树、diff 无权威数据时显示 `unsupported`，不伪造内容。证据：`frontend/desktop/backend/http.go:31`、`frontend/desktop/backend/assets/app.js:118`。
+- BLK-2：已加入 prompt、暂停、恢复、批准、拒绝控件；通过签名命令提交，只有 `GET /api/command-result` 的权威结果才能推进终态。证据：`frontend/desktop/backend/assets/app.js:145`。
+- BLK-3：`cmd/lemonade-desktop/main.go` 支持无 `-config` 首启，经 change 1 流程初始化本地 Space 与设备身份，重启幂等；显式 `-config` 保留。证据：`cmd/lemonade-desktop/main.go:275`。
+- MAJ-1：任意客户端 `POST /api/results` 已移除，命令状态只能来自权威读；读取失败时缓存投影标记 `stale/offline`，不会显示 `success`。证据：`frontend/desktop/backend/viewmodel.go:105`、`frontend/desktop/backend/viewmodel.go:305`。
+
+复核命令与结果：
+
+| 命令 | 结果 |
+| --- | --- |
+| `GOPROXY=off go test -race -count=1 ./...` | PASS，exit=0，全部包 ok |
+| `GOPROXY=off go vet ./...` | PASS，exit=0 |
+| `GOPROXY=off go build ./...` | PASS，exit=0 |
+| `openspec validate desktop-workbench --strict` | PASS，`Change 'desktop-workbench' is valid`，exit=0 |
+| `python3 scripts/openspec_gate.py --repo .` | PASS，`lemonade openspec gate passed`，exit=0 |
+
+独立复核确认无剩余 blocker/major；无配置首次启动和重启 smoke 均返回 `freshness=success, nodes=1`，`-race` 与 `vet` 通过。日志见 `frontend/desktop/verification-fix/`。

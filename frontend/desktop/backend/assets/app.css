@@ -22,3 +22,19 @@ details{margin-top:24px;background:var(--panel);border:1px solid var(--line);bor
 summary{cursor:pointer;font-weight:600}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:13px}
 .empty{padding:32px;text-align:center;color:var(--muted)}
+.muted{font-size:12px;color:var(--muted)}
+.session-row{margin:6px 0}
+button.session-link,button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:14px;color:var(--fg);cursor:pointer;margin:2px 6px 2px 0}
+button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
+#detail{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:18px 0}
+#detail[hidden]{display:none}
+.detail-section{margin:14px 0}
+.detail-section h3{font-size:14px;margin:0 0 6px;color:var(--muted)}
+.status.unsupported,[data-status="unsupported"]{color:var(--warn)}
+[data-status="in_progress"]{color:var(--warn)}
+[data-status="failure"]{color:var(--bad)}
+[data-status="success"]{color:var(--ok)}
+#prompt-form{margin:14px 0;display:flex;flex-direction:column;gap:6px;max-width:520px}
+#prompt-form[hidden]{display:none}
+#prompt-text{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px}
+.approval{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}

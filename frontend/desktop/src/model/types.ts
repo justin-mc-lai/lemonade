@@ -65,6 +65,7 @@ export interface NodeView {
 export interface WorkbenchView {
   generated_at: string;
   freshness: Status;
+  last_observed_at?: string;
   goal: string;
   progress: string;
   risk: string;
@@ -76,8 +77,10 @@ export interface WorkbenchView {
 
 export interface SessionDetailView {
   session: SessionView;
-  terminal: { lines: { cursor: string; text: string }[]; next_cursor?: string };
+  terminal: { lines: { cursor: string; text: string }[]; next_cursor?: string; status?: Status; note?: string };
   file_tree: { path: string; is_dir: boolean; status?: string }[];
+  file_tree_status?: Status;
+  file_tree_note?: string;
   diff_preview: { status: Status; hunks?: { path: string; summary: string; content?: string }[] };
   approvals: { approval_id: string; action_summary: string; status: string; allowed: string[]; expires_at?: string }[];
   capabilities: string[];

@@ -28,8 +28,9 @@ func (a *App) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/dictionary", a.dictionary)
 	mux.HandleFunc("GET /api/workbench", a.workbench)
+	mux.HandleFunc("GET /api/session-detail", a.sessionDetail)
 	mux.HandleFunc("POST /api/commands", a.commands)
-	mux.HandleFunc("POST /api/results", a.results)
+	mux.HandleFunc("GET /api/command-result", a.commandResult)
 	mux.Handle("/", a.assets)
 	return mux
 }
@@ -63,6 +64,13 @@ func (a *App) commands(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.SpaceID = a.spaceID
+	// The UI never supplies internal node identifiers. Resolve the target
+	// from the last-known view using the user-visible session id.
+	if req.NodeID == "" && req.SessionID != "" {
+		if _, nodeID := findSession(a.cache.Load(), req.SessionID); nodeID != "" {
+			req.NodeID = nodeID
+		}
+	}
 	res, err := a.commander.Submit(r.Context(), req)
 	if err != nil {
 		code := "internal"
@@ -75,20 +83,43 @@ func (a *App) commands(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, res)
 }
 
-func (a *App) results(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		CommandID string `json:"command_id"`
-		Status    string `json:"status"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.CommandID == "" {
+func (a *App) sessionDetail(w http.ResponseWriter, r *http.Request) {
+	sessionID := r.URL.Query().Get("session_id")
+	if sessionID == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
 		return
 	}
-	if !strings.HasPrefix(req.CommandID, "cmd_") {
+	view, err := a.builder.BuildSessionDetail(r.Context(), a.signer, a.spaceID, sessionID, a.cache.Load())
+	if err != nil {
+		code := "internal"
+		if de, ok := domainError(err); ok {
+			code = de
+		}
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": code})
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+// commandResult reads the authoritative terminal state of a previously
+// submitted command from the node through a signed read. It never accepts a
+// client-chosen status: only domain terminal statuses advance the tracker.
+func (a *App) commandResult(w http.ResponseWriter, r *http.Request) {
+	commandID := r.URL.Query().Get("command_id")
+	if commandID == "" || !strings.HasPrefix(commandID, "cmd_") {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
 		return
 	}
-	writeJSON(w, http.StatusOK, a.commander.ApplyResult(req.CommandID, req.Status))
+	res, err := a.commander.ReadResult(r.Context(), a.spaceID, commandID)
+	if err != nil {
+		code := "internal"
+		if de, ok := domainError(err); ok {
+			code = de
+		}
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": code})
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/lemonade-app/lemonade/internal/domain"
@@ -50,6 +51,7 @@ type Config struct {
 	History  time.Duration
 	NodeName func(nodeID string) string
 	Sources  Sources
+	Detail   DetailSource
 }
 
 // Builder produces user-facing views from signed reads.
@@ -80,6 +82,13 @@ func (b *Builder) sourcesFor(identity *Signer) Sources {
 	return b.cfg.Sources
 }
 
+func (b *Builder) detailFor(identity *Signer) DetailSource {
+	if identity != nil && identity.Detail != nil {
+		return identity.Detail
+	}
+	return b.cfg.Detail
+}
+
 type noSources struct{}
 
 func (*noSources) Directory(context.Context, domain.ReadRequest) (*domain.DirectorySnapshot, error) {
@@ -94,14 +103,25 @@ func (*noSources) Sessions(context.Context, domain.ReadRequest) ([]SessionObserv
 
 // BuildWorkbench reads the directory, agents and sessions. A failed read keeps
 // the last projection and marks it stale or offline; it never invents data.
+// Cached projections carry no authoritative observation time, so they are only
+// ever shown with stale/offline status, never success.
 func (b *Builder) BuildWorkbench(ctx context.Context, identity *Signer, spaceID string, last *WorkbenchView) (*WorkbenchView, error) {
 	now := b.cfg.Clock.Now()
 	view := cloneWorkbench(last)
 	if view == nil {
 		view = emptyWorkbench()
 	}
+	// A last-known projection is untrusted until this read succeeds. Clear any
+	// fresh success state before attempting the authoritative read.
+	if view.Freshness == StatusSuccess || view.Freshness == StatusLoading {
+		view.Freshness = StatusStale
+		view.Status = statusText(StatusStale)
+		if len(view.Nodes) == 0 {
+			view.Freshness = StatusEmpty
+			view.Status = statusText(StatusEmpty)
+		}
+	}
 	view.GeneratedAt = unixMilli(now)
-	view.Status = statusText(StatusLoading)
 
 	snapshot, err := b.directory(ctx, identity, spaceID)
 	if err != nil {
@@ -127,6 +147,8 @@ func (b *Builder) BuildWorkbench(ctx context.Context, identity *Signer, spaceID 
 	view.Nodes = buildNodes(snapshot, agents, sessions, b.cfg.NodeName, now, b.cfg.History)
 	view.Freshness = StatusSuccess
 	view.Status = statusText(StatusSuccess)
+	view.LastObservedAt = unixMilli(now)
+	// Diagnostics stay redacted and internal-only; no raw endpoint or key data.
 	view.Diagnostics = Diagnostics{ConnectionPath: "last-known", ProtocolStatus: "read-ok"}
 	resolveNextAction(view, true)
 	return view, nil
@@ -135,6 +157,63 @@ func (b *Builder) BuildWorkbench(ctx context.Context, identity *Signer, spaceID 
 func (b *Builder) readRequest(identity *Signer, spaceID, kind string) (domain.ReadRequest, error) {
 	now := domain.NowMillis(b.cfg.Clock)
 	return identity.SignedReadRequest(domain.SignerKindDevice, spaceID, domain.TargetServiceControl, kind, spaceID, nil, now, now+int64(b.cfg.TTL/time.Millisecond))
+}
+
+func (b *Builder) nodeReadRequest(identity *Signer, spaceID, kind, targetID string) (domain.ReadRequest, error) {
+	now := domain.NowMillis(b.cfg.Clock)
+	return identity.SignedReadRequest(domain.SignerKindDevice, spaceID, domain.TargetServiceNode, kind, targetID, nil, now, now+int64(b.cfg.TTL/time.Millisecond))
+}
+
+// BuildSessionDetail resolves a session from the last-known workbench view,
+// then reads authoritative snapshot data through a signed node read request.
+// Content that has no authoritative read in the existing contract is shown in
+// the spec's unsupported state, never filled with fake data.
+func (b *Builder) BuildSessionDetail(ctx context.Context, identity *Signer, spaceID, sessionID string, last *WorkbenchView) (*SessionDetailView, error) {
+	s, nodeID := findSession(last, sessionID)
+	if s == nil {
+		return nil, domain.Err(domain.CodeNotFound)
+	}
+	source := b.detailFor(identity)
+	if source == nil {
+		return nil, domain.Err(domain.CodeUnsupportedCapability)
+	}
+
+	// Try the authoritative managed-session snapshot first. An observed-only
+	// session has no managed incarnation, so the signed read fails and the
+	// detail falls back to the read-only unsupported state. A managed session
+	// with the same id resolves here and exposes its declared controls.
+	rr, err := b.nodeReadRequest(identity, spaceID, domain.RequestKindSnapshot, s.SessionID)
+	if err != nil {
+		return nil, err
+	}
+	data, err := source.Snapshot(ctx, nodeID, rr, s.SessionID)
+	if err != nil || data == nil {
+		code := "internal"
+		var de *domain.Error
+		if errors.As(err, &de) {
+			code = de.Code
+		}
+		detail := BuildSessionDetail(*s, nil, nil,
+			DiffPreview{Status: StatusUnsupported}, nil,
+			Diagnostics{ConnectionPath: "last-known", ReasonCode: RedactDiagnostics(code)})
+		note := "暂无法读取终端流，请在本机 Agent CLI 查看"
+		if s.IsObserved {
+			note = "只读会话暂不提供终端流，请在本机 Agent CLI 查看"
+		}
+		detail.Terminal = TerminalUnsupported(note)
+		return &detail, nil
+	}
+
+	// No terminal/file/diff read exists in the signed contract, so those areas
+	// use the unsupported state even when the snapshot itself was read OK.
+	detail := BuildSessionDetail(
+		data.Session, nil, nil,
+		DiffPreview{Status: StatusUnsupported},
+		data.Approvals,
+		Diagnostics{ConnectionPath: "signed-read", ProtocolStatus: "read-ok"},
+	)
+	detail.Terminal = TerminalUnsupported("暂不支持实时终端流，请在本机 Agent CLI 查看")
+	return &detail, nil
 }
 
 func (b *Builder) directory(ctx context.Context, identity *Signer, spaceID string) (*domain.DirectorySnapshot, error) {
@@ -167,6 +246,7 @@ type Signer struct {
 	ID     string
 	EdPriv []byte
 	Sources
+	Detail DetailSource
 }
 
 func (s *Signer) SignedReadRequest(signerKind, spaceID, targetService, requestKind, targetID string, query []byte, issuedAt, expiresAt int64) (domain.ReadRequest, error) {
@@ -179,6 +259,21 @@ func (s *Signer) SignedReadRequest(signerKind, spaceID, targetService, requestKi
 		return domain.ReadRequest{}, err
 	}
 	return rr, nil
+}
+
+func findSession(view *WorkbenchView, sessionID string) (*SessionView, string) {
+	if view == nil {
+		return nil, ""
+	}
+	for i := range view.Nodes {
+		for j := range view.Nodes[i].Sessions {
+			if view.Nodes[i].Sessions[j].SessionID == sessionID {
+				s := &view.Nodes[i].Sessions[j]
+				return s, s.NodeID
+			}
+		}
+	}
+	return nil, ""
 }
 
 func emptyWorkbench() *WorkbenchView {
@@ -204,27 +299,22 @@ func applyReadFailure(view *WorkbenchView, err error) {
 	if errors.As(err, &de) {
 		code = de.Code
 	}
-	if code == domain.CodePathUnavailable || code == domain.CodeRelayUnavailable ||
-		code == domain.CodeAuthorizationUnavailable || code == domain.CodeCredentialExpired {
-		view.Freshness = StatusOffline
-		view.Status = statusText(StatusOffline)
-		view.Diagnostics.ReasonCode = code
+	view.Diagnostics.ReasonCode = code
+	hasLastKnown := len(view.Nodes) > 0
+	// A cached projection is never authoritative. When there is last-known data
+	// it must be shown as stale regardless of why the fresh read failed.
+	if hasLastKnown {
+		view.Freshness = StatusStale
+		view.Status = statusText(StatusStale)
 		return
 	}
 	if code == domain.CodeUnsupportedCapability {
 		view.Freshness = StatusUnsupported
 		view.Status = statusText(StatusUnsupported)
-		view.Diagnostics.ReasonCode = code
 		return
 	}
-	if len(view.Nodes) > 0 {
-		view.Freshness = StatusStale
-		view.Status = statusText(StatusStale)
-	} else {
-		view.Freshness = StatusOffline
-		view.Status = statusText(StatusOffline)
-	}
-	view.Diagnostics.ReasonCode = code
+	view.Freshness = StatusOffline
+	view.Status = statusText(StatusOffline)
 }
 
 func resolveNextAction(view *WorkbenchView, fresh bool) {
@@ -367,6 +457,7 @@ const (
 )
 
 type CommandTracker struct {
+	mu     sync.RWMutex
 	states map[string]CommandState
 }
 
@@ -375,10 +466,14 @@ func NewCommandTracker() *CommandTracker {
 }
 
 func (t *CommandTracker) Submit(commandID string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	t.states[commandID] = CommandInProgress
 }
 
 func (t *CommandTracker) Apply(commandID, status string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
 	current := t.states[commandID]
 	if current != CommandInProgress || current.IsTerminal() {
 		return
@@ -392,6 +487,8 @@ func (t *CommandTracker) Apply(commandID, status string) {
 }
 
 func (t *CommandTracker) State(commandID string) CommandState {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
 	if s, ok := t.states[commandID]; ok {
 		return s
 	}

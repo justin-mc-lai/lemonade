@@ -10,6 +10,30 @@ import (
 	lemonadev1 "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1"
 )
 
+// DetailSource is the on-demand read surface used by session detail. It uses
+// the same signed ReadRequest contract as the workbench reads.
+type DetailSource interface {
+	Snapshot(ctx context.Context, nodeID string, rr domain.ReadRequest, sessionID string) (*SnapshotData, error)
+	CommandResult(ctx context.Context, nodeID string, rr domain.ReadRequest, commandID string) (*CommandResultData, error)
+}
+
+// SnapshotData is the redacted projection of a node snapshot. It contains no
+// absolute paths, terminal body, or raw event payloads.
+type SnapshotData struct {
+	Session      SessionView
+	Approvals    []ApprovalView
+	Capabilities []string
+}
+
+// CommandResultData is the authoritative command result returned by a signed
+// node read. Only terminal statuses are carried into the view.
+type CommandResultData struct {
+	CommandID  string
+	Status     string
+	Outcome    string
+	ReasonCode string
+}
+
 // ClientAdapter is the only bridge to internal/client. It holds client
 // identities and uses signed reads and commands exclusively.
 type ClientAdapter struct {
@@ -20,9 +44,21 @@ type ClientAdapter struct {
 	Clock              domain.Clock
 }
 
-func (a *ClientAdapter) Sources() Sources { return a }
+func (a *ClientAdapter) Sources() Sources     { return a }
+func (a *ClientAdapter) Detail() DetailSource { return a }
 
 func (a *ClientAdapter) Node(id string) *client.Node { return a.Nodes[id] }
+
+// nodeRead re-signs a read request for a node-scoped target. The builder's
+// incoming request carries the space, signer and validity window; only the
+// target service, kind and target id change for the node RPC.
+func (a *ClientAdapter) nodeRead(rr domain.ReadRequest, kind, nodeID string) (domain.ReadRequest, error) {
+	if a.Identity == nil {
+		return domain.ReadRequest{}, domain.Err(domain.CodeUnauthenticated)
+	}
+	return a.Identity.SignedReadRequest(domain.SignerKindDevice, rr.SpaceID, domain.TargetServiceNode,
+		kind, nodeID, nil, rr.IssuedAt, rr.ExpiresAt)
+}
 
 func (a *ClientAdapter) Directory(ctx context.Context, rr domain.ReadRequest) (*domain.DirectorySnapshot, error) {
 	signed, err := a.Control.GetDirectorySnapshot(ctx, rr)
@@ -35,7 +71,11 @@ func (a *ClientAdapter) Directory(ctx context.Context, rr domain.ReadRequest) (*
 func (a *ClientAdapter) Agents(ctx context.Context, rr domain.ReadRequest) ([]AgentObservation, error) {
 	var out []AgentObservation
 	for nodeID, n := range a.Nodes {
-		views, err := n.ListAgents(ctx, rr)
+		scoped, err := a.nodeRead(rr, domain.RequestKindListAgents, nodeID)
+		if err != nil {
+			return nil, err
+		}
+		views, err := n.ListAgents(ctx, scoped)
 		if err != nil {
 			return nil, err
 		}
@@ -49,7 +89,11 @@ func (a *ClientAdapter) Agents(ctx context.Context, rr domain.ReadRequest) ([]Ag
 func (a *ClientAdapter) Sessions(ctx context.Context, rr domain.ReadRequest) ([]SessionObservation, error) {
 	var out []SessionObservation
 	for nodeID, n := range a.Nodes {
-		observed, err := n.ListObservedSessions(ctx, rr, "")
+		scoped, err := a.nodeRead(rr, domain.RequestKindListObserved, nodeID)
+		if err != nil {
+			return nil, err
+		}
+		observed, err := n.ListObservedSessions(ctx, scoped, "")
 		if err != nil {
 			return nil, err
 		}
@@ -67,6 +111,81 @@ func (a *ClientAdapter) SubmitSigned(ctx context.Context, env domain.CommandEnve
 	}
 	_, err := n.SubmitCommand(ctx, env)
 	return err
+}
+
+// Snapshot reads a managed session's authoritative snapshot through a signed
+// device read request. Absent or failed reads return an error; no content is
+// synthesized.
+func (a *ClientAdapter) Snapshot(ctx context.Context, nodeID string, rr domain.ReadRequest, sessionID string) (*SnapshotData, error) {
+	n := a.Nodes[nodeID]
+	if n == nil {
+		return nil, domain.Err(domain.CodeNotFound)
+	}
+	view, err := n.GetSnapshot(ctx, rr, sessionID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if view == nil || view.GetSession() == nil {
+		return nil, domain.Err(domain.CodeNotFound)
+	}
+	sv := view.GetSession()
+	out := &SnapshotData{
+		Session: SessionView{
+			SessionID: sv.GetSessionId(), Adapter: sv.GetAdapter(), ModelLabel: sv.GetModelLabel(),
+			State: sv.GetState(), Capabilities: append([]string(nil), sv.GetCapabilities()...),
+			IsObserved: false, NodeID: nodeID, UpdatedAt: unixMilli(time.UnixMilli(sv.GetUpdatedAt())),
+		},
+		Capabilities: append([]string(nil), view.GetAdapterCapabilities()...),
+	}
+	for _, ap := range view.GetPendingApprovals() {
+		out.Approvals = append(out.Approvals, ApprovalView{
+			ApprovalID: ap.GetApprovalId(), ActionSummary: ap.GetActionSummary(),
+			Status: ap.GetStatus(), Allowed: append([]string(nil), ap.GetAllowedDecisions()...),
+			ExpiresAt: unixMilli(time.UnixMilli(ap.GetExpiresAt())),
+		})
+	}
+	return out, nil
+}
+
+// CommandResult reads the authoritative terminal result for a submitted
+// command. The caller must supply a signed read request scoped to that command.
+func (a *ClientAdapter) CommandResult(ctx context.Context, nodeID string, rr domain.ReadRequest, commandID string) (*CommandResultData, error) {
+	n := a.Nodes[nodeID]
+	if n == nil {
+		return nil, domain.Err(domain.CodeNotFound)
+	}
+	res, err := n.GetCommandResult(ctx, rr, commandID)
+	if err != nil {
+		return nil, err
+	}
+	if res == nil {
+		return nil, domain.Err(domain.CodeNotFound)
+	}
+	return &CommandResultData{
+		CommandID: res.GetCommandId(), Status: res.GetStatus(),
+		Outcome: res.GetOutcome(), ReasonCode: res.GetReasonCode(),
+	}, nil
+}
+
+// CommandResultReaderAdapter reads command results through signed device
+// reads. It is the only way the UI can learn that a command finished.
+type CommandResultReaderAdapter struct {
+	Detail  DetailSource
+	Builder *Builder
+	Signer  *Signer
+	NodeOf  func(commandID string) string
+}
+
+func (r *CommandResultReaderAdapter) Read(ctx context.Context, spaceID, commandID string) (*CommandResultData, error) {
+	nodeID := r.NodeOf(commandID)
+	if nodeID == "" {
+		return nil, domain.Err(domain.CodeNotFound)
+	}
+	rr, err := r.Builder.nodeReadRequest(r.Signer, spaceID, domain.RequestKindCommandResult, commandID)
+	if err != nil {
+		return nil, err
+	}
+	return r.Detail.CommandResult(ctx, nodeID, rr, commandID)
 }
 
 func agentFromProto(v *lemonadev1.AgentView, nodeID string) AgentObservation {

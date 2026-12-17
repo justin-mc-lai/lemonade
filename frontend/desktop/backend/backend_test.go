@@ -93,8 +93,10 @@ func TestReadFailureKeepsLastViewAndMarksStale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if view.Freshness != StatusOffline {
-		t.Fatalf("freshness: got %s, want %s", view.Freshness, StatusOffline)
+	// A cached projection must never be presented as fresh or as a live
+	// offline reading. With last-known data it is stale, with a retry action.
+	if view.Freshness != StatusStale {
+		t.Fatalf("freshness: got %s, want %s", view.Freshness, StatusStale)
 	}
 	if len(view.Nodes) != 1 || view.Nodes[0].DisplayName != "MacBook" {
 		t.Fatalf("last view not preserved: %+v", view.Nodes)
