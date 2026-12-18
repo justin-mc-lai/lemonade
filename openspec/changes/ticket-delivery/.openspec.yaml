@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-18
+goal: 交付一条可验收的目标工单闭环规格：目标工单绑定一个或多个仓库目录并创建多个 Attempt，会话失败或替换不改变稳定目标身份；评审展示来自真实 Git 与测试产物的提交、diff、测试与风险证据，不伪造成功；工单只有经明确人工验收或明确策略通过才能进入 delivered；复用 change 3 的会话与 change 4 的 worktree/租约/检查点契约，不提供 Provider/API Key 入口，普通界面只呈现目标、会话、进展、风险与下一步；不含移动 UI、SuperBot 目标接收、SSH 执行、生产发布；本 change 只交付规格，不实现代码，不提交，不声称人工批准。
