@@ -1,0 +1,2 @@
+/Users/hainagou-laikunqi/go/bin/buf lint
+/Users/hainagou-laikunqi/go/bin/buf generate

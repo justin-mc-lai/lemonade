@@ -5,6 +5,7 @@
     dictionary: null,
     pairing: null,
     projection: null,
+    superbot: null,
     commands: [],
     lastError: null,
   };
@@ -235,6 +236,16 @@
     }
   }
 
+  async function loadSuperBot() {
+    const res = await api("/api/superbot/goals");
+    if (!res.ok) {
+      showError(res.data.error || res.data);
+      return;
+    }
+    state.superbot = res.data;
+    renderSuperBot();
+  }
+
   async function loadCommands() {
     const res = await api("/api/approvals");
     if (res.ok) {
@@ -271,6 +282,7 @@
     await loadPairing();
     await loadOverview(true);
     await loadCommands();
+    await loadSuperBot();
   }
 
   async function loadDiagnostics() {
@@ -581,6 +593,159 @@
     }
   }
 
+  function renderSuperBot() {
+    const box = byId("superbot-goals");
+    if (!box) return;
+    box.textContent = "";
+    const proj = state.superbot;
+    if (!proj) {
+      box.appendChild(el("p", "muted", "正在加载目标进展"));
+      return;
+    }
+    if (proj.freshness || proj.control_plane_status) {
+      const meta = el("div", "status-row");
+      if (proj.freshness) meta.appendChild(statusChip(proj.freshness));
+      if (proj.control_plane_status) meta.appendChild(statusChip(proj.control_plane_status));
+      box.appendChild(meta);
+    }
+    const goals = proj.goals || [];
+    if (goals.length === 0) {
+      box.appendChild(el("p", "muted", "暂无目标进展"));
+      return;
+    }
+    for (const goal of goals) {
+      box.appendChild(renderSuperBotGoal(goal));
+    }
+  }
+
+  function renderSuperBotGoal(goal) {
+    const card = el("div", "card");
+    const head = el("div", "row");
+    head.appendChild(el("h3", "", goal.title || "目标"));
+    const stateLabel = goal.state_label || "状态未知";
+    const stateIcon = goal.state_icon || "help-circle";
+    head.appendChild(statusChip(goal.state_status || "", "superbot_states", stateLabel, stateIcon));
+    card.appendChild(head);
+    if (goal.state_meaning) card.appendChild(el("p", "muted", goal.state_meaning));
+    if (goal.reason_label) {
+      const reasonRow = el("p", "");
+      reasonRow.appendChild(el("span", "muted", "原因："));
+      reasonRow.appendChild(statusChip(goal.reason_status || "", "superbot_reasons", goal.reason_label, goal.reason_icon || "help-circle"));
+      card.appendChild(reasonRow);
+      const meaning = goal.reason_meaning || goal.reason_description || "";
+      if (meaning) card.appendChild(el("p", "", meaning));
+    }
+    const nextLabel = typeof goal.next_action === "string"
+      ? goal.next_action
+      : (goal.next_action && goal.next_action.label);
+    if (nextLabel) {
+      card.appendChild(el("p", "next-action", "下一步：" + nextLabel));
+    }
+    if (goal.draft) card.appendChild(renderSuperBotDraft(goal.draft));
+    const clarifications = goal.clarifications || [];
+    if (clarifications.length > 0) {
+      card.appendChild(el("p", "muted", "需要补充的信息"));
+      const list = el("ul", "list");
+      for (const c of clarifications) {
+        const item = el("li", "");
+        item.appendChild(el("span", "", c.question || ""));
+        if (c.answer) item.appendChild(el("span", "muted", " 回答：" + c.answer));
+        else item.appendChild(el("span", "muted", " 等待补充"));
+        list.appendChild(item);
+      }
+      card.appendChild(list);
+    }
+    const reminders = goal.reminders || [];
+    if (reminders.length > 0) {
+      card.appendChild(el("p", "muted", "提醒"));
+      const list = el("ul", "list");
+      for (const r of reminders) {
+        list.appendChild(renderSuperBotReminder(r));
+      }
+      card.appendChild(list);
+    }
+    return card;
+  }
+
+  function superbotStringList(title, items) {
+    const values = (items || []).filter(function (v) { return typeof v === "string" && v; });
+    if (values.length === 0) return null;
+    const wrap = el("div", "");
+    wrap.appendChild(el("p", "muted", title));
+    const list = el("ul", "list");
+    for (const v of values) list.appendChild(el("li", "", v));
+    wrap.appendChild(list);
+    return wrap;
+  }
+
+  function superbotRoleLabel(role) {
+    if (role === "primary") return "主仓库";
+    if (role === "secondary") return "辅助仓库";
+    return "工作区";
+  }
+
+  function renderSuperBotDraft(draft) {
+    const wrap = el("div", "");
+    wrap.appendChild(el("p", "muted", "目标草案"));
+    if (draft.title) wrap.appendChild(el("p", "", "标题：" + draft.title));
+    const structured = draft.structured_goal || {};
+    if (structured.summary) wrap.appendChild(el("p", "", "概要：" + structured.summary));
+    const constraints = superbotStringList("约束", structured.constraints);
+    if (constraints) wrap.appendChild(constraints);
+    const deliverables = superbotStringList("交付物", structured.deliverables);
+    if (deliverables) wrap.appendChild(deliverables);
+    const criteria = draft.acceptance_criteria || [];
+    if (criteria.length > 0) {
+      wrap.appendChild(el("p", "muted", "完成标准"));
+      const list = el("ul", "list");
+      for (const c of criteria) {
+        let line = c.text || "";
+        if (c.verified_by) line += "（验证：" + c.verified_by + "）";
+        list.appendChild(el("li", "", line));
+      }
+      wrap.appendChild(list);
+    }
+    const milestones = draft.milestones || [];
+    if (milestones.length > 0) {
+      wrap.appendChild(el("p", "muted", "里程碑"));
+      const list = el("ul", "list");
+      for (const m of milestones) list.appendChild(el("li", "", m.text || ""));
+      wrap.appendChild(list);
+    }
+    const roots = (draft.workspace_spec && draft.workspace_spec.roots) || draft.workspace_roots || [];
+    if (roots.length > 0) {
+      wrap.appendChild(el("p", "muted", "工作区"));
+      const list = el("ul", "list");
+      for (const r of roots) {
+        const parts = [];
+        if (r.repo_id) parts.push("仓库：" + r.repo_id);
+        if (r.path_prefix) parts.push("路径：" + r.path_prefix);
+        if (r.base_ref) parts.push("基础分支：" + r.base_ref);
+        if (r.role) parts.push("角色：" + superbotRoleLabel(r.role));
+        if (r.purpose) parts.push("用途：" + r.purpose);
+        list.appendChild(el("li", "", parts.join(" · ")));
+      }
+      wrap.appendChild(list);
+    }
+    return wrap;
+  }
+
+  function renderSuperBotReminder(r) {
+    const item = el("li", "");
+    const label = r.reminder_label || "状态未知";
+    item.appendChild(statusChip(r.status || "", "superbot_reminders", label, r.icon || "help-circle"));
+    const objectText = [r.object_kind, r.object_label].filter(Boolean).join("：");
+    if (objectText) item.appendChild(el("span", "", " " + objectText));
+    if (r.state_hint) item.appendChild(el("span", "", " · " + r.state_hint));
+    if (r.next_action) item.appendChild(el("span", "muted", " · 下一步：" + r.next_action));
+    if (r.occurred_at) {
+      const d = new Date(r.occurred_at);
+      item.appendChild(el("span", "muted", " · " + d.toLocaleString()));
+    }
+    if (r.space_label) item.appendChild(el("span", "muted", " · 空间：" + r.space_label));
+    return item;
+  }
+
   function wire() {
     byId("scan-btn").addEventListener("click", async function () {
       const raw = byId("invite-input").value;
@@ -623,6 +788,7 @@
     await loadPairing();
     await loadOverview(true);
     await loadCommands();
+    await loadSuperBot();
   }
 
   if (document.readyState === "loading") {

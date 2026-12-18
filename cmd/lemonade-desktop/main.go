@@ -22,7 +22,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/lemonade-app/lemonade/adapters/claude"
+	"github.com/lemonade-app/lemonade/adapters/codex"
+	"github.com/lemonade-app/lemonade/adapters/opencode"
 	backend "github.com/lemonade-app/lemonade/frontend/desktop/backend"
+	"github.com/lemonade-app/lemonade/internal/adapter"
 	"github.com/lemonade-app/lemonade/internal/client"
 	"github.com/lemonade-app/lemonade/internal/control"
 	"github.com/lemonade-app/lemonade/internal/discovery"
@@ -33,6 +37,7 @@ import (
 	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
 	"github.com/lemonade-app/lemonade/internal/runtime"
 	"github.com/lemonade-app/lemonade/internal/sshbootstrap"
+	"github.com/lemonade-app/lemonade/internal/workspace"
 	"net/http"
 )
 
@@ -59,6 +64,19 @@ type configFile struct {
 	PermissionCeiling string   `json:"permission_ceiling,omitempty"`
 	RequestedRole     string   `json:"requested_role,omitempty"`
 	NodeName          string   `json:"node_name,omitempty"`
+
+	WorkspaceRoot     string             `json:"workspace_root,omitempty"`
+	GitBin            string             `json:"git_bin,omitempty"`
+	RepoSources       []repoSourceConfig `json:"repo_sources,omitempty"`
+	UserCheckoutPaths []string           `json:"user_checkout_paths,omitempty"`
+	CodexBin          string             `json:"codex_bin,omitempty"`
+	ClaudeBin         string             `json:"claude_bin,omitempty"`
+	OpenCodeBin       string             `json:"opencode_bin,omitempty"`
+}
+
+type repoSourceConfig struct {
+	RepoID string `json:"repo_id"`
+	Path   string `json:"path"`
 }
 
 func main() {
@@ -69,6 +87,7 @@ func main() {
 	defer stop()
 
 	var cfg configFile
+	var embeddedControl *control.Service
 	if *configPath != "" {
 		configData, err := os.ReadFile(*configPath)
 		if err != nil {
@@ -84,16 +103,17 @@ func main() {
 		// No -config: either reuse the config from a previous zero-account
 		// launch, or bootstrap a local Space/identity through change-1 flows.
 		var err error
-		cfg, err = bootstrapLocal(ctx)
+		cfg, embeddedControl, err = bootstrapLocal(ctx)
 		if err != nil {
 			log.Fatal(err)
 		}
+		defer func() { _ = embeddedControl.Close() }()
 	}
 
-	runWorkbench(ctx, cfg)
+	runWorkbench(ctx, cfg, embeddedControl)
 }
 
-func runWorkbench(ctx context.Context, cfg configFile) {
+func runWorkbench(ctx context.Context, cfg configFile, embeddedControl *control.Service) {
 	keysDir := cfg.DeviceKeysDir
 	if keysDir == "" {
 		keysDir = filepath.Join(cfg.DataDir, "keys")
@@ -136,6 +156,13 @@ func runWorkbench(ctx context.Context, cfg configFile) {
 			log.Printf("remote connector unavailable")
 		}
 	}
+	if embeddedControl != nil {
+		// The embedded control plane uses the production executor bound to this
+		// device identity and every connected node (local socket + remote
+		// connectors). The standalone lemonade-control command intentionally has
+		// no executor and stays paused with superbot_executor_unavailable.
+		embeddedControl.SetSuperBotExecutor(client.NewSuperBotExecutor(identity, cfg.SpaceID, adapter.Nodes))
+	}
 	cache := backend.NewCache(filepath.Join(cfg.DataDir, "workbench-view.json"))
 	builder := backend.NewBuilder(backend.Config{Clock: domain.RealClock{}, Sources: adapter.Sources(), Detail: adapter.Detail(), Resolver: adapter})
 	commander := backend.NewCommandService(domain.RealClock{}, 5*time.Minute, signer, adapter)
@@ -145,6 +172,7 @@ func runWorkbench(ctx context.Context, cfg configFile) {
 	app := backend.NewApp(builder, commander, cache, cfg.SpaceID, signer, backend.AssetHandler())
 	if adapter.Control != nil {
 		app.SetTicketControl(adapter.Control, identity, cfg.SpaceID)
+		app.SetSuperBotControl(adapter.Control, identity, cfg.SpaceID)
 	}
 	production, configErr := buildProductionFlow(cfg, identity, adapter.Control)
 	if production != nil {
@@ -267,11 +295,11 @@ func buildRemoteConnector(cfg configFile, identity *client.Identity, ctrl *clien
 // in-process. It needs no account, login page, network form, provider, or API
 // key. The resulting config is written 0600 so subsequent launches reuse the
 // same local Space. Explicit -config still takes precedence.
-func bootstrapLocal(ctx context.Context) (configFile, error) {
+func bootstrapLocal(ctx context.Context) (configFile, *control.Service, error) {
 	var cfg configFile
 	dataDir, err := defaultDataDir()
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 	cfg.DataDir = dataDir
 	cfg.ControlSocket = filepath.Join(dataDir, "control.sock")
@@ -284,39 +312,49 @@ func bootstrapLocal(ctx context.Context) (configFile, error) {
 	// Always run it so a saved config never points at dead Unix sockets.
 	controlKeys, err := keystore.NewFileKeyStore(filepath.Join(dataDir, "control-keys"))
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
-	controlSvc, err := control.Open(control.Config{DataDir: filepath.Join(dataDir, "control"), Keys: controlKeys})
+	controlCfg := control.Config{DataDir: filepath.Join(dataDir, "control"), Keys: controlKeys}
+	controlCfg.SuperBotCommandTimeout = desktopDurationEnv("LEMONADE_DESKTOP_SUPERBOT_COMMAND_TIMEOUT")
+	controlCfg.SuperBotPromptTimeout = desktopDurationEnv("LEMONADE_DESKTOP_SUPERBOT_PROMPT_TIMEOUT")
+	controlCfg.SuperBotPollInterval = desktopDurationEnv("LEMONADE_DESKTOP_SUPERBOT_POLL_INTERVAL")
+	controlSvc, err := control.Open(controlCfg)
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
+	ok := false
+	defer func() {
+		if !ok {
+			_ = controlSvc.Close()
+		}
+	}()
 	ctrlMux := http.NewServeMux()
 	ctrlMux.Handle(lemonadev1connect.NewControlServiceHandler(localapi.NewControlHandler(controlSvc)))
 	go func() {
 		_ = localapi.ServeUnix(ctx, cfg.ControlSocket, ctrlMux)
 	}()
 	if err := waitForSocket(ctx, cfg.ControlSocket); err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 
 	deviceID := localDeviceID()
 	deviceKeys, err := keystore.NewFileKeyStore(filepath.Join(dataDir, "device-keys"))
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 	deviceIdentity, err := client.LoadOrCreateIdentity(ctx, deviceKeys, deviceID)
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 
 	ctrl := client.DialControl(cfg.ControlSocket)
 	spaceID, authorityPub, err := ensureLocalSpace(ctx, controlSvc, ctrl, deviceIdentity)
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 	controlGate, err := client.NewControlGate(ctrl, deviceIdentity, spaceID, authorityPub, 72*time.Hour, localspace.VersionState{})
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 	ctrl.SetGate(controlGate)
 	controlSvc.SetOfflineGate(func() bool { return !controlGate.AllowGlobalWrite() })
@@ -324,24 +362,31 @@ func bootstrapLocal(ctx context.Context) (configFile, error) {
 	nodeID := deviceID + "-node"
 	nodeKeys, err := keystore.NewFileKeyStore(filepath.Join(dataDir, "node-keys"))
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 	nodeIdentity, err := client.LoadOrCreateIdentity(ctx, nodeKeys, nodeID)
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 	if err := ensureLocalNode(ctx, controlSvc, ctrl, deviceIdentity, nodeIdentity, spaceID); err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 
 	dirReader := &client.DirectoryReader{Control: ctrl, Node: nodeIdentity, SpaceID: spaceID, Clock: domain.RealClock{}}
-	node, err := runtime.Open(ctx, runtime.Config{
-		DataDir: filepath.Join(dataDir, "node"), NodeID: nodeID, SpaceID: spaceID,
-		AuthorityPublicKey: authorityPub, Keys: nodeKeys, Clock: domain.RealClock{},
-		DirectoryClient: dirReader,
-	})
+	nodeCfg, err := desktopNodeRuntimeConfig(cfg, dataDir, nodeID)
 	if err != nil {
-		return cfg, err
+		return cfg, nil, err
+	}
+	nodeCfg.DataDir = filepath.Join(dataDir, "node")
+	nodeCfg.NodeID = nodeID
+	nodeCfg.SpaceID = spaceID
+	nodeCfg.AuthorityPublicKey = authorityPub
+	nodeCfg.Keys = nodeKeys
+	nodeCfg.Clock = domain.RealClock{}
+	nodeCfg.DirectoryClient = dirReader
+	node, err := runtime.Open(ctx, nodeCfg)
+	if err != nil {
+		return cfg, nil, err
 	}
 	node.SetEvidenceIngest(func(ctx context.Context, bundle domain.EvidenceBundleShape) error {
 		return backend.ForwardEvidenceBundle(ctx, ctrl, nodeIdentity, deviceIdentity, spaceID, bundle)
@@ -352,7 +397,7 @@ func bootstrapLocal(ctx context.Context) (configFile, error) {
 		_ = localapi.ServeUnix(ctx, cfg.NodeSocket, nodeMux)
 	}()
 	if err := waitForSocket(ctx, cfg.NodeSocket); err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
 
 	cfg.SpaceID = spaceID
@@ -361,9 +406,116 @@ func bootstrapLocal(ctx context.Context) (configFile, error) {
 	cfg.DeviceKeysDir = filepath.Join(dataDir, "device-keys")
 	cfg.AuthorityPublicKey = hex.EncodeToString(authorityPub)
 	if err := writeConfig(configPath, cfg); err != nil {
-		return cfg, err
+		return cfg, nil, err
 	}
-	return cfg, nil
+	ok = true
+	return cfg, controlSvc, nil
+}
+
+// desktopNodeRuntimeConfig builds the embedded local node's adapters and
+// managed workspace configuration from environment or desktop config. The
+// defaults use the user's already-installed Agent CLIs and a private workspace
+// root under the desktop data directory; no provider credentials are read.
+func desktopNodeRuntimeConfig(cfg configFile, dataDir, nodeID string) (runtime.Config, error) {
+	root := firstNonEmptyEnv("LEMONADE_DESKTOP_WORKSPACE_ROOT", cfg.WorkspaceRoot)
+	if root == "" {
+		root = filepath.Join(dataDir, "workspaces", nodeID)
+	}
+	if !filepath.IsAbs(root) {
+		return runtime.Config{}, os.ErrInvalid
+	}
+	root = filepath.Clean(root)
+	if err := os.MkdirAll(root, 0o700); err != nil {
+		return runtime.Config{}, err
+	}
+	sources, err := desktopRepoSources(cfg, root)
+	if err != nil {
+		return runtime.Config{}, err
+	}
+	checkouts, err := desktopUserCheckouts(cfg)
+	if err != nil {
+		return runtime.Config{}, err
+	}
+	return runtime.Config{
+		WorkspaceRoot:     root,
+		GitPath:           firstNonEmptyEnv("LEMONADE_DESKTOP_GIT_BIN", cfg.GitBin, "git"),
+		RepoSources:       sources,
+		UserCheckoutPaths: checkouts,
+		Adapters: map[string]adapter.Adapter{
+			"codex":    codex.New(firstNonEmptyEnv("LEMONADE_DESKTOP_CODEX_BIN", cfg.CodexBin, "codex")),
+			"claude":   claude.New(firstNonEmptyEnv("LEMONADE_DESKTOP_CLAUDE_BIN", cfg.ClaudeBin, "claude")),
+			"opencode": opencode.New(firstNonEmptyEnv("LEMONADE_DESKTOP_OPENCODE_BIN", cfg.OpenCodeBin, "opencode")),
+		},
+	}, nil
+}
+
+func desktopRepoSources(cfg configFile, root string) (map[string]workspace.RepoSource, error) {
+	out := map[string]workspace.RepoSource{}
+	entries := cfg.RepoSources
+	if raw := strings.TrimSpace(os.Getenv("LEMONADE_DESKTOP_REPO_SOURCES")); raw != "" {
+		entries = nil
+		for _, item := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
+			repoID, path, ok := strings.Cut(strings.TrimSpace(item), "=")
+			if !ok || repoID == "" || path == "" {
+				return nil, os.ErrInvalid
+			}
+			entries = append(entries, repoSourceConfig{RepoID: repoID, Path: path})
+		}
+	}
+	for _, e := range entries {
+		if e.RepoID == "" || e.Path == "" || !filepath.IsAbs(e.Path) {
+			return nil, os.ErrInvalid
+		}
+		clean := filepath.Clean(e.Path)
+		rel, err := filepath.Rel(root, clean)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return nil, os.ErrInvalid
+		}
+		out[e.RepoID] = workspace.RepoSource{RepoID: e.RepoID, Path: clean}
+	}
+	return out, nil
+}
+
+func desktopUserCheckouts(cfg configFile) ([]string, error) {
+	paths := cfg.UserCheckoutPaths
+	if raw := strings.TrimSpace(os.Getenv("LEMONADE_DESKTOP_USER_CHECKOUTS")); raw != "" {
+		paths = nil
+		for _, item := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ';' || r == '\n' }) {
+			paths = append(paths, strings.TrimSpace(item))
+		}
+	}
+	out := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if !filepath.IsAbs(p) {
+			return nil, os.ErrInvalid
+		}
+		out = append(out, filepath.Clean(p))
+	}
+	return out, nil
+}
+
+func firstNonEmptyEnv(envKey string, values ...string) string {
+	if v := strings.TrimSpace(os.Getenv(envKey)); v != "" {
+		return v
+	}
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func desktopDurationEnv(envKey string) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(envKey))
+	if raw == "" {
+		return 0
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d <= 0 {
+		return 0
+	}
+	return d
 }
 
 func defaultDataDir() (string, error) {

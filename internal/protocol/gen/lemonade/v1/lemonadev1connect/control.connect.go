@@ -84,6 +84,12 @@ const (
 	// ControlServiceReadTicketProcedure is the fully-qualified name of the ControlService's ReadTicket
 	// RPC.
 	ControlServiceReadTicketProcedure = "/lemonade.v1.ControlService/ReadTicket"
+	// ControlServiceSubmitSuperBotCommandProcedure is the fully-qualified name of the ControlService's
+	// SubmitSuperBotCommand RPC.
+	ControlServiceSubmitSuperBotCommandProcedure = "/lemonade.v1.ControlService/SubmitSuperBotCommand"
+	// ControlServiceReadSuperBotProcedure is the fully-qualified name of the ControlService's
+	// ReadSuperBot RPC.
+	ControlServiceReadSuperBotProcedure = "/lemonade.v1.ControlService/ReadSuperBot"
 )
 
 // ControlServiceClient is a client for the lemonade.v1.ControlService service.
@@ -107,6 +113,8 @@ type ControlServiceClient interface {
 	// use a lemonade.read-request.v1 signed request.
 	SubmitTicketCommand(context.Context, *connect.Request[v1.SubmitTicketCommandRequest]) (*connect.Response[v1.SubmitTicketCommandResponse], error)
 	ReadTicket(context.Context, *connect.Request[v1.ReadTicketRequest]) (*connect.Response[v1.ReadTicketResponse], error)
+	SubmitSuperBotCommand(context.Context, *connect.Request[v1.SubmitSuperBotCommandRequest]) (*connect.Response[v1.SubmitSuperBotCommandResponse], error)
+	ReadSuperBot(context.Context, *connect.Request[v1.ReadSuperBotRequest]) (*connect.Response[v1.ReadSuperBotResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the lemonade.v1.ControlService service. By
@@ -222,6 +230,18 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("ReadTicket")),
 			connect.WithClientOptions(opts...),
 		),
+		submitSuperBotCommand: connect.NewClient[v1.SubmitSuperBotCommandRequest, v1.SubmitSuperBotCommandResponse](
+			httpClient,
+			baseURL+ControlServiceSubmitSuperBotCommandProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SubmitSuperBotCommand")),
+			connect.WithClientOptions(opts...),
+		),
+		readSuperBot: connect.NewClient[v1.ReadSuperBotRequest, v1.ReadSuperBotResponse](
+			httpClient,
+			baseURL+ControlServiceReadSuperBotProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ReadSuperBot")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -244,6 +264,8 @@ type controlServiceClient struct {
 	watchDirectoryVersion     *connect.Client[v1.WatchDirectoryVersionRequest, v1.WatchDirectoryVersionResponse]
 	submitTicketCommand       *connect.Client[v1.SubmitTicketCommandRequest, v1.SubmitTicketCommandResponse]
 	readTicket                *connect.Client[v1.ReadTicketRequest, v1.ReadTicketResponse]
+	submitSuperBotCommand     *connect.Client[v1.SubmitSuperBotCommandRequest, v1.SubmitSuperBotCommandResponse]
+	readSuperBot              *connect.Client[v1.ReadSuperBotRequest, v1.ReadSuperBotResponse]
 }
 
 // InitializeSpace calls lemonade.v1.ControlService.InitializeSpace.
@@ -331,6 +353,16 @@ func (c *controlServiceClient) ReadTicket(ctx context.Context, req *connect.Requ
 	return c.readTicket.CallUnary(ctx, req)
 }
 
+// SubmitSuperBotCommand calls lemonade.v1.ControlService.SubmitSuperBotCommand.
+func (c *controlServiceClient) SubmitSuperBotCommand(ctx context.Context, req *connect.Request[v1.SubmitSuperBotCommandRequest]) (*connect.Response[v1.SubmitSuperBotCommandResponse], error) {
+	return c.submitSuperBotCommand.CallUnary(ctx, req)
+}
+
+// ReadSuperBot calls lemonade.v1.ControlService.ReadSuperBot.
+func (c *controlServiceClient) ReadSuperBot(ctx context.Context, req *connect.Request[v1.ReadSuperBotRequest]) (*connect.Response[v1.ReadSuperBotResponse], error) {
+	return c.readSuperBot.CallUnary(ctx, req)
+}
+
 // ControlServiceHandler is an implementation of the lemonade.v1.ControlService service.
 type ControlServiceHandler interface {
 	InitializeSpace(context.Context, *connect.Request[v1.InitializeSpaceRequest]) (*connect.Response[v1.InitializeSpaceResponse], error)
@@ -352,6 +384,8 @@ type ControlServiceHandler interface {
 	// use a lemonade.read-request.v1 signed request.
 	SubmitTicketCommand(context.Context, *connect.Request[v1.SubmitTicketCommandRequest]) (*connect.Response[v1.SubmitTicketCommandResponse], error)
 	ReadTicket(context.Context, *connect.Request[v1.ReadTicketRequest]) (*connect.Response[v1.ReadTicketResponse], error)
+	SubmitSuperBotCommand(context.Context, *connect.Request[v1.SubmitSuperBotCommandRequest]) (*connect.Response[v1.SubmitSuperBotCommandResponse], error)
+	ReadSuperBot(context.Context, *connect.Request[v1.ReadSuperBotRequest]) (*connect.Response[v1.ReadSuperBotResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -463,6 +497,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("ReadTicket")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceSubmitSuperBotCommandHandler := connect.NewUnaryHandler(
+		ControlServiceSubmitSuperBotCommandProcedure,
+		svc.SubmitSuperBotCommand,
+		connect.WithSchema(controlServiceMethods.ByName("SubmitSuperBotCommand")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceReadSuperBotHandler := connect.NewUnaryHandler(
+		ControlServiceReadSuperBotProcedure,
+		svc.ReadSuperBot,
+		connect.WithSchema(controlServiceMethods.ByName("ReadSuperBot")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lemonade.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceInitializeSpaceProcedure:
@@ -499,6 +545,10 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceSubmitTicketCommandHandler.ServeHTTP(w, r)
 		case ControlServiceReadTicketProcedure:
 			controlServiceReadTicketHandler.ServeHTTP(w, r)
+		case ControlServiceSubmitSuperBotCommandProcedure:
+			controlServiceSubmitSuperBotCommandHandler.ServeHTTP(w, r)
+		case ControlServiceReadSuperBotProcedure:
+			controlServiceReadSuperBotHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -574,4 +624,12 @@ func (UnimplementedControlServiceHandler) SubmitTicketCommand(context.Context, *
 
 func (UnimplementedControlServiceHandler) ReadTicket(context.Context, *connect.Request[v1.ReadTicketRequest]) (*connect.Response[v1.ReadTicketResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.ReadTicket is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SubmitSuperBotCommand(context.Context, *connect.Request[v1.SubmitSuperBotCommandRequest]) (*connect.Response[v1.SubmitSuperBotCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.SubmitSuperBotCommand is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ReadSuperBot(context.Context, *connect.Request[v1.ReadSuperBotRequest]) (*connect.Response[v1.ReadSuperBotResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.ReadSuperBot is not implemented"))
 }

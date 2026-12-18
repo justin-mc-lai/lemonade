@@ -68,6 +68,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/member", s.handleMember)
 	mux.HandleFunc("POST /api/refresh", s.handleRefresh)
 	mux.HandleFunc("GET /api/overview", s.handleOverview)
+	mux.HandleFunc("GET /api/superbot/goals", s.handleSuperBotGoals)
 	mux.HandleFunc("POST /api/connect", s.handleConnect)
 	mux.HandleFunc("POST /api/approvals", s.handleSubmitApproval)
 	mux.HandleFunc("GET /api/approvals", s.handleListApprovals)
@@ -142,6 +143,7 @@ func (s *Service) handleDictionary(w http.ResponseWriter, r *http.Request) {
 		"review_states":       vocab["review_states"],
 		"delivery_states":     vocab["delivery_states"],
 		"errors":              errorVocabulary(),
+		"superbot":            safeSuperBotDictionary(),
 		"ux_gates": map[string]any{
 			"pairing_steps": 2, "approval_steps": 2, "new_concepts": []string{"伴侣"},
 			"safety_confirmation_separate": true,
@@ -236,6 +238,15 @@ func (s *Service) handleOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.Projection())
+}
+
+func (s *Service) handleSuperBotGoals(w http.ResponseWriter, r *http.Request) {
+	proj, ev := s.ReadSuperBotProjection(r.Context())
+	if ev != nil {
+		writeError(w, ev)
+		return
+	}
+	writeJSON(w, http.StatusOK, proj)
 }
 
 func (s *Service) handleConnect(w http.ResponseWriter, r *http.Request) {

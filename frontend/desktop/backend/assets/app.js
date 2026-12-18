@@ -323,4 +323,272 @@
   $("goal-next").addEventListener("click",goalNextAction);
   loadGoalReview();
 
+  // ---- SuperBot goal intake -------------------------------------------
+  const superbotGlyphs={
+    sparkles:"✦","check-circle":"✓",rocket:"▲","play-circle":"▶","pause-circle":"Ⅱ",
+    "help-circle":"?","refresh-cw":"↻","alert-circle":"!","plug-off":"⏻",clock:"◷",
+    "shield-alert":"!","file-x":"✕","message-circle":"…","alert-triangle":"⚠","repeat":"↻",
+    "power-off":"⏻","shield-x":"✕","shield-off":"○",lock:"▣","map-pin-off":"◌","copy-x":"✕",
+    ban:"⊘","search-x":"?","wifi-off":"⚠","server-off":"○","key-round":"⚿","shield-question":"?",
+    "lock-open":"▢",history:"↺","git-branch":"⎇","git-merge":"⑂","file-warning":"!","layers":"▤",
+    "file-check":"✓","clipboard-check":"✓",spinner:"◌",inbox:"▤","cloud-off":"⚠",check:"✓",alert:"!"
+  };
+  function superbotGlyph(name){return superbotGlyphs[name]||"ⓘ";}
+  function setSuperbotStatus(node,status,icon,label){
+    if(!node)return;
+    node.dataset.status=status||"neutral";
+    node.dataset.icon=icon||"";
+    node.textContent=superbotGlyph(icon)+" "+(label||"状态未知");
+  }
+  function superbotFillList(node,items){
+    if(!node)return;
+    node.replaceChildren();
+    (items||[]).forEach(text=>{
+      if(text===undefined||text===null||text==="")return;
+      node.appendChild(el("li","",String(text)));
+    });
+  }
+  function superbotRoleLabel(role){
+    if(role==="primary")return "主要仓库";
+    if(role==="secondary")return "辅助仓库";
+    return role||"";
+  }
+
+  let superbotView=null;
+  let superbotBusy=false;
+  let superbotTimer=null;
+
+  function renderSuperbotReminders(list){
+    const wrap=$("superbot-reminders-wrap"),ul=$("superbot-reminders");
+    if(!wrap||!ul)return;
+    ul.replaceChildren();
+    if(!list||list.length===0){wrap.hidden=true;return;}
+    wrap.hidden=false;
+    list.forEach(r=>{
+      const li=el("li","superbot-reminder");
+      li.dataset.status=r.status||"neutral";
+      li.dataset.icon=r.icon||"";
+      li.dataset.kind=r.reminder_kind||"";
+      const icon=el("span","superbot-icon",superbotGlyph(r.icon));
+      icon.setAttribute("aria-hidden","true");
+      li.appendChild(icon);
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(el("strong","",r.reminder_label||"提醒"));
+      const detail=[];
+      if(r.object_label)detail.push(r.object_label);
+      if(r.state_hint)detail.push(r.state_hint);
+      if(r.next_action)detail.push("下一步："+r.next_action);
+      if(detail.length)li.appendChild(el("span","muted"," · "+detail.join(" · ")));
+      if(r.occurred_at){
+        const t=document.createElement("time");
+        t.className="muted";
+        const d=new Date(r.occurred_at);
+        if(!isNaN(d.getTime())){t.dateTime=d.toISOString();t.textContent=" · "+d.toLocaleString();}
+        li.appendChild(t);
+      }
+      ul.appendChild(li);
+    });
+  }
+
+  function renderSuperbotError(data){
+    const fb=$("superbot-feedback");
+    if(!fb)return;
+    const label=(data&&data.label)||"操作没有完成";
+    const meaning=(data&&data.meaning)||"请稍后重试。";
+    const icon=(data&&data.icon)||"alert";
+    fb.hidden=false;
+    fb.dataset.status=(data&&data.status)||"error";
+    fb.dataset.icon=icon;
+    fb.textContent=superbotGlyph(icon)+" "+label+"："+meaning;
+  }
+
+  function renderSuperbot(v){
+    superbotView=v||{empty:true};
+    if(superbotTimer){clearTimeout(superbotTimer);superbotTimer=null;}
+    const statusEl=$("superbot-status");
+    const reasonEl=$("superbot-reason");
+    const messageEl=$("superbot-message");
+    const draftBox=$("superbot-draft");
+    const clarifyWrap=$("superbot-clarifications-wrap");
+    const answerWrap=$("superbot-answer-wrap");
+    const nextWrap=$("superbot-next-wrap");
+    const nextBtn=$("superbot-next");
+    if(!statusEl)return;
+    statusEl.hidden=true;
+    reasonEl.hidden=true;
+    messageEl.textContent="";
+    draftBox.hidden=true;
+    clarifyWrap.hidden=true;
+    answerWrap.hidden=true;
+    nextWrap.hidden=true;
+    nextBtn.disabled=true;
+    nextBtn.dataset.kind="";
+    const g=superbotView.goal||null;
+    if(superbotView.empty||!g){
+      setSuperbotStatus(statusEl,"empty","inbox","还没有目标");
+      statusEl.hidden=false;
+      messageEl.textContent="输入一句话描述目标，SuperBot 会整理成草案供你确认。";
+      renderSuperbotReminders([]);
+      return;
+    }
+    setSuperbotStatus(statusEl,g.state_status,g.state_icon,g.state_label);
+    statusEl.hidden=false;
+    if(g.reason_label){
+      reasonEl.hidden=false;
+      reasonEl.dataset.status=g.reason_status||"neutral";
+      reasonEl.dataset.icon=g.reason_icon||"";
+      reasonEl.textContent=superbotGlyph(g.reason_icon)+" "+g.reason_label+(g.reason_meaning?"："+g.reason_meaning:"");
+    }
+    if(g.raw_goal)messageEl.textContent="你的目标："+g.raw_goal;
+    const d=g.draft;
+    if(d){
+      draftBox.hidden=false;
+      $("superbot-draft-title").textContent=d.title||"目标草案";
+      const sg=d.structured_goal||{};
+      $("superbot-draft-summary").textContent=sg.summary||"";
+      const extra=[];
+      if((sg.constraints||[]).length)extra.push("约束："+sg.constraints.join("；"));
+      if((sg.deliverables||[]).length)extra.push("交付物："+sg.deliverables.join("；"));
+      $("superbot-draft-extra").textContent=extra.join(" ");
+      superbotFillList($("superbot-criteria"),(d.acceptance_criteria||[]).map(c=>c&&c.text?c.text:""));
+      superbotFillList($("superbot-milestones"),(d.milestones||[]).map(m=>m&&m.text?m.text:""));
+      superbotFillList($("superbot-stops"),d.stop_conditions||[]);
+      const roots=(d.workspace_spec&&d.workspace_spec.roots)||d.workspace_roots||[];
+      const rootsWrap=$("superbot-roots-wrap");
+      const rootList=$("superbot-roots");
+      rootList.replaceChildren();
+      if(roots.length){
+        rootsWrap.hidden=false;
+        roots.forEach(root=>{
+          const parts=[root.repo_id||"仓库"];
+          if(root.path_prefix)parts.push(root.path_prefix);
+          if(root.role)parts.push(superbotRoleLabel(root.role));
+          if(root.purpose)parts.push(root.purpose);
+          rootList.appendChild(el("li","",parts.join(" · ")));
+        });
+      }else{rootsWrap.hidden=true;}
+    }
+    const clarifications=g.clarifications||[];
+    const clarifyList=$("superbot-clarifications");
+    clarifyList.replaceChildren();
+    clarifications.forEach(c=>{
+      if(!c)return;
+      const text=(c.question||"")+(c.answer?"（已回答："+c.answer+"）":"");
+      if(text)clarifyList.appendChild(el("li","",text));
+    });
+    const next=g.next_action||superbotView.next_action||null;
+    const lastQuestion=g.clarification_question||superbotView.clarification_question||"";
+    if(clarifications.length||lastQuestion){
+      clarifyWrap.hidden=false;
+      if(!clarifications.length&&lastQuestion)clarifyList.appendChild(el("li","",lastQuestion));
+    }
+    const unanswered=clarifications.filter(c=>c&&!c.answer).slice(-1)[0];
+    if((next&&next.kind==="answer_clarification")||unanswered||(lastQuestion&&next&&next.kind==="answer_clarification")){
+      answerWrap.hidden=false;
+    }
+    renderSuperbotReminders(superbotView.reminders||g.reminders||[]);
+    if(next&&next.kind!=="wait"&&next.label){
+      nextWrap.hidden=false;
+      nextBtn.hidden=false;
+      nextBtn.textContent=next.label;
+      nextBtn.disabled=!next.enabled||superbotBusy;
+      nextBtn.dataset.kind=next.kind;
+    }else{
+      nextWrap.hidden=true;
+      if(next&&next.kind==="wait"){
+        messageEl.textContent=g.state_label||"正在整理目标";
+        superbotTimer=setTimeout(loadSuperbot,1500);
+      }
+    }
+  }
+
+  async function superbotPost(path,payload){
+    if(superbotBusy)return false;
+    superbotBusy=true;
+    if(superbotTimer){clearTimeout(superbotTimer);superbotTimer=null;}
+    const fb=$("superbot-feedback");
+    if(fb)fb.hidden=true;
+    const nextBtn=$("superbot-next");
+    if(nextBtn)nextBtn.disabled=true;
+    const submitBtn=$("superbot-submit");
+    if(submitBtn)submitBtn.disabled=true;
+    try{
+      const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload||{})});
+      let data=null;
+      try{data=await r.json();}catch(e){data=null;}
+      if(!r.ok||!data){renderSuperbotError(data);return false;}
+      renderSuperbot(data);
+      return true;
+    }catch(e){
+      renderSuperbotError({label:"操作没有完成",icon:"alert",status:"error",meaning:"暂时无法连接，请稍后重试。"});
+      return false;
+    }finally{
+      superbotBusy=false;
+      if(submitBtn)submitBtn.disabled=false;
+      const btn=$("superbot-next");
+      if(btn&&!btn.hidden)btn.disabled=false;
+    }
+  }
+
+  async function loadSuperbot(){
+    try{
+      const r=await fetch("/api/superbot",{cache:"no-store"});
+      let data=null;
+      try{data=await r.json();}catch(e){data=null;}
+      if(!r.ok||!data){renderSuperbotError(data);return;}
+      renderSuperbot(data);
+    }catch(e){
+      renderSuperbotError({label:"暂时无法读取目标",icon:"alert",status:"error",meaning:"请稍后重试。"});
+    }
+  }
+
+  async function superbotNextAction(){
+    if(superbotBusy||!superbotView||!superbotView.goal)return;
+    const g=superbotView.goal;
+    const next=g.next_action||superbotView.next_action||{};
+    const kind=next.kind||"";
+    const answerWrap=$("superbot-answer-wrap");
+    const answerEl=$("superbot-answer");
+    const answer=(answerEl&&answerWrap&&!answerWrap.hidden)?answerEl.value.trim():"";
+    const fb=$("superbot-feedback");
+    if(fb)fb.hidden=true;
+    if(kind==="confirm_draft"){await superbotPost("/api/superbot/goals/confirm",{});return;}
+    if(kind==="answer_clarification"||kind==="retry"){
+      const payload=answer?{clarification_answer:answer}:{};
+      const ok=await superbotPost("/api/superbot/goals/retry",payload);
+      if(ok&&answer&&answerEl)answerEl.value="";
+      return;
+    }
+    if(kind==="replace_session"){await superbotPost("/api/superbot/goals/replace",{});return;}
+    if(kind==="open_session"){const nodes=$("nodes");if(nodes&&nodes.scrollIntoView)nodes.scrollIntoView({behavior:"smooth"});return;}
+    if(kind==="configure_agent"||kind==="review_approval"||kind==="choose_node"||kind==="repair_pairing"){
+      if(fb){
+        fb.hidden=false;
+        fb.dataset.status=g.reason_status||"paused";
+        fb.dataset.icon=g.reason_icon||"";
+        fb.textContent=superbotGlyph(g.reason_icon)+" "+g.reason_label+"："+g.reason_meaning;
+      }
+      return;
+    }
+  }
+
+  const superbotForm=$("superbot-form");
+  if(superbotForm){
+    superbotForm.addEventListener("submit",async (e)=>{
+      e.preventDefault();
+      if(superbotBusy)return;
+      const input=$("superbot-goal");
+      const goal=(input&&input.value?input.value:"").trim();
+      if(!goal)return;
+      const statusEl=$("superbot-status");
+      setSuperbotStatus(statusEl,"pending","sparkles","正在整理目标");
+      statusEl.hidden=false;
+      const ok=await superbotPost("/api/superbot/goals",{goal:goal});
+      if(ok&&input)input.value="";
+    });
+  }
+  const superbotNextBtn=$("superbot-next");
+  if(superbotNextBtn)superbotNextBtn.addEventListener("click",superbotNextAction);
+  loadSuperbot();
+
 })();

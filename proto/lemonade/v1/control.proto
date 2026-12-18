@@ -27,6 +27,8 @@ service ControlService {
   // use a lemonade.read-request.v1 signed request.
   rpc SubmitTicketCommand(SubmitTicketCommandRequest) returns (SubmitTicketCommandResponse);
   rpc ReadTicket(ReadTicketRequest) returns (ReadTicketResponse);
+  rpc SubmitSuperBotCommand(SubmitSuperBotCommandRequest) returns (SubmitSuperBotCommandResponse);
+  rpc ReadSuperBot(ReadSuperBotRequest) returns (ReadSuperBotResponse);
 }
 
 message InitializeSpaceRequest {
@@ -367,5 +369,29 @@ message ReadTicketRequest {
 }
 
 message ReadTicketResponse {
+  string payload_json = 1;
+}
+
+message SubmitSuperBotCommandRequest {
+  CommandEnvelopeWire envelope = 1;
+}
+
+message SubmitSuperBotCommandResponse {
+  string goal_id = 1;
+  string draft_digest = 2;
+  string state = 3;
+  string ticket_id = 4;
+  string attempt_id = 5;
+  string session_id = 6;
+  string reason_code = 7;
+  string action_state = 8;
+  bool replayed = 9;
+}
+
+message ReadSuperBotRequest {
+  ReadRequestWire read_request = 1;
+}
+
+message ReadSuperBotResponse {
   string payload_json = 1;
 }

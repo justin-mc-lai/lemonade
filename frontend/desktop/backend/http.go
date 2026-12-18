@@ -9,21 +9,23 @@ import (
 	"github.com/lemonade-app/lemonade/internal/client"
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/localspace"
+	"github.com/lemonade-app/lemonade/internal/superbot"
 )
 
 // App is the local API surface. It owns no protocol logic; all reads and
 // writes go through the view builder and command service.
 type App struct {
-	builder      *Builder
-	commander    *CommandService
-	cache        *Cache
-	spaceID      string
-	signer       *Signer
-	assets       http.Handler
-	sshFlow        SSHFlow
-	ticketReader   TicketReader
-	ticketWriter   *ControlTicketWriter
-	ticketControl  *ControlTicketReader
+	builder       *Builder
+	commander     *CommandService
+	cache         *Cache
+	spaceID       string
+	signer        *Signer
+	assets        http.Handler
+	sshFlow       SSHFlow
+	ticketReader  TicketReader
+	ticketWriter  *ControlTicketWriter
+	ticketControl *ControlTicketReader
+	superBot      *SuperBotController
 }
 
 func NewApp(builder *Builder, commander *CommandService, cache *Cache, spaceID string, signer *Signer, assets http.Handler) *App {
@@ -69,8 +71,28 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /api/add-machine/diagnostics", a.addMachineDiagnostics)
 	mux.HandleFunc("GET /api/goal-review", a.ticketReview)
 	mux.HandleFunc("POST /api/goal-review", a.goalReviewAction)
+	mux.HandleFunc("GET /api/superbot", a.superbotPanel)
+	mux.HandleFunc("POST /api/superbot/goals", a.superbotSubmit)
+	mux.HandleFunc("POST /api/superbot/goals/confirm", a.superbotConfirm)
+	mux.HandleFunc("POST /api/superbot/goals/retry", a.superbotRetry)
+	mux.HandleFunc("POST /api/superbot/goals/replace", a.superbotReplace)
+	// The embedded asset fallback serves unmatched paths, so register the
+	// method-less SuperBot paths explicitly to keep wrong methods at 405.
+	for _, path := range []string{
+		"/api/superbot",
+		"/api/superbot/goals",
+		"/api/superbot/goals/confirm",
+		"/api/superbot/goals/retry",
+		"/api/superbot/goals/replace",
+	} {
+		mux.HandleFunc(path, a.superbotMethodNotAllowed)
+	}
 	mux.Handle("/", a.assets)
 	return mux
+}
+
+func (a *App) superbotMethodNotAllowed(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
 }
 
 func (a *App) dictionary(w http.ResponseWriter, r *http.Request) {
@@ -82,6 +104,7 @@ func (a *App) dictionary(w http.ResponseWriter, r *http.Request) {
 		"control_plane":       sharedControlPlane(),
 		"freshness":           sharedFreshness(),
 		"shared_status_texts": localspace.StatusDictionary(),
+		"superbot":            superbot.Dictionary(),
 	})
 }
 

@@ -50,7 +50,7 @@ func TestMigrationsReentrantAndUnknown(t *testing.T) {
 	if err := store.Migrate(ctx, db2, controlMigrations()); err != nil {
 		t.Fatalf("Migrate dir2: %v", err)
 	}
-	if _, err := db2.WriteDB().Exec(`INSERT INTO schema_migrations(version, name, applied_at) VALUES(5, 'future', 0)`); err != nil {
+	if _, err := db2.WriteDB().Exec(`INSERT INTO schema_migrations(version, name, applied_at) VALUES(6, 'future', 0)`); err != nil {
 		t.Fatalf("insert future migration: %v", err)
 	}
 	if err := db2.Close(); err != nil {

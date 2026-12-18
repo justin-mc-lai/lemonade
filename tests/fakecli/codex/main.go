@@ -215,6 +215,13 @@ func (s *server) handleRequest(idRaw json.RawMessage, method string, paramsRaw j
 			s.respondError(id, -32000, "not logged in: run codex login")
 			return
 		}
+		if custom := os.Getenv("FAKE_CODEX_MODELS_JSON"); custom != "" {
+			var data []map[string]any
+			if json.Unmarshal([]byte(custom), &data) == nil {
+				s.respond(id, map[string]any{"data": data})
+				return
+			}
+		}
 		data := []map[string]any{
 			{"id": "fake-codex-model", "displayName": "Fake Codex Model", "isDefault": true, "hidden": false},
 			{"id": "fake-codex-fast", "displayName": "Fake Codex Fast", "isDefault": false, "hidden": false},
@@ -245,19 +252,61 @@ func str(m map[string]any, key string) string {
 	return ""
 }
 
+func threadLabel(model string) string {
+	if v := os.Getenv("FAKE_CODEX_THREAD_MODEL_LABEL"); v != "" {
+		return v
+	}
+	if model == "" {
+		return "fake-codex-model"
+	}
+	return model
+}
+
+func isSuperbotDraftPrompt(text string) bool {
+	return strings.HasPrefix(text, "You are SuperBot preparing a goal draft")
+}
+
+func recordCwd(cwd string) {
+	path := os.Getenv("FAKE_CODEX_CWD_LOG")
+	if path == "" || cwd == "" {
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o700)
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600); err == nil {
+		_, _ = f.WriteString(cwd + "\n")
+		_ = f.Close()
+	}
+}
+
+func writeDraftSandboxMarker(cwd string) {
+	marker := os.Getenv("FAKE_CODEX_DRAFT_SANDBOX_MARKER")
+	if marker == "" || !strings.Contains(filepath.ToSlash(cwd), "/drafts/") {
+		return
+	}
+	raw, err := os.ReadFile(marker)
+	if err != nil {
+		return
+	}
+	name := strings.TrimSpace(string(raw))
+	if name == "" || strings.ContainsAny(name, `/\`) {
+		return
+	}
+	_ = os.WriteFile(filepath.Join(cwd, name), []byte("draft sandbox marker\n"), 0o600)
+}
+
 func (s *server) handleThreadStart(id any, params map[string]any) {
 	s.state.NextThread++
 	tid := "thr-" + strconv.Itoa(s.state.NextThread)
 	model := str(params, "model")
 	cwd := str(params, "cwd")
+	recordCwd(cwd)
+	writeDraftSandboxMarker(cwd)
+	s.log(map[string]any{"event": "thread_start", "cwd": cwd, "model": model})
 	now := time.Now().UnixMilli()
 	th := &thread{ID: tid, Cwd: cwd, Model: model, UpdatedAt: now, NextTurn: 1}
 	s.state.Threads[tid] = th
 	s.saveState()
-	label := model
-	if label == "" {
-		label = "fake-codex-model"
-	}
+	label := threadLabel(model)
 	resp := map[string]any{"thread": map[string]any{"id": tid, "cwd": cwd, "model": label}, "model": label}
 	if s.secret != "" {
 		resp["secret"] = s.secret
@@ -272,10 +321,7 @@ func (s *server) handleThreadResume(id any, params map[string]any) {
 		s.respondError(id, -32000, "thread not found: "+tid)
 		return
 	}
-	label := th.Model
-	if label == "" {
-		label = "fake-codex-model"
-	}
+	label := threadLabel(th.Model)
 	s.respond(id, map[string]any{"thread": map[string]any{"id": tid, "cwd": th.Cwd, "model": label}, "model": label})
 }
 
@@ -371,7 +417,27 @@ func (s *server) driveTurn() {
 	if a == nil {
 		return
 	}
+	if isSuperbotDraftPrompt(a.input) {
+		if draft := os.Getenv("FAKE_CODEX_DRAFT_JSON"); draft != "" {
+			s.finishTurn("completed", draft)
+			return
+		}
+	}
+	if override := os.Getenv("FAKE_CODEX_TURN_BEHAVIOR"); override != "" {
+		switch override {
+		case "approval", "waiting_approval":
+			a.behavior = "fake-approve"
+		case "fail", "failed":
+			a.behavior = "fake-fail"
+		case "complete", "completed":
+			a.behavior = "complete"
+		default:
+			a.behavior = override
+		}
+	}
 	switch a.behavior {
+	case "hang":
+		return
 	case "fake-fail":
 		s.finishTurn("failed", "")
 	case "fake-two":

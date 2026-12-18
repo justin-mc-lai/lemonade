@@ -3177,6 +3177,246 @@ func (x *ReadTicketResponse) GetPayloadJson() string {
 	return ""
 }
 
+type SubmitSuperBotCommandRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Envelope      *CommandEnvelopeWire   `protobuf:"bytes,1,opt,name=envelope,proto3" json:"envelope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitSuperBotCommandRequest) Reset() {
+	*x = SubmitSuperBotCommandRequest{}
+	mi := &file_lemonade_v1_control_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitSuperBotCommandRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitSuperBotCommandRequest) ProtoMessage() {}
+
+func (x *SubmitSuperBotCommandRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_control_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitSuperBotCommandRequest.ProtoReflect.Descriptor instead.
+func (*SubmitSuperBotCommandRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *SubmitSuperBotCommandRequest) GetEnvelope() *CommandEnvelopeWire {
+	if x != nil {
+		return x.Envelope
+	}
+	return nil
+}
+
+type SubmitSuperBotCommandResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	GoalId        string                 `protobuf:"bytes,1,opt,name=goal_id,json=goalId,proto3" json:"goal_id,omitempty"`
+	DraftDigest   string                 `protobuf:"bytes,2,opt,name=draft_digest,json=draftDigest,proto3" json:"draft_digest,omitempty"`
+	State         string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	TicketId      string                 `protobuf:"bytes,4,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	AttemptId     string                 `protobuf:"bytes,5,opt,name=attempt_id,json=attemptId,proto3" json:"attempt_id,omitempty"`
+	SessionId     string                 `protobuf:"bytes,6,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	ReasonCode    string                 `protobuf:"bytes,7,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	ActionState   string                 `protobuf:"bytes,8,opt,name=action_state,json=actionState,proto3" json:"action_state,omitempty"`
+	Replayed      bool                   `protobuf:"varint,9,opt,name=replayed,proto3" json:"replayed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitSuperBotCommandResponse) Reset() {
+	*x = SubmitSuperBotCommandResponse{}
+	mi := &file_lemonade_v1_control_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitSuperBotCommandResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitSuperBotCommandResponse) ProtoMessage() {}
+
+func (x *SubmitSuperBotCommandResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_control_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitSuperBotCommandResponse.ProtoReflect.Descriptor instead.
+func (*SubmitSuperBotCommandResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *SubmitSuperBotCommandResponse) GetGoalId() string {
+	if x != nil {
+		return x.GoalId
+	}
+	return ""
+}
+
+func (x *SubmitSuperBotCommandResponse) GetDraftDigest() string {
+	if x != nil {
+		return x.DraftDigest
+	}
+	return ""
+}
+
+func (x *SubmitSuperBotCommandResponse) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *SubmitSuperBotCommandResponse) GetTicketId() string {
+	if x != nil {
+		return x.TicketId
+	}
+	return ""
+}
+
+func (x *SubmitSuperBotCommandResponse) GetAttemptId() string {
+	if x != nil {
+		return x.AttemptId
+	}
+	return ""
+}
+
+func (x *SubmitSuperBotCommandResponse) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SubmitSuperBotCommandResponse) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *SubmitSuperBotCommandResponse) GetActionState() string {
+	if x != nil {
+		return x.ActionState
+	}
+	return ""
+}
+
+func (x *SubmitSuperBotCommandResponse) GetReplayed() bool {
+	if x != nil {
+		return x.Replayed
+	}
+	return false
+}
+
+type ReadSuperBotRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest   *ReadRequestWire       `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadSuperBotRequest) Reset() {
+	*x = ReadSuperBotRequest{}
+	mi := &file_lemonade_v1_control_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadSuperBotRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadSuperBotRequest) ProtoMessage() {}
+
+func (x *ReadSuperBotRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_control_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadSuperBotRequest.ProtoReflect.Descriptor instead.
+func (*ReadSuperBotRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ReadSuperBotRequest) GetReadRequest() *ReadRequestWire {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+type ReadSuperBotResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PayloadJson   string                 `protobuf:"bytes,1,opt,name=payload_json,json=payloadJson,proto3" json:"payload_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadSuperBotResponse) Reset() {
+	*x = ReadSuperBotResponse{}
+	mi := &file_lemonade_v1_control_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadSuperBotResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadSuperBotResponse) ProtoMessage() {}
+
+func (x *ReadSuperBotResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_control_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadSuperBotResponse.ProtoReflect.Descriptor instead.
+func (*ReadSuperBotResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_control_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *ReadSuperBotResponse) GetPayloadJson() string {
+	if x != nil {
+		return x.PayloadJson
+	}
+	return ""
+}
+
 var File_lemonade_v1_control_proto protoreflect.FileDescriptor
 
 const file_lemonade_v1_control_proto_rawDesc = "" +
@@ -3483,7 +3723,26 @@ const file_lemonade_v1_control_proto_rawDesc = "" +
 	"\x11ReadTicketRequest\x12?\n" +
 	"\fread_request\x18\x01 \x01(\v2\x1c.lemonade.v1.ReadRequestWireR\vreadRequest\"7\n" +
 	"\x12ReadTicketResponse\x12!\n" +
-	"\fpayload_json\x18\x01 \x01(\tR\vpayloadJson2\x9e\r\n" +
+	"\fpayload_json\x18\x01 \x01(\tR\vpayloadJson\"\\\n" +
+	"\x1cSubmitSuperBotCommandRequest\x12<\n" +
+	"\benvelope\x18\x01 \x01(\v2 .lemonade.v1.CommandEnvelopeWireR\benvelope\"\xac\x02\n" +
+	"\x1dSubmitSuperBotCommandResponse\x12\x17\n" +
+	"\agoal_id\x18\x01 \x01(\tR\x06goalId\x12!\n" +
+	"\fdraft_digest\x18\x02 \x01(\tR\vdraftDigest\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x1b\n" +
+	"\tticket_id\x18\x04 \x01(\tR\bticketId\x12\x1d\n" +
+	"\n" +
+	"attempt_id\x18\x05 \x01(\tR\tattemptId\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x06 \x01(\tR\tsessionId\x12\x1f\n" +
+	"\vreason_code\x18\a \x01(\tR\n" +
+	"reasonCode\x12!\n" +
+	"\faction_state\x18\b \x01(\tR\vactionState\x12\x1a\n" +
+	"\breplayed\x18\t \x01(\bR\breplayed\"V\n" +
+	"\x13ReadSuperBotRequest\x12?\n" +
+	"\fread_request\x18\x01 \x01(\v2\x1c.lemonade.v1.ReadRequestWireR\vreadRequest\"9\n" +
+	"\x14ReadSuperBotResponse\x12!\n" +
+	"\fpayload_json\x18\x01 \x01(\tR\vpayloadJson2\xe3\x0e\n" +
 	"\x0eControlService\x12\\\n" +
 	"\x0fInitializeSpace\x12#.lemonade.v1.InitializeSpaceRequest\x1a$.lemonade.v1.InitializeSpaceResponse\x12P\n" +
 	"\vIssueInvite\x12\x1f.lemonade.v1.IssueInviteRequest\x1a .lemonade.v1.IssueInviteResponse\x12P\n" +
@@ -3503,7 +3762,9 @@ const file_lemonade_v1_control_proto_rawDesc = "" +
 	"\x15WatchDirectoryVersion\x12).lemonade.v1.WatchDirectoryVersionRequest\x1a*.lemonade.v1.WatchDirectoryVersionResponse0\x01\x12h\n" +
 	"\x13SubmitTicketCommand\x12'.lemonade.v1.SubmitTicketCommandRequest\x1a(.lemonade.v1.SubmitTicketCommandResponse\x12M\n" +
 	"\n" +
-	"ReadTicket\x12\x1e.lemonade.v1.ReadTicketRequest\x1a\x1f.lemonade.v1.ReadTicketResponseBOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
+	"ReadTicket\x12\x1e.lemonade.v1.ReadTicketRequest\x1a\x1f.lemonade.v1.ReadTicketResponse\x12n\n" +
+	"\x15SubmitSuperBotCommand\x12).lemonade.v1.SubmitSuperBotCommandRequest\x1a*.lemonade.v1.SubmitSuperBotCommandResponse\x12S\n" +
+	"\fReadSuperBot\x12 .lemonade.v1.ReadSuperBotRequest\x1a!.lemonade.v1.ReadSuperBotResponseBOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
 
 var (
 	file_lemonade_v1_control_proto_rawDescOnce sync.Once
@@ -3517,7 +3778,7 @@ func file_lemonade_v1_control_proto_rawDescGZIP() []byte {
 	return file_lemonade_v1_control_proto_rawDescData
 }
 
-var file_lemonade_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_lemonade_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_lemonade_v1_control_proto_goTypes = []any{
 	(*InitializeSpaceRequest)(nil),            // 0: lemonade.v1.InitializeSpaceRequest
 	(*InitializeSpaceResponse)(nil),           // 1: lemonade.v1.InitializeSpaceResponse
@@ -3556,66 +3817,76 @@ var file_lemonade_v1_control_proto_goTypes = []any{
 	(*SubmitTicketCommandResponse)(nil),       // 34: lemonade.v1.SubmitTicketCommandResponse
 	(*ReadTicketRequest)(nil),                 // 35: lemonade.v1.ReadTicketRequest
 	(*ReadTicketResponse)(nil),                // 36: lemonade.v1.ReadTicketResponse
-	(*DevicePublicKeys)(nil),                  // 37: lemonade.v1.DevicePublicKeys
-	(*NodeScope)(nil),                         // 38: lemonade.v1.NodeScope
-	(*SignedDirectorySnapshot)(nil),           // 39: lemonade.v1.SignedDirectorySnapshot
-	(*ReadRequest)(nil),                       // 40: lemonade.v1.ReadRequest
+	(*SubmitSuperBotCommandRequest)(nil),      // 37: lemonade.v1.SubmitSuperBotCommandRequest
+	(*SubmitSuperBotCommandResponse)(nil),     // 38: lemonade.v1.SubmitSuperBotCommandResponse
+	(*ReadSuperBotRequest)(nil),               // 39: lemonade.v1.ReadSuperBotRequest
+	(*ReadSuperBotResponse)(nil),              // 40: lemonade.v1.ReadSuperBotResponse
+	(*DevicePublicKeys)(nil),                  // 41: lemonade.v1.DevicePublicKeys
+	(*NodeScope)(nil),                         // 42: lemonade.v1.NodeScope
+	(*SignedDirectorySnapshot)(nil),           // 43: lemonade.v1.SignedDirectorySnapshot
+	(*ReadRequest)(nil),                       // 44: lemonade.v1.ReadRequest
 }
 var file_lemonade_v1_control_proto_depIdxs = []int32{
-	37, // 0: lemonade.v1.InitializeSpaceRequest.device:type_name -> lemonade.v1.DevicePublicKeys
-	38, // 1: lemonade.v1.IssueInviteRequest.node_scope:type_name -> lemonade.v1.NodeScope
-	38, // 2: lemonade.v1.IssueInviteResponse.node_scope:type_name -> lemonade.v1.NodeScope
-	37, // 3: lemonade.v1.ClaimInviteRequest.device:type_name -> lemonade.v1.DevicePublicKeys
-	38, // 4: lemonade.v1.ApproveInviteClaimResponse.node_scope:type_name -> lemonade.v1.NodeScope
-	38, // 5: lemonade.v1.UpdateDeviceAuthorizationRequest.node_scope:type_name -> lemonade.v1.NodeScope
-	38, // 6: lemonade.v1.UpdateDeviceAuthorizationResponse.node_scope:type_name -> lemonade.v1.NodeScope
-	39, // 7: lemonade.v1.RegisterNodeResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
+	41, // 0: lemonade.v1.InitializeSpaceRequest.device:type_name -> lemonade.v1.DevicePublicKeys
+	42, // 1: lemonade.v1.IssueInviteRequest.node_scope:type_name -> lemonade.v1.NodeScope
+	42, // 2: lemonade.v1.IssueInviteResponse.node_scope:type_name -> lemonade.v1.NodeScope
+	41, // 3: lemonade.v1.ClaimInviteRequest.device:type_name -> lemonade.v1.DevicePublicKeys
+	42, // 4: lemonade.v1.ApproveInviteClaimResponse.node_scope:type_name -> lemonade.v1.NodeScope
+	42, // 5: lemonade.v1.UpdateDeviceAuthorizationRequest.node_scope:type_name -> lemonade.v1.NodeScope
+	42, // 6: lemonade.v1.UpdateDeviceAuthorizationResponse.node_scope:type_name -> lemonade.v1.NodeScope
+	43, // 7: lemonade.v1.RegisterNodeResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
 	18, // 8: lemonade.v1.UpdateNodeEndpointsRequest.endpoints:type_name -> lemonade.v1.EndpointHint
-	39, // 9: lemonade.v1.UpdateNodeEndpointsResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
-	40, // 10: lemonade.v1.GetDirectorySnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
-	39, // 11: lemonade.v1.GetDirectorySnapshotResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
-	40, // 12: lemonade.v1.WatchDirectoryVersionRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	43, // 9: lemonade.v1.UpdateNodeEndpointsResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
+	44, // 10: lemonade.v1.GetDirectorySnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	43, // 11: lemonade.v1.GetDirectorySnapshotResponse.snapshot:type_name -> lemonade.v1.SignedDirectorySnapshot
+	44, // 12: lemonade.v1.WatchDirectoryVersionRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	31, // 13: lemonade.v1.SubmitTicketCommandRequest.envelope:type_name -> lemonade.v1.CommandEnvelopeWire
 	32, // 14: lemonade.v1.ReadTicketRequest.read_request:type_name -> lemonade.v1.ReadRequestWire
-	0,  // 15: lemonade.v1.ControlService.InitializeSpace:input_type -> lemonade.v1.InitializeSpaceRequest
-	2,  // 16: lemonade.v1.ControlService.IssueInvite:input_type -> lemonade.v1.IssueInviteRequest
-	4,  // 17: lemonade.v1.ControlService.ClaimInvite:input_type -> lemonade.v1.ClaimInviteRequest
-	6,  // 18: lemonade.v1.ControlService.ApproveInviteClaim:input_type -> lemonade.v1.ApproveInviteClaimRequest
-	8,  // 19: lemonade.v1.ControlService.RevokeInvite:input_type -> lemonade.v1.RevokeInviteRequest
-	10, // 20: lemonade.v1.ControlService.UpdateDeviceAuthorization:input_type -> lemonade.v1.UpdateDeviceAuthorizationRequest
-	12, // 21: lemonade.v1.ControlService.RevokeDevice:input_type -> lemonade.v1.RevokeDeviceRequest
-	14, // 22: lemonade.v1.ControlService.RegisterNode:input_type -> lemonade.v1.RegisterNodeRequest
-	16, // 23: lemonade.v1.ControlService.RevokeNode:input_type -> lemonade.v1.RevokeNodeRequest
-	19, // 24: lemonade.v1.ControlService.UpdateNodeEndpoints:input_type -> lemonade.v1.UpdateNodeEndpointsRequest
-	25, // 25: lemonade.v1.ControlService.IssueEnrollmentTicket:input_type -> lemonade.v1.IssueEnrollmentTicketRequest
-	27, // 26: lemonade.v1.ControlService.HandoffEnrollmentTicket:input_type -> lemonade.v1.HandoffEnrollmentTicketRequest
-	29, // 27: lemonade.v1.ControlService.RevokeEnrollmentTicket:input_type -> lemonade.v1.RevokeEnrollmentTicketRequest
-	21, // 28: lemonade.v1.ControlService.GetDirectorySnapshot:input_type -> lemonade.v1.GetDirectorySnapshotRequest
-	23, // 29: lemonade.v1.ControlService.WatchDirectoryVersion:input_type -> lemonade.v1.WatchDirectoryVersionRequest
-	33, // 30: lemonade.v1.ControlService.SubmitTicketCommand:input_type -> lemonade.v1.SubmitTicketCommandRequest
-	35, // 31: lemonade.v1.ControlService.ReadTicket:input_type -> lemonade.v1.ReadTicketRequest
-	1,  // 32: lemonade.v1.ControlService.InitializeSpace:output_type -> lemonade.v1.InitializeSpaceResponse
-	3,  // 33: lemonade.v1.ControlService.IssueInvite:output_type -> lemonade.v1.IssueInviteResponse
-	5,  // 34: lemonade.v1.ControlService.ClaimInvite:output_type -> lemonade.v1.ClaimInviteResponse
-	7,  // 35: lemonade.v1.ControlService.ApproveInviteClaim:output_type -> lemonade.v1.ApproveInviteClaimResponse
-	9,  // 36: lemonade.v1.ControlService.RevokeInvite:output_type -> lemonade.v1.RevokeInviteResponse
-	11, // 37: lemonade.v1.ControlService.UpdateDeviceAuthorization:output_type -> lemonade.v1.UpdateDeviceAuthorizationResponse
-	13, // 38: lemonade.v1.ControlService.RevokeDevice:output_type -> lemonade.v1.RevokeDeviceResponse
-	15, // 39: lemonade.v1.ControlService.RegisterNode:output_type -> lemonade.v1.RegisterNodeResponse
-	17, // 40: lemonade.v1.ControlService.RevokeNode:output_type -> lemonade.v1.RevokeNodeResponse
-	20, // 41: lemonade.v1.ControlService.UpdateNodeEndpoints:output_type -> lemonade.v1.UpdateNodeEndpointsResponse
-	26, // 42: lemonade.v1.ControlService.IssueEnrollmentTicket:output_type -> lemonade.v1.IssueEnrollmentTicketResponse
-	28, // 43: lemonade.v1.ControlService.HandoffEnrollmentTicket:output_type -> lemonade.v1.HandoffEnrollmentTicketResponse
-	30, // 44: lemonade.v1.ControlService.RevokeEnrollmentTicket:output_type -> lemonade.v1.RevokeEnrollmentTicketResponse
-	22, // 45: lemonade.v1.ControlService.GetDirectorySnapshot:output_type -> lemonade.v1.GetDirectorySnapshotResponse
-	24, // 46: lemonade.v1.ControlService.WatchDirectoryVersion:output_type -> lemonade.v1.WatchDirectoryVersionResponse
-	34, // 47: lemonade.v1.ControlService.SubmitTicketCommand:output_type -> lemonade.v1.SubmitTicketCommandResponse
-	36, // 48: lemonade.v1.ControlService.ReadTicket:output_type -> lemonade.v1.ReadTicketResponse
-	32, // [32:49] is the sub-list for method output_type
-	15, // [15:32] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	31, // 15: lemonade.v1.SubmitSuperBotCommandRequest.envelope:type_name -> lemonade.v1.CommandEnvelopeWire
+	32, // 16: lemonade.v1.ReadSuperBotRequest.read_request:type_name -> lemonade.v1.ReadRequestWire
+	0,  // 17: lemonade.v1.ControlService.InitializeSpace:input_type -> lemonade.v1.InitializeSpaceRequest
+	2,  // 18: lemonade.v1.ControlService.IssueInvite:input_type -> lemonade.v1.IssueInviteRequest
+	4,  // 19: lemonade.v1.ControlService.ClaimInvite:input_type -> lemonade.v1.ClaimInviteRequest
+	6,  // 20: lemonade.v1.ControlService.ApproveInviteClaim:input_type -> lemonade.v1.ApproveInviteClaimRequest
+	8,  // 21: lemonade.v1.ControlService.RevokeInvite:input_type -> lemonade.v1.RevokeInviteRequest
+	10, // 22: lemonade.v1.ControlService.UpdateDeviceAuthorization:input_type -> lemonade.v1.UpdateDeviceAuthorizationRequest
+	12, // 23: lemonade.v1.ControlService.RevokeDevice:input_type -> lemonade.v1.RevokeDeviceRequest
+	14, // 24: lemonade.v1.ControlService.RegisterNode:input_type -> lemonade.v1.RegisterNodeRequest
+	16, // 25: lemonade.v1.ControlService.RevokeNode:input_type -> lemonade.v1.RevokeNodeRequest
+	19, // 26: lemonade.v1.ControlService.UpdateNodeEndpoints:input_type -> lemonade.v1.UpdateNodeEndpointsRequest
+	25, // 27: lemonade.v1.ControlService.IssueEnrollmentTicket:input_type -> lemonade.v1.IssueEnrollmentTicketRequest
+	27, // 28: lemonade.v1.ControlService.HandoffEnrollmentTicket:input_type -> lemonade.v1.HandoffEnrollmentTicketRequest
+	29, // 29: lemonade.v1.ControlService.RevokeEnrollmentTicket:input_type -> lemonade.v1.RevokeEnrollmentTicketRequest
+	21, // 30: lemonade.v1.ControlService.GetDirectorySnapshot:input_type -> lemonade.v1.GetDirectorySnapshotRequest
+	23, // 31: lemonade.v1.ControlService.WatchDirectoryVersion:input_type -> lemonade.v1.WatchDirectoryVersionRequest
+	33, // 32: lemonade.v1.ControlService.SubmitTicketCommand:input_type -> lemonade.v1.SubmitTicketCommandRequest
+	35, // 33: lemonade.v1.ControlService.ReadTicket:input_type -> lemonade.v1.ReadTicketRequest
+	37, // 34: lemonade.v1.ControlService.SubmitSuperBotCommand:input_type -> lemonade.v1.SubmitSuperBotCommandRequest
+	39, // 35: lemonade.v1.ControlService.ReadSuperBot:input_type -> lemonade.v1.ReadSuperBotRequest
+	1,  // 36: lemonade.v1.ControlService.InitializeSpace:output_type -> lemonade.v1.InitializeSpaceResponse
+	3,  // 37: lemonade.v1.ControlService.IssueInvite:output_type -> lemonade.v1.IssueInviteResponse
+	5,  // 38: lemonade.v1.ControlService.ClaimInvite:output_type -> lemonade.v1.ClaimInviteResponse
+	7,  // 39: lemonade.v1.ControlService.ApproveInviteClaim:output_type -> lemonade.v1.ApproveInviteClaimResponse
+	9,  // 40: lemonade.v1.ControlService.RevokeInvite:output_type -> lemonade.v1.RevokeInviteResponse
+	11, // 41: lemonade.v1.ControlService.UpdateDeviceAuthorization:output_type -> lemonade.v1.UpdateDeviceAuthorizationResponse
+	13, // 42: lemonade.v1.ControlService.RevokeDevice:output_type -> lemonade.v1.RevokeDeviceResponse
+	15, // 43: lemonade.v1.ControlService.RegisterNode:output_type -> lemonade.v1.RegisterNodeResponse
+	17, // 44: lemonade.v1.ControlService.RevokeNode:output_type -> lemonade.v1.RevokeNodeResponse
+	20, // 45: lemonade.v1.ControlService.UpdateNodeEndpoints:output_type -> lemonade.v1.UpdateNodeEndpointsResponse
+	26, // 46: lemonade.v1.ControlService.IssueEnrollmentTicket:output_type -> lemonade.v1.IssueEnrollmentTicketResponse
+	28, // 47: lemonade.v1.ControlService.HandoffEnrollmentTicket:output_type -> lemonade.v1.HandoffEnrollmentTicketResponse
+	30, // 48: lemonade.v1.ControlService.RevokeEnrollmentTicket:output_type -> lemonade.v1.RevokeEnrollmentTicketResponse
+	22, // 49: lemonade.v1.ControlService.GetDirectorySnapshot:output_type -> lemonade.v1.GetDirectorySnapshotResponse
+	24, // 50: lemonade.v1.ControlService.WatchDirectoryVersion:output_type -> lemonade.v1.WatchDirectoryVersionResponse
+	34, // 51: lemonade.v1.ControlService.SubmitTicketCommand:output_type -> lemonade.v1.SubmitTicketCommandResponse
+	36, // 52: lemonade.v1.ControlService.ReadTicket:output_type -> lemonade.v1.ReadTicketResponse
+	38, // 53: lemonade.v1.ControlService.SubmitSuperBotCommand:output_type -> lemonade.v1.SubmitSuperBotCommandResponse
+	40, // 54: lemonade.v1.ControlService.ReadSuperBot:output_type -> lemonade.v1.ReadSuperBotResponse
+	36, // [36:55] is the sub-list for method output_type
+	17, // [17:36] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_lemonade_v1_control_proto_init() }
@@ -3630,7 +3901,7 @@ func file_lemonade_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lemonade_v1_control_proto_rawDesc), len(file_lemonade_v1_control_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   37,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

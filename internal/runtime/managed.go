@@ -943,6 +943,7 @@ func (n *Node) executeManagedStop(env domain.CommandEnvelope, adapterName, sessi
 		return
 	}
 	now := domain.NowMillis(n.clock)
+	var draftConfig []byte
 	_ = n.applyManagedTx(func(ctx context.Context, tx *sql.Tx, ap *eventstore.Appender) error {
 		sess, inc, lerr := n.loadCurrentSession(ctx, tx, sessionID)
 		if lerr != nil {
@@ -964,11 +965,15 @@ func (n *Node) executeManagedStop(env domain.CommandEnvelope, adapterName, sessi
 		if _, cerr := approval.CancelPendingTx(ctx, tx, ap, sess.SessionID, inc.IncarnationID, now, env.CommandID); cerr != nil {
 			return cerr
 		}
+		draftConfig = append([]byte(nil), sess.AdapterConfig...)
 		_, cerr := n.managedCompleteCommandTx(ctx, tx, ap, env, sessionID, incarnationID, "", sessionID, adapterName, sess.NativeSessionRef, resultPayload{
 			State: target, Epoch: sess.ControlEpoch,
 		}, now)
 		return cerr
 	})
+	if len(draftConfig) > 0 {
+		n.cleanupDraftSandbox(draftConfig)
+	}
 }
 
 // ---- interrupt ----

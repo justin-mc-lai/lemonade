@@ -252,6 +252,16 @@ func (n *Node) handleSessionStartTx(ctx context.Context, tx *sql.Tx, ap *eventst
 		res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeInvalidPayload, now)
 		return res, nil, rerr
 	}
+	if effScenario, _, berr := n.resolveSuperbotScenario(ctx, tx, env, payload.Scenario); berr != nil {
+		code := domain.CodeInvalidState
+		if de, ok := domain.AsError(berr); ok {
+			code = de.Code
+		}
+		res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, code, now)
+		return res, nil, rerr
+	} else {
+		payload.Scenario = effScenario
+	}
 	if payload.Adapter != adapter.NameFake {
 		ad := n.adapterByName(payload.Adapter)
 		if ad == nil || !ad.Capabilities().Supports(domain.CommandTypeSessionStart) {
@@ -544,7 +554,8 @@ func (n *Node) handleStopTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Appe
 		eventPayload{CommandID: env.CommandID, Type: env.Type, Outcome: domain.OutcomeCompleted, SessionID: sess.SessionID, IncarnationID: inc.IncarnationID, StreamID: sess.SessionID}); err != nil {
 		return nil, nil, err
 	}
-	return &CommandResult{CommandID: env.CommandID, Status: domain.CommandCompleted, Outcome: domain.OutcomeCompleted, ResultJSON: resJSON, SessionID: sess.SessionID, IncarnationID: inc.IncarnationID}, nil, nil
+	draftConfig := append([]byte(nil), sess.AdapterConfig...)
+	return &CommandResult{CommandID: env.CommandID, Status: domain.CommandCompleted, Outcome: domain.OutcomeCompleted, ResultJSON: resJSON, SessionID: sess.SessionID, IncarnationID: inc.IncarnationID}, func() { n.cleanupDraftSandbox(draftConfig) }, nil
 }
 
 func (n *Node) handleApprovalResolveTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Appender, env domain.CommandEnvelope, now int64) (*CommandResult, func(), error) {

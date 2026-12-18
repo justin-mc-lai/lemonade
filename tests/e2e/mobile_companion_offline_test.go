@@ -100,7 +100,7 @@ func TestMobileCompanionOfflineDegradationReconnectAndPendingClaim(t *testing.T)
 	}
 
 	// Global writes are paused with offline_write_paused while offline.
-	for _, path := range []string{"/api/tickets", "/api/delivery/submit", "/api/revoke-sync", "/api/relay/renew"} {
+	for _, path := range []string{"/api/tickets", "/api/delivery/submit", "/api/revoke-sync", "/api/relay/renew", "/api/superbot/goals"} {
 		status, obj, raw := h.post(path, map[string]any{"note": "离线暂停检查"})
 		if status != http.StatusServiceUnavailable || str(obj, "code") != domain.CodeOfflineWritePaused ||
 			boolean(obj, "created") || str(obj, "description") == "" || objField(obj, "next_action") == nil {

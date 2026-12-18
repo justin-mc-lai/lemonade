@@ -101,4 +101,15 @@ const (
 	CodeWorktreeConflict    = "worktree_conflict"
 	CodeInvalidBaseRef      = "invalid_base_ref"
 	CodeCheckpointLimit     = "checkpoint_limit"
+
+	CodeGoalDraftChanged          = "goal_draft_changed"
+	CodeNoAvailableAgentModel     = "no_available_agent_model"
+	CodeSuperBotExecutorUnavail   = "superbot_executor_unavailable"
+	CodeSuperBotTimeout           = "superbot_timeout"
+	CodeAgentApprovalRequired     = "agent_approval_required"
+	CodeGoalDraftInvalid          = "goal_draft_invalid"
+	CodeGoalClarificationRequired = "goal_clarification_required"
+	CodeModelLabelMismatch        = "model_label_mismatch"
+	CodeSessionReplaceFailed      = "session_replace_failed"
+	CodeSuperBotInterrupted       = "superbot_interrupted"
 )

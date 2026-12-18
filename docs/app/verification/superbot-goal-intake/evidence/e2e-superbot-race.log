@@ -1,0 +1,20 @@
+=== RUN   TestSuperBotGoalIntakeSignedEnvelopeAuthAuditCheckpointE2E
+--- PASS: TestSuperBotGoalIntakeSignedEnvelopeAuthAuditCheckpointE2E (7.41s)
+=== RUN   TestSuperBotGoalIntakeDesktopFlowEndToEnd
+--- PASS: TestSuperBotGoalIntakeDesktopFlowEndToEnd (4.93s)
+=== RUN   TestSuperBotGoalIntakeMobileReadOnlyOnlineAndOfflineE2E
+--- PASS: TestSuperBotGoalIntakeMobileReadOnlyOnlineAndOfflineE2E (4.69s)
+=== RUN   TestSuperBotGoalIntakeNoDefaultModelE2E
+--- PASS: TestSuperBotGoalIntakeNoDefaultModelE2E (3.26s)
+=== RUN   TestSuperBotGoalIntakeDraftMismatchApprovalAndTimeoutE2E
+--- PASS: TestSuperBotGoalIntakeDraftMismatchApprovalAndTimeoutE2E (2.33s)
+=== RUN   TestSuperBotGoalIntakePromptAcceptanceApprovalAndFailureE2E
+--- PASS: TestSuperBotGoalIntakePromptAcceptanceApprovalAndFailureE2E (5.36s)
+=== RUN   TestSuperBotGoalIntakeRestartInterruptedRecoveryE2E
+--- PASS: TestSuperBotGoalIntakeRestartInterruptedRecoveryE2E (3.65s)
+=== RUN   TestSuperBotGoalIntakeReplacementMatrixE2E
+--- PASS: TestSuperBotGoalIntakeReplacementMatrixE2E (6.75s)
+=== RUN   TestSuperBotGoalIntakeSubmissionAndDraftMatrixE2E
+--- PASS: TestSuperBotGoalIntakeSubmissionAndDraftMatrixE2E (9.25s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	54.876s

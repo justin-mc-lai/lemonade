@@ -1,0 +1,178 @@
+=== RUN   TestSuperBotSpecAuthorizationAndOfflineWrites
+=== RUN   TestSuperBotSpecAuthorizationAndOfflineWrites/viewer
+=== RUN   TestSuperBotSpecAuthorizationAndOfflineWrites/revoked
+=== RUN   TestSuperBotSpecAuthorizationAndOfflineWrites/out_of_scope
+=== RUN   TestSuperBotSpecAuthorizationAndOfflineWrites/tampered_signature
+=== RUN   TestSuperBotSpecAuthorizationAndOfflineWrites/expired
+=== RUN   TestSuperBotSpecAuthorizationAndOfflineWrites/offline
+--- PASS: TestSuperBotSpecAuthorizationAndOfflineWrites (0.50s)
+    --- PASS: TestSuperBotSpecAuthorizationAndOfflineWrites/viewer (0.09s)
+    --- PASS: TestSuperBotSpecAuthorizationAndOfflineWrites/revoked (0.09s)
+    --- PASS: TestSuperBotSpecAuthorizationAndOfflineWrites/out_of_scope (0.08s)
+    --- PASS: TestSuperBotSpecAuthorizationAndOfflineWrites/tampered_signature (0.07s)
+    --- PASS: TestSuperBotSpecAuthorizationAndOfflineWrites/expired (0.07s)
+    --- PASS: TestSuperBotSpecAuthorizationAndOfflineWrites/offline (0.11s)
+=== RUN   TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict
+=== RUN   TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/actor
+=== RUN   TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/signature
+=== RUN   TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/payload
+=== RUN   TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/issued_at
+=== RUN   TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/expires_at
+--- PASS: TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict (0.12s)
+    --- PASS: TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/actor (0.00s)
+    --- PASS: TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/signature (0.00s)
+    --- PASS: TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/payload (0.00s)
+    --- PASS: TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/issued_at (0.00s)
+    --- PASS: TestSuperBotSpecSubmitEnvelopeIdempotencyAndConflict/expires_at (0.00s)
+=== RUN   TestSuperBotSpecSignedReadValidationAndClarifications
+--- PASS: TestSuperBotSpecSignedReadValidationAndClarifications (0.16s)
+=== RUN   TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands
+=== RUN   TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands/confirm
+=== RUN   TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands/expired_confirm
+=== RUN   TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands/replace
+=== RUN   TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands/retry
+--- PASS: TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands (0.48s)
+    --- PASS: TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands/confirm (0.12s)
+    --- PASS: TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands/expired_confirm (0.12s)
+    --- PASS: TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands/replace (0.18s)
+    --- PASS: TestSuperBotSpecPreflightDoesNotPrepareForInvalidCommands/retry (0.07s)
+=== RUN   TestSuperBotSpecDraftSelectionAndPause
+=== RUN   TestSuperBotSpecDraftSelectionAndPause/no_available_agent_model
+=== RUN   TestSuperBotSpecDraftSelectionAndPause/fake_and_unusable_agents_excluded
+=== RUN   TestSuperBotSpecDraftSelectionAndPause/model_label_mismatch_draft_start
+=== RUN   TestSuperBotSpecDraftSelectionAndPause/invalid_and_mixed_draft
+=== RUN   TestSuperBotSpecDraftSelectionAndPause/invalid_and_mixed_draft/invalid_json
+=== RUN   TestSuperBotSpecDraftSelectionAndPause/invalid_and_mixed_draft/mixed_response
+=== RUN   TestSuperBotSpecDraftSelectionAndPause/draft_scenario_shape_and_stopped_session_cleanup
+--- PASS: TestSuperBotSpecDraftSelectionAndPause (0.60s)
+    --- PASS: TestSuperBotSpecDraftSelectionAndPause/no_available_agent_model (0.08s)
+    --- PASS: TestSuperBotSpecDraftSelectionAndPause/fake_and_unusable_agents_excluded (0.08s)
+    --- PASS: TestSuperBotSpecDraftSelectionAndPause/model_label_mismatch_draft_start (0.10s)
+    --- PASS: TestSuperBotSpecDraftSelectionAndPause/invalid_and_mixed_draft (0.22s)
+        --- PASS: TestSuperBotSpecDraftSelectionAndPause/invalid_and_mixed_draft/invalid_json (0.11s)
+        --- PASS: TestSuperBotSpecDraftSelectionAndPause/invalid_and_mixed_draft/mixed_response (0.11s)
+    --- PASS: TestSuperBotSpecDraftSelectionAndPause/draft_scenario_shape_and_stopped_session_cleanup (0.12s)
+=== RUN   TestSuperBotSpecConfirmStartupAndPrompt
+=== RUN   TestSuperBotSpecConfirmStartupAndPrompt/confirm_digest_mismatch_and_invalid_state
+=== RUN   TestSuperBotSpecConfirmStartupAndPrompt/ticket_fields_queued_before_lease_active
+=== RUN   TestSuperBotSpecConfirmStartupAndPrompt/lease_conflict_cleanup_and_cursor_guard
+=== RUN   TestSuperBotSpecConfirmStartupAndPrompt/invalid_cursor_prevents_checkpoint
+=== RUN   TestSuperBotSpecConfirmStartupAndPrompt/accepted_prompt_and_waiting_approval
+=== RUN   TestSuperBotSpecConfirmStartupAndPrompt/message_seq_event_id_and_dedupe
+--- PASS: TestSuperBotSpecConfirmStartupAndPrompt (3.22s)
+    --- PASS: TestSuperBotSpecConfirmStartupAndPrompt/confirm_digest_mismatch_and_invalid_state (0.19s)
+    --- PASS: TestSuperBotSpecConfirmStartupAndPrompt/ticket_fields_queued_before_lease_active (0.17s)
+    --- PASS: TestSuperBotSpecConfirmStartupAndPrompt/lease_conflict_cleanup_and_cursor_guard (0.17s)
+    --- PASS: TestSuperBotSpecConfirmStartupAndPrompt/invalid_cursor_prevents_checkpoint (0.16s)
+    --- PASS: TestSuperBotSpecConfirmStartupAndPrompt/accepted_prompt_and_waiting_approval (2.36s)
+    --- PASS: TestSuperBotSpecConfirmStartupAndPrompt/message_seq_event_id_and_dedupe (0.17s)
+=== RUN   TestSuperBotSpecRetryRules
+=== RUN   TestSuperBotSpecRetryRules/no_ticket_draft_retry_reconciles_original_envelopes
+=== RUN   TestSuperBotSpecRetryRules/ticket_without_session_retry_and_existing_session_invalid
+--- PASS: TestSuperBotSpecRetryRules (0.36s)
+    --- PASS: TestSuperBotSpecRetryRules/no_ticket_draft_retry_reconciles_original_envelopes (0.17s)
+    --- PASS: TestSuperBotSpecRetryRules/ticket_without_session_retry_and_existing_session_invalid (0.19s)
+=== RUN   TestSuperBotSpecReplacementAndRecovery
+=== RUN   TestSuperBotSpecReplacementAndRecovery/replace_failure_preserves_old_session_and_second_replace
+=== RUN   TestSuperBotSpecReplacementAndRecovery/committing_failure_restart_idempotency
+=== RUN   TestSuperBotSpecReplacementAndRecovery/final_commit_failure_then_restart_idempotent
+=== RUN   TestSuperBotSpecReplacementAndRecovery/running_draft_blocks_replace_and_secret_absent
+--- PASS: TestSuperBotSpecReplacementAndRecovery (1.00s)
+    --- PASS: TestSuperBotSpecReplacementAndRecovery/replace_failure_preserves_old_session_and_second_replace (0.27s)
+    --- PASS: TestSuperBotSpecReplacementAndRecovery/committing_failure_restart_idempotency (0.31s)
+    --- PASS: TestSuperBotSpecReplacementAndRecovery/final_commit_failure_then_restart_idempotent (0.29s)
+    --- PASS: TestSuperBotSpecReplacementAndRecovery/running_draft_blocks_replace_and_secret_absent (0.13s)
+=== RUN   TestSuperBotDraftConfirmStartupPromptAndCheckpoint
+--- PASS: TestSuperBotDraftConfirmStartupPromptAndCheckpoint (0.17s)
+=== RUN   TestSuperBotPromptWaitingApproval
+--- PASS: TestSuperBotPromptWaitingApproval (0.17s)
+=== RUN   TestSuperBotPromptFailurePausesAndRetainsSession
+--- PASS: TestSuperBotPromptFailurePausesAndRetainsSession (0.18s)
+=== RUN   TestSuperBotClarificationAndRetry
+--- PASS: TestSuperBotClarificationAndRetry (0.17s)
+=== RUN   TestSuperBotReplaceSuccess
+--- PASS: TestSuperBotReplaceSuccess (0.27s)
+=== RUN   TestSuperBotReplaceNoCandidateAndReplay
+--- PASS: TestSuperBotReplaceNoCandidateAndReplay (0.19s)
+=== RUN   TestSuperBotReplaceFailurePreservesOldSession
+--- PASS: TestSuperBotReplaceFailurePreservesOldSession (0.31s)
+=== RUN   TestSuperBotRetryStartupFailureCreatesNewGeneration
+--- PASS: TestSuperBotRetryStartupFailureCreatesNewGeneration (0.19s)
+=== RUN   TestSuperBotReplaceCleanupWaitsForPendingStartAuthority
+--- PASS: TestSuperBotReplaceCleanupWaitsForPendingStartAuthority (0.40s)
+=== RUN   TestSuperBotReplaceCleanupExpiredReleaseUsesLeaseAuthority
+--- PASS: TestSuperBotReplaceCleanupExpiredReleaseUsesLeaseAuthority (0.31s)
+=== RUN   TestSuperBotReplaceStopOldAcceptedTimeoutFailsBeforeCommit
+--- PASS: TestSuperBotReplaceStopOldAcceptedTimeoutFailsBeforeCommit (0.47s)
+=== RUN   TestSuperBotRetryActionPriorityFamilies
+--- PASS: TestSuperBotRetryActionPriorityFamilies (0.00s)
+=== RUN   TestSuperBotRetryInvalidPayloadPreflightHasNoSideEffects
+=== RUN   TestSuperBotRetryInvalidPayloadPreflightHasNoSideEffects/clarification_overlong_answer
+=== RUN   TestSuperBotRetryInvalidPayloadPreflightHasNoSideEffects/non_clarification_answer
+--- PASS: TestSuperBotRetryInvalidPayloadPreflightHasNoSideEffects (0.25s)
+    --- PASS: TestSuperBotRetryInvalidPayloadPreflightHasNoSideEffects/clarification_overlong_answer (0.12s)
+    --- PASS: TestSuperBotRetryInvalidPayloadPreflightHasNoSideEffects/non_clarification_answer (0.12s)
+=== RUN   TestSuperBotExpiredStartPreservesSessionIDForCleanup
+--- PASS: TestSuperBotExpiredStartPreservesSessionIDForCleanup (0.11s)
+=== RUN   TestSuperBotReplaceCleanupReconcilesWithoutRestart
+--- PASS: TestSuperBotReplaceCleanupReconcilesWithoutRestart (0.39s)
+=== RUN   TestSuperBotReplaceCrossNodeCandidateSwap
+--- PASS: TestSuperBotReplaceCrossNodeCandidateSwap (0.28s)
+=== RUN   TestSuperBotReplaceCleanupWaitsForPendingLeaseAcquire
+--- PASS: TestSuperBotReplaceCleanupWaitsForPendingLeaseAcquire (0.43s)
+=== RUN   TestSuperBotReplaceCleanupFailedReleaseKeepsFence
+--- PASS: TestSuperBotReplaceCleanupFailedReleaseKeepsFence (0.36s)
+=== RUN   TestSuperBotReplaceStopOldRejectedConfirmedTerminal
+=== RUN   TestSuperBotReplaceStopOldRejectedConfirmedTerminal/invalid_state_then_exited
+=== RUN   TestSuperBotReplaceStopOldRejectedConfirmedTerminal/not_found_then_deleted
+--- PASS: TestSuperBotReplaceStopOldRejectedConfirmedTerminal (0.54s)
+    --- PASS: TestSuperBotReplaceStopOldRejectedConfirmedTerminal/invalid_state_then_exited (0.28s)
+    --- PASS: TestSuperBotReplaceStopOldRejectedConfirmedTerminal/not_found_then_deleted (0.26s)
+=== RUN   TestSuperBotStartupCleanupReconcilesPendingLeaseAcquire
+--- PASS: TestSuperBotStartupCleanupReconcilesPendingLeaseAcquire (0.54s)
+=== RUN   TestSuperBotRetryDuringInterruptedStartupReusesActiveLease
+--- PASS: TestSuperBotRetryDuringInterruptedStartupReusesActiveLease (0.21s)
+=== RUN   TestSuperBotRecoverOnOpenMarksInterrupted
+=== RUN   TestSuperBotRecoverOnOpenMarksInterrupted/drafting_becomes_paused_interrupted
+=== RUN   TestSuperBotRecoverOnOpenMarksInterrupted/starting_recovery_reuses_running_session
+--- PASS: TestSuperBotRecoverOnOpenMarksInterrupted (0.32s)
+    --- PASS: TestSuperBotRecoverOnOpenMarksInterrupted/drafting_becomes_paused_interrupted (0.13s)
+    --- PASS: TestSuperBotRecoverOnOpenMarksInterrupted/starting_recovery_reuses_running_session (0.20s)
+=== RUN   TestSuperBotReplaceCleanupRetriesFailedStopNew
+--- PASS: TestSuperBotReplaceCleanupRetriesFailedStopNew (0.39s)
+=== RUN   TestSuperBotRetryFailedStartupReleasesLeaseBeforeNewGeneration
+--- PASS: TestSuperBotRetryFailedStartupReleasesLeaseBeforeNewGeneration (0.29s)
+=== RUN   TestSuperBotRetryFailedResolveDoesNotSubmitPreparedStart
+--- PASS: TestSuperBotRetryFailedResolveDoesNotSubmitPreparedStart (0.19s)
+=== RUN   TestSuperBotRetrySkipsDependentActionWhenResolveFailsDuringPreflight
+--- PASS: TestSuperBotRetrySkipsDependentActionWhenResolveFailsDuringPreflight (0.28s)
+=== RUN   TestSuperBotRecoverPreparedStartReadOnlyBoundary
+=== RUN   TestSuperBotRecoverPreparedStartReadOnlyBoundary/prepared_not_found
+=== RUN   TestSuperBotRecoverPreparedStartReadOnlyBoundary/pending_not_found
+=== RUN   TestSuperBotRecoverPreparedStartReadOnlyBoundary/pending_accepted
+=== RUN   TestSuperBotRecoverPreparedStartReadOnlyBoundary/prepared_accepted
+--- PASS: TestSuperBotRecoverPreparedStartReadOnlyBoundary (2.17s)
+    --- PASS: TestSuperBotRecoverPreparedStartReadOnlyBoundary/prepared_not_found (0.54s)
+    --- PASS: TestSuperBotRecoverPreparedStartReadOnlyBoundary/pending_not_found (0.54s)
+    --- PASS: TestSuperBotRecoverPreparedStartReadOnlyBoundary/pending_accepted (0.54s)
+    --- PASS: TestSuperBotRecoverPreparedStartReadOnlyBoundary/prepared_accepted (0.54s)
+=== RUN   TestSuperBotRecoverCompletedStartRequiresRunningSession
+=== RUN   TestSuperBotRecoverCompletedStartRequiresRunningSession/exited
+=== RUN   TestSuperBotRecoverCompletedStartRequiresRunningSession/failed
+=== RUN   TestSuperBotRecoverCompletedStartRequiresRunningSession/not_found
+--- PASS: TestSuperBotRecoverCompletedStartRequiresRunningSession (1.32s)
+    --- PASS: TestSuperBotRecoverCompletedStartRequiresRunningSession/exited (0.44s)
+    --- PASS: TestSuperBotRecoverCompletedStartRequiresRunningSession/failed (0.44s)
+    --- PASS: TestSuperBotRecoverCompletedStartRequiresRunningSession/not_found (0.44s)
+=== RUN   TestSuperBotRecoverConfirmedRunningStartContinuesMissingLease
+--- PASS: TestSuperBotRecoverConfirmedRunningStartContinuesMissingLease (0.20s)
+=== RUN   TestSuperBotRecoverLabelMismatchStopsSessionAndPauses
+--- PASS: TestSuperBotRecoverLabelMismatchStopsSessionAndPauses (0.20s)
+=== RUN   TestSuperBotRetryDraftSkipsPromptAfterFailedStart
+--- PASS: TestSuperBotRetryDraftSkipsPromptAfterFailedStart (0.16s)
+=== RUN   TestSuperBotSecondRetryNotBlockedByStaleIgnoredStart
+--- PASS: TestSuperBotSecondRetryNotBlockedByStaleIgnoredStart (0.24s)
+=== RUN   TestSuperBotStartupRetryNotBlockedByStaleDraftPrompt
+--- PASS: TestSuperBotStartupRetryNotBlockedByStaleDraftPrompt (0.25s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/control	21.479s

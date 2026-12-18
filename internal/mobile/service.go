@@ -38,18 +38,19 @@ type pendingClaim struct {
 }
 
 type Service struct {
-	cfg       Config
-	clock     domain.Clock
-	db        *mobileDB
-	identity  *client.Identity
-	control   *client.Control
-	gate      *client.ControlGate
-	conn      *client.Connector
-	mu        sync.Mutex
-	meta      PairingMeta
-	proj      MobileProjection
-	pending   map[string]pendingClaim
-	discovery discovery.Transport
+	cfg           Config
+	clock         domain.Clock
+	db            *mobileDB
+	identity      *client.Identity
+	control       *client.Control
+	gate          *client.ControlGate
+	conn          *client.Connector
+	mu            sync.Mutex
+	meta          PairingMeta
+	proj          MobileProjection
+	superbotCache *MobileSuperBotProjection
+	pending       map[string]pendingClaim
+	discovery     discovery.Transport
 }
 
 func NewService(ctx context.Context, cfg Config) (*Service, error) {

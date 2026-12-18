@@ -47,8 +47,16 @@ func ToConnectError(err error) error {
 		domain.CodeNodeRevoked, domain.CodeLastOwnerRequired:
 		code = connect.CodeFailedPrecondition
 	case domain.CodeCommandExpired, domain.CodeStaleEpoch, domain.CodePreconditionFailed,
-		domain.CodeInvalidState, domain.CodeApprovalSkipped, domain.CodeApprovalInputChanged:
+		domain.CodeInvalidState, domain.CodeApprovalSkipped, domain.CodeApprovalInputChanged,
+		domain.CodeGoalDraftChanged, domain.CodeGoalClarificationRequired, domain.CodeModelLabelMismatch,
+		domain.CodeAgentApprovalRequired, domain.CodeSessionReplaceFailed, domain.CodeSuperBotInterrupted:
 		code = connect.CodeFailedPrecondition
+	case domain.CodeGoalDraftInvalid, domain.CodeNoAvailableAgentModel:
+		code = connect.CodeInvalidArgument
+	case domain.CodeSuperBotExecutorUnavail:
+		code = connect.CodeUnavailable
+	case domain.CodeSuperBotTimeout:
+		code = connect.CodeDeadlineExceeded
 	case domain.CodeLeaseConflict, domain.CodeLeaseNotActive, domain.CodeStaleLease,
 		domain.CodeDirtyWorkspace, domain.CodeWorktreeConflict, domain.CodeUnsafeWorkspacePath:
 		code = connect.CodeFailedPrecondition

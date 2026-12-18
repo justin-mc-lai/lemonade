@@ -17,6 +17,59 @@
       <article><h2>风险</h2><p id="risk">—</p></article>
     </section>
     <section id="next-wrap" aria-label="下一步"><button id="next" class="primary" type="button">正在加载</button></section>
+    <section id="superbot" aria-label="SuperBot 目标">
+      <h2>说出你的目标</h2>
+      <p class="muted">用一句话描述你想完成的事，SuperBot 会整理成目标草案，由你确认后开始。</p>
+      <form id="superbot-form">
+        <label for="superbot-goal">目标描述</label>
+        <textarea id="superbot-goal" rows="3" placeholder="例如：修复登录失败并补齐测试" required></textarea>
+        <button id="superbot-submit" class="primary" type="submit">提交目标</button>
+      </form>
+      <div id="superbot-status" class="status superbot-status" role="status" data-status="empty" hidden></div>
+      <p id="superbot-reason" class="superbot-reason" hidden></p>
+      <p id="superbot-feedback" class="superbot-feedback" role="alert" hidden></p>
+      <p id="superbot-message" class="muted"></p>
+      <div id="superbot-draft" hidden>
+        <h3 id="superbot-draft-title"></h3>
+        <p id="superbot-draft-summary"></p>
+        <p id="superbot-draft-extra" class="muted"></p>
+        <div class="superbot-group">
+          <h4>完成标准</h4>
+          <ul id="superbot-criteria"></ul>
+        </div>
+        <div class="superbot-group">
+          <h4>里程碑</h4>
+          <ul id="superbot-milestones"></ul>
+        </div>
+        <div class="superbot-group">
+          <h4>停止条件</h4>
+          <ul id="superbot-stops"></ul>
+        </div>
+        <div id="superbot-roots-wrap" class="superbot-group" hidden>
+          <h4>工作区范围</h4>
+          <ul id="superbot-roots"></ul>
+        </div>
+      </div>
+      <div id="superbot-clarifications-wrap" class="superbot-group" hidden>
+        <h4>需要补充的信息</h4>
+        <ul id="superbot-clarifications"></ul>
+      </div>
+      <div id="superbot-answer-wrap" hidden>
+        <label for="superbot-answer">补充信息（可选）</label>
+        <textarea id="superbot-answer" rows="2" placeholder="补充说明后提交"></textarea>
+      </div>
+      <div id="superbot-next-wrap" aria-label="下一步" hidden>
+        <button id="superbot-next" class="primary" type="button">确认草案</button>
+      </div>
+      <div id="superbot-reminders-wrap" class="superbot-group" hidden>
+        <h3>进展与提醒</h3>
+        <ul id="superbot-reminders"></ul>
+      </div>
+      <details id="superbot-diagnostics">
+        <summary>技术诊断</summary>
+        <pre id="superbot-diag">暂无诊断信息</pre>
+      </details>
+    </section>
     <section id="nodes" aria-label="机器与会话"></section>
     <section id="add-machine" aria-label="添加机器">
       <h2>添加机器</h2>

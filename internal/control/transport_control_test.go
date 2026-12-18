@@ -423,7 +423,12 @@ func TestControlV1ToV2MigrationPreservesData(t *testing.T) {
 	if _, err := raw.Exec(`DROP TABLE enrollment_tickets`); err != nil {
 		t.Fatalf("drop enrollment_tickets: %v", err)
 	}
-	if _, err := raw.Exec(`DELETE FROM schema_migrations WHERE version IN (2, 3, 4)`); err != nil {
+	for _, table := range []string{"superbot_replacements", "superbot_actions", "superbot_messages", "superbot_goals"} {
+		if _, err := raw.Exec(`DROP TABLE IF EXISTS ` + table); err != nil {
+			t.Fatalf("drop %s: %v", table, err)
+		}
+	}
+	if _, err := raw.Exec(`DELETE FROM schema_migrations WHERE version IN (2, 3, 4, 5)`); err != nil {
 		t.Fatalf("delete migration rows: %v", err)
 	}
 	if err := raw.Close(); err != nil {

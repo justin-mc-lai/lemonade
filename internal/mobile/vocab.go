@@ -1,9 +1,19 @@
 package mobile
 
 import (
+	desktop "github.com/lemonade-app/lemonade/frontend/desktop/backend"
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/localspace"
 )
+
+type ErrorVocabEntry struct {
+	Value      string              `json:"value"`
+	Label      string              `json:"label"`
+	Icon       string              `json:"icon"`
+	Status     string              `json:"status"`
+	Meaning    string              `json:"meaning,omitempty"`
+	NextAction *desktop.NextAction `json:"next_action,omitempty"`
+}
 
 var errorVocabTable = map[string]localspace.VocabEntry{
 	domain.CodeInviteUnavailable:        {Label: "邀请已失效", Icon: "alert", Status: "failure"},
@@ -80,10 +90,28 @@ func errorVocab(code string) localspace.VocabEntry {
 	return localspace.VocabEntry{Value: code, Label: "需要处理", Icon: "alert", Status: "failure", Meaning: meaning}
 }
 
-func errorVocabulary() map[string]localspace.VocabEntry {
-	out := make(map[string]localspace.VocabEntry, len(guidanceTable))
+func errorVocabulary() map[string]ErrorVocabEntry {
+	out := make(map[string]ErrorVocabEntry, len(guidanceTable)+16)
 	for _, code := range guidanceCodes() {
-		out[code] = errorVocab(code)
+		entry := errorVocab(code)
+		g := guidanceFor(code)
+		out[code] = ErrorVocabEntry{
+			Value: code, Label: entry.Label, Icon: entry.Icon, Status: entry.Status,
+			Meaning: entry.Meaning, NextAction: ptrAction(g.NextAction),
+		}
+	}
+	for code, rt := range superbotReasonVocab() {
+		if _, exists := out[code]; exists {
+			continue
+		}
+		na := desktop.NextAction{
+			ID: rt.NextAction.ID, Kind: rt.NextAction.Kind,
+			Label: sanitizeVocabularyText(rt.NextAction.Label), Enabled: rt.NextAction.Enabled,
+		}
+		out[code] = ErrorVocabEntry{
+			Value: code, Label: sanitizeVocabularyText(rt.Label), Icon: rt.Icon, Status: rt.Status,
+			Meaning: sanitizeVocabularyText(rt.Description), NextAction: &na,
+		}
 	}
 	return out
 }

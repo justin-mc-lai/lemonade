@@ -206,6 +206,75 @@ CREATE TABLE IF NOT EXISTS delivery_policies (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_delivery_policies_space ON delivery_policies(space_id);`},
+		{Version: 5, Name: "superbot_goal_intake", SQL: `CREATE TABLE IF NOT EXISTS superbot_goals (
+  goal_id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  body_json TEXT NOT NULL,
+  draft_digest TEXT NOT NULL DEFAULT '',
+  version INTEGER NOT NULL,
+  message_seq INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_superbot_goals_space ON superbot_goals(space_id, created_at, goal_id);
+CREATE TABLE IF NOT EXISTS superbot_messages (
+  event_id TEXT PRIMARY KEY,
+  goal_id TEXT NOT NULL,
+  ticket_id TEXT NOT NULL DEFAULT '',
+  reminder_kind TEXT NOT NULL,
+  reason_code TEXT NOT NULL DEFAULT '',
+  seq INTEGER NOT NULL,
+  emission_key TEXT NOT NULL,
+  body_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE(goal_id, emission_key)
+);
+CREATE INDEX IF NOT EXISTS idx_superbot_messages_goal ON superbot_messages(goal_id, seq);
+CREATE TABLE IF NOT EXISTS superbot_actions (
+  action_id TEXT PRIMARY KEY,
+  goal_id TEXT NOT NULL,
+  ticket_id TEXT NOT NULL DEFAULT '',
+  attempt_id TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL,
+  generation INTEGER NOT NULL DEFAULT 0,
+  replace_seq INTEGER NOT NULL DEFAULT 0,
+  state TEXT NOT NULL,
+  command_id TEXT NOT NULL,
+  command_type TEXT NOT NULL,
+  node_id TEXT NOT NULL DEFAULT '',
+  session_id TEXT NOT NULL DEFAULT '',
+  envelope_blob BLOB NOT NULL,
+  body_json TEXT NOT NULL,
+  result_json TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_superbot_actions_goal ON superbot_actions(goal_id, kind, replace_seq);
+CREATE TABLE IF NOT EXISTS superbot_replacements (
+  goal_id TEXT NOT NULL,
+  replace_seq INTEGER NOT NULL,
+  command_id TEXT NOT NULL,
+  status TEXT NOT NULL,
+  phase TEXT NOT NULL,
+  from_attempt_id TEXT NOT NULL DEFAULT '',
+  from_node_id TEXT NOT NULL DEFAULT '',
+  from_session_id TEXT NOT NULL DEFAULT '',
+  new_attempt_id TEXT NOT NULL DEFAULT '',
+  new_node_id TEXT NOT NULL DEFAULT '',
+  new_agent TEXT NOT NULL DEFAULT '',
+  new_model_label TEXT NOT NULL DEFAULT '',
+  new_session_id TEXT NOT NULL DEFAULT '',
+  workspace_resolution_ref TEXT NOT NULL DEFAULT '',
+  new_lease_refs_json TEXT NOT NULL DEFAULT '[]',
+  new_checkpoint_refs_json TEXT NOT NULL DEFAULT '[]',
+  approval_id TEXT NOT NULL DEFAULT '',
+  failure_code TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(goal_id, replace_seq)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_superbot_replacements_one_in_progress ON superbot_replacements(goal_id) WHERE status = 'in_progress';`},
 	}
 }
 

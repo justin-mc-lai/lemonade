@@ -69,6 +69,27 @@ func TestMobileUIAssetsRespectUXGates(t *testing.T) {
 	if !strings.Contains(js, "/api/approvals") || !strings.Contains(js, "/api/pauses") || !strings.Contains(js, "/api/pairing/scan") || !strings.Contains(js, "/api/pairing/confirm") || !strings.Contains(js, "/api/pairing/refresh") {
 		t.Fatal("mobile UI actions must call production endpoints")
 	}
+	if !strings.Contains(html, `id="superbot-goals"`) || !strings.Contains(html, "目标进展") {
+		t.Fatal("mobile UI must include the read-only SuperBot goals section")
+	}
+	if !strings.Contains(js, `api("/api/superbot/goals")`) {
+		t.Fatal("mobile UI must load SuperBot goals from the read-only endpoint")
+	}
+	if strings.Count(js, "/api/superbot") != 1 || strings.Count(html, "/api/superbot") != 0 {
+		t.Fatal("mobile UI must only read SuperBot goals and expose no SuperBot write route")
+	}
+	if strings.Contains(js, `api("/api/superbot/goals", {method: "POST"`) || strings.Contains(js, `api("/api/superbot/goals", { method: "POST"`) {
+		t.Fatal("mobile UI must not submit SuperBot goal writes")
+	}
+	for _, field := range []string{
+		"state_label", "state_icon", "state_status", "reason_label", "reason_meaning", "reason_description",
+		"reason_icon", "reason_status", "next_action", "state_hint", "reminder_label", "occurred_at",
+		"clarifications", "acceptance_criteria", "milestones", "workspace_roots",
+	} {
+		if !strings.Contains(js, field) {
+			t.Fatalf("mobile UI must render SuperBot field %s", field)
+		}
+	}
 	if strings.Contains(js, `return {label: value || "", icon: "info"}`) || !strings.Contains(js, `label: "状态未知"`) {
 		t.Fatal("mobile UI must not fall back to raw status values")
 	}

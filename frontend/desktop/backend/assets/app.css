@@ -50,3 +50,33 @@ button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
 #add-error h3{margin:0 0 4px;font-size:15px}
 #add-error p{margin:2px 0}
 #add-next-wrap{margin:12px 0 0}
+
+/* SuperBot goal intake: one primary next action, status has icon + text. */
+#superbot{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:18px 0}
+#superbot h2{font-size:16px;margin:0 0 10px}
+#superbot-form{display:flex;flex-direction:column;gap:6px;max-width:560px}
+#superbot-goal,#superbot-answer{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
+.superbot-status{margin:12px 0 4px;display:inline-flex;align-items:center;gap:4px}
+.superbot-status[data-status="pending"],#superbot-reason[data-status="pending"]{color:var(--warn)}
+.superbot-status[data-status="active"],.superbot-status[data-status="good"]{color:var(--ok)}
+.superbot-status[data-status="paused"],#superbot-reason[data-status="paused"]{color:var(--warn)}
+.superbot-status[data-status="error"],#superbot-reason[data-status="error"],.superbot-feedback[data-status="error"]{color:var(--bad)}
+.superbot-status[data-status="neutral"],.superbot-status[data-status="empty"]{color:var(--muted)}
+.superbot-reason,.superbot-feedback{margin:4px 0;font-weight:600}
+.superbot-feedback[data-status="paused"]{color:var(--warn)}
+#superbot-draft{margin:12px 0}
+#superbot-draft h3{margin:0 0 6px;font-size:15px}
+.superbot-group{margin:10px 0}
+.superbot-group h4,.superbot-group h3{font-size:13px;color:var(--muted);margin:0 0 4px}
+.superbot-group ul{margin:4px 0;padding-left:20px}
+#superbot-answer-wrap{display:flex;flex-direction:column;gap:4px;max-width:560px;margin:6px 0}
+#superbot-answer-wrap[hidden]{display:none}
+#superbot-next-wrap{margin:12px 0 4px}
+#superbot-next-wrap[hidden]{display:none}
+#superbot-reminders{list-style:none;padding-left:0;margin:4px 0}
+.superbot-reminder{padding:6px 0;border-bottom:1px solid var(--line)}
+.superbot-reminder[data-status="error"]{color:var(--bad)}
+.superbot-reminder[data-status="paused"]{color:var(--warn)}
+.superbot-reminder[data-status="active"]{color:var(--ok)}
+.superbot-icon{font-weight:700}
+#superbot-diagnostics{margin-top:14px;background:var(--panel)}

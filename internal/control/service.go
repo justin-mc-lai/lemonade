@@ -14,6 +14,7 @@ import (
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/keystore"
 	"github.com/lemonade-app/lemonade/internal/store"
+	"github.com/lemonade-app/lemonade/internal/superbot"
 )
 
 const (
@@ -24,16 +25,21 @@ const (
 )
 
 type Config struct {
-	DataDir             string
-	Clock               domain.Clock
-	Keys                keystore.KeyStore
-	InviteTTL           time.Duration
-	EnrollmentTicketTTL time.Duration
-	OfflineGrace        time.Duration
-	RenewalLead         time.Duration
-	ReadRequestTTL      time.Duration
-	Logger              *slog.Logger
-	OfflineGate         func() bool
+	DataDir                   string
+	Clock                     domain.Clock
+	Keys                      keystore.KeyStore
+	InviteTTL                 time.Duration
+	EnrollmentTicketTTL       time.Duration
+	OfflineGrace              time.Duration
+	RenewalLead               time.Duration
+	ReadRequestTTL            time.Duration
+	Logger                    *slog.Logger
+	OfflineGate               func() bool
+	SuperBotExecutor          superbot.Executor
+	SuperBotCommandTimeout    time.Duration
+	SuperBotPromptTimeout     time.Duration
+	SuperBotPollInterval      time.Duration
+	SuperBotReconcileInterval time.Duration
 }
 
 type Service struct {
@@ -45,6 +51,18 @@ type Service struct {
 	watchMu     sync.Mutex
 	watchCh     chan struct{}
 	offlineGate func() bool
+
+	sbMu                sync.Mutex
+	sbExec              superbot.Executor
+	sbActive            map[string]bool
+	sbPending           map[string]bool
+	sbReconcile         map[string]*time.Timer
+	sbCmdTimeout        time.Duration
+	sbPromptTimeout     time.Duration
+	sbPollInterval      time.Duration
+	sbReconcileInterval time.Duration
+	sbClosed            bool
+	sbRecovered         bool
 }
 
 func Open(cfg Config) (*Service, error) {
@@ -68,6 +86,21 @@ func Open(cfg Config) (*Service, error) {
 	}
 	if cfg.ReadRequestTTL <= 0 {
 		cfg.ReadRequestTTL = 5 * time.Minute
+	}
+	if cfg.SuperBotCommandTimeout <= 0 {
+		cfg.SuperBotCommandTimeout = 60 * time.Second
+	}
+	if cfg.SuperBotPromptTimeout <= 0 {
+		cfg.SuperBotPromptTimeout = 10 * time.Minute
+	}
+	if cfg.SuperBotPromptTimeout > 14*time.Minute {
+		cfg.SuperBotPromptTimeout = 14 * time.Minute
+	}
+	if cfg.SuperBotPollInterval <= 0 {
+		cfg.SuperBotPollInterval = 100 * time.Millisecond
+	}
+	if cfg.SuperBotReconcileInterval <= 0 {
+		cfg.SuperBotReconcileInterval = 500 * time.Millisecond
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -94,14 +127,37 @@ func Open(cfg Config) (*Service, error) {
 		clock:   cfg.Clock,
 		logger:  cfg.Logger,
 		watchCh: make(chan struct{}),
+
+		sbExec:              cfg.SuperBotExecutor,
+		sbActive:            map[string]bool{},
+		sbPending:           map[string]bool{},
+		sbReconcile:         map[string]*time.Timer{},
+		sbCmdTimeout:        cfg.SuperBotCommandTimeout,
+		sbPromptTimeout:     cfg.SuperBotPromptTimeout,
+		sbPollInterval:      cfg.SuperBotPollInterval,
+		sbReconcileInterval: cfg.SuperBotReconcileInterval,
 	}
 	if cfg.OfflineGate != nil {
 		svc.offlineGate = cfg.OfflineGate
 	}
+	if err := svc.recoverSuperbotOnOpen(); err != nil {
+		_ = db.Close()
+		return nil, sanitizeError(err)
+	}
+	svc.kickRecoveredSuperbot()
 	return svc, nil
 }
 
 func (s *Service) Close() error {
+	s.sbMu.Lock()
+	s.sbClosed = true
+	for goalID, timer := range s.sbReconcile {
+		if timer != nil {
+			timer.Stop()
+		}
+		delete(s.sbReconcile, goalID)
+	}
+	s.sbMu.Unlock()
 	return s.db.Close()
 }
 

@@ -87,7 +87,7 @@ function makeDocument() {
     "pairing-section", "invite-input", "scan-btn", "pairing-state", "pairing-actions",
     "overview-section", "refresh-btn", "overview-status", "reconnect-box", "reconnect-btn",
     "owner-confirm", "confirm-code", "confirm-pair-btn", "confirm-result",
-    "nodes", "tickets", "commands", "diagnostics", "diagnostics-content",
+    "nodes", "tickets", "commands", "diagnostics", "diagnostics-content", "superbot-goals",
   ];
   const byId = {};
   for (const id of ids) {
@@ -144,6 +144,13 @@ const dictionary = {
   evidence_states: [{value: "ready", label: "已收集", icon: "check", status: "success"}],
   review_states: [{value: "pending", label: "等待查看", icon: "clock", status: "in_progress"}],
   errors: {credential_expired: {value: "credential_expired", label: "访问已过期", icon: "alert", status: "failure"}},
+  superbot: {
+    states: {awaiting_confirmation: {value: "awaiting_confirmation", label: "等待确认草案", icon: "check-circle", status: "pending"}},
+    reasons: {goal_draft_changed: {value: "goal_draft_changed", label: "草案已更新", icon: "refresh-cw", status: "paused", next_action: {label: "确认最新草案"}}},
+    reminders: {draft_ready: {value: "draft_ready", label: "草案已就绪", icon: "file-check", status: "pending"}},
+    unknown_label: "状态未知",
+    next_actions: {retry: {id: "retry", kind: "retry", label: "重试", enabled: true}},
+  },
 };
 
 function jsonResponse(data) {
@@ -168,6 +175,60 @@ async function runScenario(handler) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+async function scenarioSuperBotReadOnly() {
+  const projection = {
+    freshness: "fresh",
+    control_plane_status: "online",
+    goals: [{
+      title: "修复登录失败",
+      state_label: "等待确认草案", state_icon: "check-circle", state_status: "pending",
+      reason_label: "草案已更新", reason_meaning: "确认的草案摘要与当前草案不一致，需要重新确认最新草案。",
+      reason_icon: "refresh-cw", reason_status: "paused",
+      next_action: {label: "确认最新草案"},
+      draft: {
+        title: "修复登录失败",
+        structured_goal: {summary: "修复登录失败并补充测试", constraints: ["保持现有接口"], deliverables: ["修复补丁"]},
+        acceptance_criteria: [{text: "登录成功", verified_by: "自动化测试"}],
+        milestones: [{text: "定位问题"}, {text: "提交修复"}],
+        workspace_roots: [{repo_id: "repo-main", path_prefix: "apps/web", base_ref: "main", role: "primary", purpose: "修复登录"}],
+      },
+      clarifications: [{question: "需要哪个仓库？", answer: "repo-main"}],
+      reminders: [{
+        reminder_kind: "draft_ready", reminder_label: "草案已就绪", icon: "file-check", status: "pending",
+        object_kind: "目标", object_label: "修复登录失败", state_hint: "草案已就绪，等待确认",
+        next_action: "确认草案", space_label: "演示空间", occurred_at: 1766000000000, seq: 1,
+      }],
+    }],
+  };
+  const pairing = {state: "active", can_confirm: false, member: {role: "collaborator", member_state: "active"}};
+  const result = await runScenario((path) => {
+    if (path === "/api/dictionary") return jsonResponse(dictionary);
+    if (path === "/api/pairing") return jsonResponse(pairing);
+    if (path === "/api/overview" || path === "/api/refresh") return jsonResponse({pairing_state: "active", control_plane_status: "online", freshness: "fresh", nodes: [], tickets: []});
+    if (path === "/api/approvals") return jsonResponse({approvals: []});
+    if (path === "/api/superbot/goals") return jsonResponse(projection);
+    return jsonResponse({});
+  });
+  const doc = result.document;
+  const box = doc.getElementById("superbot-goals");
+  const text = box.textContent;
+  for (const want of [
+    "修复登录失败", "等待确认草案", "草案已更新", "确认最新草案", "修复登录失败并补充测试",
+    "完成标准", "登录成功", "里程碑", "定位问题", "仓库：repo-main", "需要哪个仓库？",
+    "repo-main", "草案已就绪", "草案已就绪，等待确认", "确认草案", "演示空间",
+  ]) {
+    assert(text.includes(want), "superbot section missing " + want + " in " + text);
+  }
+  for (const raw of ["awaiting_confirmation", "goal_draft_changed", "draft_ready", "goal_secret", "ticket_secret", "attempt_secret", "session_secret"]) {
+    assert(!text.includes(raw), "superbot raw value leaked " + raw + " in " + text);
+  }
+  const superbotCalls = result.calls.filter((c) => c.path.indexOf("/api/superbot") === 0);
+  assert(superbotCalls.some((c) => c.path === "/api/superbot/goals" && c.method === "GET"), "superbot read call missing");
+  assert(!superbotCalls.some((c) => c.method !== "GET"), "superbot write call must not exist");
+  assert(box.findAll((e) => e.tagName === "button").length === 0, "superbot section must be read-only");
+  assert(box.findAll((e) => e.tagName === "input" || e.tagName === "textarea").length === 0, "superbot section must not have inputs");
 }
 
 async function scenarioLabels() {
@@ -270,6 +331,7 @@ async function scenarioOwnerConfirm() {
 (async () => {
   try {
     await scenarioLabels();
+    await scenarioSuperBotReadOnly();
     await scenarioPairingRefresh();
     await scenarioOwnerConfirm();
     console.log("UI_BEHAVIOR_OK");

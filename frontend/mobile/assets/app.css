@@ -65,6 +65,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .badge { display: inline-block; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line); font-size: 12px; margin-left: 6px; }
 .approval-actions button { margin-top: 8px; }
 .evidence-groups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.next-action { font-weight: 600; }
 details summary { cursor: pointer; font-weight: 600; }
 pre { white-space: pre-wrap; word-break: break-word; background: #f2f4f7; padding: 10px; border-radius: 8px; font-size: 12px; }
 .pairing-state { margin-top: 10px; }
