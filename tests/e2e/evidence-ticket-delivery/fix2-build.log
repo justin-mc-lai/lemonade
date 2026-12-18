@@ -1,0 +1,3 @@
+$ GOPROXY=off go build ./...
+(no output)
+exit=0

@@ -78,6 +78,12 @@ const (
 	// ControlServiceWatchDirectoryVersionProcedure is the fully-qualified name of the ControlService's
 	// WatchDirectoryVersion RPC.
 	ControlServiceWatchDirectoryVersionProcedure = "/lemonade.v1.ControlService/WatchDirectoryVersion"
+	// ControlServiceSubmitTicketCommandProcedure is the fully-qualified name of the ControlService's
+	// SubmitTicketCommand RPC.
+	ControlServiceSubmitTicketCommandProcedure = "/lemonade.v1.ControlService/SubmitTicketCommand"
+	// ControlServiceReadTicketProcedure is the fully-qualified name of the ControlService's ReadTicket
+	// RPC.
+	ControlServiceReadTicketProcedure = "/lemonade.v1.ControlService/ReadTicket"
 )
 
 // ControlServiceClient is a client for the lemonade.v1.ControlService service.
@@ -97,6 +103,10 @@ type ControlServiceClient interface {
 	RevokeEnrollmentTicket(context.Context, *connect.Request[v1.RevokeEnrollmentTicketRequest]) (*connect.Response[v1.RevokeEnrollmentTicketResponse], error)
 	GetDirectorySnapshot(context.Context, *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error)
 	WatchDirectoryVersion(context.Context, *connect.Request[v1.WatchDirectoryVersionRequest]) (*connect.ServerStreamForClient[v1.WatchDirectoryVersionResponse], error)
+	// Ticket delivery: writes use a lemonade.command.v1 signed envelope; reads
+	// use a lemonade.read-request.v1 signed request.
+	SubmitTicketCommand(context.Context, *connect.Request[v1.SubmitTicketCommandRequest]) (*connect.Response[v1.SubmitTicketCommandResponse], error)
+	ReadTicket(context.Context, *connect.Request[v1.ReadTicketRequest]) (*connect.Response[v1.ReadTicketResponse], error)
 }
 
 // NewControlServiceClient constructs a client for the lemonade.v1.ControlService service. By
@@ -200,6 +210,18 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("WatchDirectoryVersion")),
 			connect.WithClientOptions(opts...),
 		),
+		submitTicketCommand: connect.NewClient[v1.SubmitTicketCommandRequest, v1.SubmitTicketCommandResponse](
+			httpClient,
+			baseURL+ControlServiceSubmitTicketCommandProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("SubmitTicketCommand")),
+			connect.WithClientOptions(opts...),
+		),
+		readTicket: connect.NewClient[v1.ReadTicketRequest, v1.ReadTicketResponse](
+			httpClient,
+			baseURL+ControlServiceReadTicketProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("ReadTicket")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -220,6 +242,8 @@ type controlServiceClient struct {
 	revokeEnrollmentTicket    *connect.Client[v1.RevokeEnrollmentTicketRequest, v1.RevokeEnrollmentTicketResponse]
 	getDirectorySnapshot      *connect.Client[v1.GetDirectorySnapshotRequest, v1.GetDirectorySnapshotResponse]
 	watchDirectoryVersion     *connect.Client[v1.WatchDirectoryVersionRequest, v1.WatchDirectoryVersionResponse]
+	submitTicketCommand       *connect.Client[v1.SubmitTicketCommandRequest, v1.SubmitTicketCommandResponse]
+	readTicket                *connect.Client[v1.ReadTicketRequest, v1.ReadTicketResponse]
 }
 
 // InitializeSpace calls lemonade.v1.ControlService.InitializeSpace.
@@ -297,6 +321,16 @@ func (c *controlServiceClient) WatchDirectoryVersion(ctx context.Context, req *c
 	return c.watchDirectoryVersion.CallServerStream(ctx, req)
 }
 
+// SubmitTicketCommand calls lemonade.v1.ControlService.SubmitTicketCommand.
+func (c *controlServiceClient) SubmitTicketCommand(ctx context.Context, req *connect.Request[v1.SubmitTicketCommandRequest]) (*connect.Response[v1.SubmitTicketCommandResponse], error) {
+	return c.submitTicketCommand.CallUnary(ctx, req)
+}
+
+// ReadTicket calls lemonade.v1.ControlService.ReadTicket.
+func (c *controlServiceClient) ReadTicket(ctx context.Context, req *connect.Request[v1.ReadTicketRequest]) (*connect.Response[v1.ReadTicketResponse], error) {
+	return c.readTicket.CallUnary(ctx, req)
+}
+
 // ControlServiceHandler is an implementation of the lemonade.v1.ControlService service.
 type ControlServiceHandler interface {
 	InitializeSpace(context.Context, *connect.Request[v1.InitializeSpaceRequest]) (*connect.Response[v1.InitializeSpaceResponse], error)
@@ -314,6 +348,10 @@ type ControlServiceHandler interface {
 	RevokeEnrollmentTicket(context.Context, *connect.Request[v1.RevokeEnrollmentTicketRequest]) (*connect.Response[v1.RevokeEnrollmentTicketResponse], error)
 	GetDirectorySnapshot(context.Context, *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error)
 	WatchDirectoryVersion(context.Context, *connect.Request[v1.WatchDirectoryVersionRequest], *connect.ServerStream[v1.WatchDirectoryVersionResponse]) error
+	// Ticket delivery: writes use a lemonade.command.v1 signed envelope; reads
+	// use a lemonade.read-request.v1 signed request.
+	SubmitTicketCommand(context.Context, *connect.Request[v1.SubmitTicketCommandRequest]) (*connect.Response[v1.SubmitTicketCommandResponse], error)
+	ReadTicket(context.Context, *connect.Request[v1.ReadTicketRequest]) (*connect.Response[v1.ReadTicketResponse], error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -413,6 +451,18 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("WatchDirectoryVersion")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceSubmitTicketCommandHandler := connect.NewUnaryHandler(
+		ControlServiceSubmitTicketCommandProcedure,
+		svc.SubmitTicketCommand,
+		connect.WithSchema(controlServiceMethods.ByName("SubmitTicketCommand")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceReadTicketHandler := connect.NewUnaryHandler(
+		ControlServiceReadTicketProcedure,
+		svc.ReadTicket,
+		connect.WithSchema(controlServiceMethods.ByName("ReadTicket")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lemonade.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceInitializeSpaceProcedure:
@@ -445,6 +495,10 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceGetDirectorySnapshotHandler.ServeHTTP(w, r)
 		case ControlServiceWatchDirectoryVersionProcedure:
 			controlServiceWatchDirectoryVersionHandler.ServeHTTP(w, r)
+		case ControlServiceSubmitTicketCommandProcedure:
+			controlServiceSubmitTicketCommandHandler.ServeHTTP(w, r)
+		case ControlServiceReadTicketProcedure:
+			controlServiceReadTicketHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -512,4 +566,12 @@ func (UnimplementedControlServiceHandler) GetDirectorySnapshot(context.Context, 
 
 func (UnimplementedControlServiceHandler) WatchDirectoryVersion(context.Context, *connect.Request[v1.WatchDirectoryVersionRequest], *connect.ServerStream[v1.WatchDirectoryVersionResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.WatchDirectoryVersion is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) SubmitTicketCommand(context.Context, *connect.Request[v1.SubmitTicketCommandRequest]) (*connect.Response[v1.SubmitTicketCommandResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.SubmitTicketCommand is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) ReadTicket(context.Context, *connect.Request[v1.ReadTicketRequest]) (*connect.Response[v1.ReadTicketResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.ReadTicket is not implemented"))
 }

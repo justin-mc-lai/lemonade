@@ -70,6 +70,9 @@ const (
 	// NodeServiceListCheckpointsProcedure is the fully-qualified name of the NodeService's
 	// ListCheckpoints RPC.
 	NodeServiceListCheckpointsProcedure = "/lemonade.v1.NodeService/ListCheckpoints"
+	// NodeServiceGetEvidenceArtifactProcedure is the fully-qualified name of the NodeService's
+	// GetEvidenceArtifact RPC.
+	NodeServiceGetEvidenceArtifactProcedure = "/lemonade.v1.NodeService/GetEvidenceArtifact"
 )
 
 // NodeServiceClient is a client for the lemonade.v1.NodeService service.
@@ -88,6 +91,7 @@ type NodeServiceClient interface {
 	GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error)
 	GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error)
 	ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error)
+	GetEvidenceArtifact(context.Context, *connect.Request[v1.GetEvidenceArtifactRequest]) (*connect.Response[v1.GetEvidenceArtifactResponse], error)
 }
 
 // NewNodeServiceClient constructs a client for the lemonade.v1.NodeService service. By default, it
@@ -185,6 +189,12 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("ListCheckpoints")),
 			connect.WithClientOptions(opts...),
 		),
+		getEvidenceArtifact: connect.NewClient[v1.GetEvidenceArtifactRequest, v1.GetEvidenceArtifactResponse](
+			httpClient,
+			baseURL+NodeServiceGetEvidenceArtifactProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("GetEvidenceArtifact")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -204,6 +214,7 @@ type nodeServiceClient struct {
 	getWorktree          *connect.Client[v1.GetWorktreeRequest, v1.GetWorktreeResponse]
 	getLease             *connect.Client[v1.GetLeaseRequest, v1.GetLeaseResponse]
 	listCheckpoints      *connect.Client[v1.ListCheckpointsRequest, v1.ListCheckpointsResponse]
+	getEvidenceArtifact  *connect.Client[v1.GetEvidenceArtifactRequest, v1.GetEvidenceArtifactResponse]
 }
 
 // SubmitCommand calls lemonade.v1.NodeService.SubmitCommand.
@@ -276,6 +287,11 @@ func (c *nodeServiceClient) ListCheckpoints(ctx context.Context, req *connect.Re
 	return c.listCheckpoints.CallUnary(ctx, req)
 }
 
+// GetEvidenceArtifact calls lemonade.v1.NodeService.GetEvidenceArtifact.
+func (c *nodeServiceClient) GetEvidenceArtifact(ctx context.Context, req *connect.Request[v1.GetEvidenceArtifactRequest]) (*connect.Response[v1.GetEvidenceArtifactResponse], error) {
+	return c.getEvidenceArtifact.CallUnary(ctx, req)
+}
+
 // NodeServiceHandler is an implementation of the lemonade.v1.NodeService service.
 type NodeServiceHandler interface {
 	SubmitCommand(context.Context, *connect.Request[v1.SubmitCommandRequest]) (*connect.Response[v1.SubmitCommandResponse], error)
@@ -292,6 +308,7 @@ type NodeServiceHandler interface {
 	GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error)
 	GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error)
 	ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error)
+	GetEvidenceArtifact(context.Context, *connect.Request[v1.GetEvidenceArtifactRequest]) (*connect.Response[v1.GetEvidenceArtifactResponse], error)
 }
 
 // NewNodeServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -385,6 +402,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("ListCheckpoints")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceGetEvidenceArtifactHandler := connect.NewUnaryHandler(
+		NodeServiceGetEvidenceArtifactProcedure,
+		svc.GetEvidenceArtifact,
+		connect.WithSchema(nodeServiceMethods.ByName("GetEvidenceArtifact")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/lemonade.v1.NodeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case NodeServiceSubmitCommandProcedure:
@@ -415,6 +438,8 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceGetLeaseHandler.ServeHTTP(w, r)
 		case NodeServiceListCheckpointsProcedure:
 			nodeServiceListCheckpointsHandler.ServeHTTP(w, r)
+		case NodeServiceGetEvidenceArtifactProcedure:
+			nodeServiceGetEvidenceArtifactHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -478,4 +503,8 @@ func (UnimplementedNodeServiceHandler) GetLease(context.Context, *connect.Reques
 
 func (UnimplementedNodeServiceHandler) ListCheckpoints(context.Context, *connect.Request[v1.ListCheckpointsRequest]) (*connect.Response[v1.ListCheckpointsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.ListCheckpoints is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) GetEvidenceArtifact(context.Context, *connect.Request[v1.GetEvidenceArtifactRequest]) (*connect.Response[v1.GetEvidenceArtifactResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.GetEvidenceArtifact is not implemented"))
 }

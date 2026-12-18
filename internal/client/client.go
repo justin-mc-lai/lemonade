@@ -764,3 +764,125 @@ func (d *Identity) SignedUpdateNodeEndpointsRequest(spaceID, nodeID, opID string
 		Nonce: u.Nonce, IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: u.Signature,
 	}, nil
 }
+
+// TicketCommandInput describes a signed control-plane ticket command.
+type TicketCommandInput struct {
+	CommandID string
+	Type      string
+	SpaceID   string
+	Target    domain.CommandTarget
+	Payload   domain.TicketCommandPayload
+	IssuedAt  int64
+	ExpiresAt int64
+	SignerKind string
+}
+
+// SubmitTicketCommand signs a lemonade.command.v1 envelope and submits it to
+// the control plane. The offline gate pauses global writes before signing.
+func (c *Control) SubmitTicketCommand(ctx context.Context, identity *Identity, in TicketCommandInput) (*TicketResult, error) {
+	finish, err := c.admitGlobal(in.CommandID, localspace.OpNewTicket)
+	if err != nil {
+		return nil, err
+	}
+	payload := domain.EncodeTicketCommandPayload(in.Payload)
+	signerKind := in.SignerKind
+	if signerKind == "" {
+		signerKind = domain.SignerKindDevice
+	}
+	actorID := identity.ID
+	actorDeviceID := identity.ID
+	if signerKind == domain.SignerKindNode {
+		actorDeviceID = ""
+	}
+	env := domain.CommandEnvelope{
+		SchemaVersion: 1, SpaceID: in.SpaceID, CommandID: in.CommandID, Type: in.Type,
+		Target: in.Target, Actor: domain.CommandActor{Kind: signerKind, ID: actorID, DeviceID: actorDeviceID},
+		IssuedAt: in.IssuedAt, ExpiresAt: in.ExpiresAt, Payload: payload,
+		PayloadHash: domain.SHA256(payload), SignerID: identity.ID,
+	}
+	if err := domain.SignCommandEnvelope(ed25519.PrivateKey(identity.EdPriv), &env); err != nil {
+		_ = finish(err)
+		return nil, err
+	}
+	wire := &lemonadev1.CommandEnvelopeWire{
+		SchemaVersion: env.SchemaVersion, SpaceId: env.SpaceID, CommandId: env.CommandID, Type: env.Type,
+		TargetNodeId: env.Target.NodeID, TargetSessionId: env.Target.SessionID, TargetIncarnationId: env.Target.IncarnationID,
+		ActorKind: env.Actor.Kind, ActorId: env.Actor.ID, ActorDeviceId: env.Actor.DeviceID,
+		IssuedAt: env.IssuedAt, ExpiresAt: env.ExpiresAt,
+		PreconditionEpoch: env.Preconditions.Epoch, PreconditionState: env.Preconditions.State, PreconditionExpectedSeq: env.Preconditions.ExpectedSeq,
+		Payload: env.Payload, PayloadHash: env.PayloadHash, SignerId: env.SignerID, Signature: env.Signature,
+	}
+	res, err := c.raw.SubmitTicketCommand(ctx, connect.NewRequest(&lemonadev1.SubmitTicketCommandRequest{Envelope: wire}))
+	if err = finish(err); err != nil {
+		return nil, err
+	}
+	m := res.Msg
+	return &TicketResult{
+		TicketID: m.GetTicketId(), AttemptID: m.GetAttemptId(), BundleID: m.GetBundleId(),
+		DecisionID: m.GetDecisionId(), State: m.GetState(), Replayed: m.GetReplayed(),
+	}, nil
+}
+
+// SubmitEvidenceBundle forwards a node-collected bundle through the signed
+// control command surface. The caller verifies raw artifact digests first;
+// control verifies the bundle digest on ingest.
+func (c *Control) SubmitEvidenceBundle(ctx context.Context, identity *Identity, spaceID string, bundle domain.EvidenceBundleShape) (*TicketResult, error) {
+	now := time.Now()
+	return c.SubmitTicketCommand(ctx, identity, TicketCommandInput{
+		CommandID:  domain.NewID("cmd"),
+		Type:       domain.CommandTypeEvidenceIngest,
+		SpaceID:    spaceID,
+		Payload:    domain.TicketCommandPayload{Bundle: &bundle},
+		IssuedAt:   now.UnixMilli(),
+		ExpiresAt:  now.Add(5 * time.Minute).UnixMilli(),
+		SignerKind: domain.SignerKindNode,
+	})
+}
+
+// SubmitDelivery submits a verified evidence bundle for review through the
+// signed control command surface. It is called after the bundle is ingested.
+func (c *Control) SubmitDelivery(ctx context.Context, identity *Identity, spaceID, ticketID, bundleID string) (*TicketResult, error) {
+	now := time.Now()
+	return c.SubmitTicketCommand(ctx, identity, TicketCommandInput{
+		CommandID: domain.NewID("cmd"),
+		Type:      domain.CommandTypeDeliverySubmit,
+		SpaceID:   spaceID,
+		Payload:   domain.TicketCommandPayload{TicketID: ticketID, BundleID: bundleID},
+		IssuedAt:  now.UnixMilli(),
+		ExpiresAt: now.Add(5 * time.Minute).UnixMilli(),
+	})
+}
+
+// TicketResult mirrors the control result without importing control into client.
+type TicketResult struct {
+	TicketID   string
+	AttemptID  string
+	BundleID   string
+	DecisionID string
+	State      string
+	Replayed   bool
+}
+
+// ReadTicket signs a lemonade.read-request.v1 request and returns the
+// user-facing ticket view JSON.
+func (c *Control) ReadTicket(ctx context.Context, identity *Identity, spaceID, kind, targetID string, issuedAt, expiresAt int64) ([]byte, error) {
+	rr := domain.ReadRequest{
+		SchemaVersion: 1, SpaceID: spaceID, RequestID: domain.NewID("read"),
+		SignerKind: domain.SignerKindDevice, SignerID: identity.ID, TargetService: domain.TargetServiceControl,
+		RequestKind: kind, TargetID: targetID, IssuedAt: issuedAt, ExpiresAt: expiresAt,
+	}
+	if err := domain.SignReadRequest(ed25519.PrivateKey(identity.EdPriv), &rr); err != nil {
+		return nil, err
+	}
+	wire := &lemonadev1.ReadRequestWire{
+		SchemaVersion: rr.SchemaVersion, SpaceId: rr.SpaceID, RequestId: rr.RequestID,
+		SignerKind: rr.SignerKind, SignerId: rr.SignerID, TargetService: rr.TargetService,
+		RequestKind: rr.RequestKind, TargetId: rr.TargetID, Query: rr.Query,
+		IssuedAt: rr.IssuedAt, ExpiresAt: rr.ExpiresAt, Signature: rr.Signature,
+	}
+	res, err := c.raw.ReadTicket(ctx, connect.NewRequest(&lemonadev1.ReadTicketRequest{ReadRequest: wire}))
+	if err != nil {
+		return nil, DomainErrorFromConnect(err)
+	}
+	return []byte(res.Msg.GetPayloadJson()), nil
+}

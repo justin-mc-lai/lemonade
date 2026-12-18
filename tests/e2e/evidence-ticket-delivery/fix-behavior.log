@@ -1,0 +1,46 @@
+# Focused behavior tests - verifier fixes
+
+$ GOPROXY=off go test -race -count=1 -run TestTicketDeliveryRealControlFlow -v ./tests/e2e
+=== RUN   TestTicketDeliveryRealControlFlow
+--- PASS: TestTicketDeliveryRealControlFlow (2.74s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	10.691s
+
+$ GOPROXY=off go test -race -count=1 -run TestEvidenceCollectForwardsVerifiedBundleToControl -v ./internal/runtime
+=== RUN   TestEvidenceCollectForwardsVerifiedBundleToControl
+--- PASS: TestEvidenceCollectForwardsVerifiedBundleToControl (0.60s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/runtime	3.684s
+
+$ GOPROXY=off go test -race -count=1 -run TestForwardEvidenceBundleSubmitsIngestThenDelivery -v ./frontend/desktop/backend
+=== RUN   TestForwardEvidenceBundleSubmitsIngestThenDelivery
+--- PASS: TestForwardEvidenceBundleSubmitsIngestThenDelivery (0.00s)
+PASS
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	2.900s
+
+$ GOPROXY=off go test -race -count=1 -run TestProductionOfflineGatePausesWritesKeepsReads -v ./internal/control
+=== RUN   TestProductionOfflineGatePausesWritesKeepsReads
+--- PASS: TestProductionOfflineGatePausesWritesKeepsReads (0.06s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/control	3.990s
+
+$ GOPROXY=off go test -race -count=1 -run TestNodeSignedEvidenceIngest -v ./internal/control
+=== RUN   TestNodeSignedEvidenceIngest
+    ticket_node_ingest_test.go:19: node.id="node-ingest_01ma3wkk0ymzz287fth2j8bcj1" reg.NodeID="node-ingest_01ma3wkk0ymzz287fth2j8bcj1"
+--- PASS: TestNodeSignedEvidenceIngest (0.08s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/control	3.479s
+
+$ GOPROXY=off go test -race -count=1 -run 'TestAttempt|TestEvidenceIngest' -v ./internal/control
+=== RUN   TestAttemptsReplaceWithoutChangingTicket
+--- PASS: TestAttemptsReplaceWithoutChangingTicket (0.09s)
+=== RUN   TestAttemptTransitionReachesAllActiveStates
+--- PASS: TestAttemptTransitionReachesAllActiveStates (0.11s)
+=== RUN   TestAttemptTransitionRejectsIllegalAndTerminal
+--- PASS: TestAttemptTransitionRejectsIllegalAndTerminal (0.10s)
+=== RUN   TestEvidenceIngestStoresBundleForDelivery
+--- PASS: TestEvidenceIngestStoresBundleForDelivery (0.11s)
+=== RUN   TestEvidenceIngestRejectsInvalidDigestAndFields
+--- PASS: TestEvidenceIngestRejectsInvalidDigestAndFields (0.09s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/control	3.946s

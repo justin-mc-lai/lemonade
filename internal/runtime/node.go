@@ -50,6 +50,10 @@ type Node struct {
 	log          *slog.Logger
 	workspaceMgr *workspace.Manager
 
+	// evidenceIngest forwards verified bundles to control. It is installed by
+	// production bootstrap and left nil in tests that do not exercise delivery.
+	evidenceIngest func(context.Context, domain.EvidenceBundleShape) error
+
 	nodePriv  ed25519.PrivateKey
 	nodePub   ed25519.PublicKey
 	nodeXPriv []byte
@@ -204,6 +208,14 @@ func Open(ctx context.Context, cfg Config) (*Node, error) {
 	n.wg.Add(1)
 	go n.maintenanceLoop()
 	return n, nil
+}
+
+// SetEvidenceIngest installs the production bridge that forwards verified
+// bundles to control. A nil hook disables forwarding.
+func (n *Node) SetEvidenceIngest(hook func(context.Context, domain.EvidenceBundleShape) error) {
+	n.mu.Lock()
+	n.evidenceIngest = hook
+	n.mu.Unlock()
 }
 
 func (n *Node) loadOrInitMeta(ctx context.Context) error {

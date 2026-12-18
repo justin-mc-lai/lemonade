@@ -345,3 +345,16 @@ func (h *NodeHandler) ListCheckpoints(ctx context.Context, req *connect.Request[
 	}
 	return connect.NewResponse(out), nil
 }
+
+func (h *NodeHandler) GetEvidenceArtifact(ctx context.Context, req *connect.Request[lemonadev1.GetEvidenceArtifactRequest]) (*connect.Response[lemonadev1.GetEvidenceArtifactResponse], error) {
+	rr := FromProtoReadRequest(req.Msg.GetReadRequest())
+	ref := req.Msg.GetRef()
+	if rr.TargetID != ref {
+		return nil, ToConnectError(domain.Err(domain.CodeInvalidReadRequest))
+	}
+	data, err := h.node.GetEvidenceArtifact(ctx, rr, ref)
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.GetEvidenceArtifactResponse{Data: data}), nil
+}

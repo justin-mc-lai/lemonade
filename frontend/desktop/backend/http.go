@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/lemonade-app/lemonade/internal/client"
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/localspace"
 )
@@ -13,13 +14,16 @@ import (
 // App is the local API surface. It owns no protocol logic; all reads and
 // writes go through the view builder and command service.
 type App struct {
-	builder   *Builder
-	commander *CommandService
-	cache     *Cache
-	spaceID   string
-	signer    *Signer
-	assets    http.Handler
-	sshFlow   SSHFlow
+	builder      *Builder
+	commander    *CommandService
+	cache        *Cache
+	spaceID      string
+	signer       *Signer
+	assets       http.Handler
+	sshFlow        SSHFlow
+	ticketReader   TicketReader
+	ticketWriter   *ControlTicketWriter
+	ticketControl  *ControlTicketReader
 }
 
 func NewApp(builder *Builder, commander *CommandService, cache *Cache, spaceID string, signer *Signer, assets http.Handler) *App {
@@ -28,6 +32,28 @@ func NewApp(builder *Builder, commander *CommandService, cache *Cache, spaceID s
 
 // SetSSHFlow wires the add-machine flow used by the local API.
 func (a *App) SetSSHFlow(flow SSHFlow) { a.sshFlow = flow }
+
+// SetTicketControl wires the production signed ticket review reader and
+// writer. Lead calls this from main.go after the desktop client is available.
+// ctrl is a *client.Control (it satisfies TicketControl); identity is the
+// loaded device identity. The current ticket starts empty and is set by the
+// goal-review write path after a ticket.create, or by SetCurrentTicketID when
+// a configured ticket is supplied.
+func (a *App) SetTicketControl(ctrl TicketControl, identity *client.Identity, spaceID string) {
+	clock := domain.RealClock{}
+	reader := NewControlTicketReader(ctrl, identity, spaceID, "", clock)
+	a.ticketControl = reader
+	a.ticketReader = reader
+	a.ticketWriter = NewControlTicketWriter(ctrl, identity, spaceID, clock, reader)
+}
+
+// SetCurrentTicketID sets the ticket the review view shows. Production can
+// call it with a configured ticket ID when resuming an existing goal.
+func (a *App) SetCurrentTicketID(ticketID string) {
+	if a.ticketControl != nil {
+		a.ticketControl.SetCurrentTicketID(ticketID)
+	}
+}
 
 func (a *App) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -41,6 +67,8 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/add-machine/confirm", a.addMachineConfirm)
 	mux.HandleFunc("POST /api/add-machine/cancel", a.addMachineCancel)
 	mux.HandleFunc("GET /api/add-machine/diagnostics", a.addMachineDiagnostics)
+	mux.HandleFunc("GET /api/goal-review", a.ticketReview)
+	mux.HandleFunc("POST /api/goal-review", a.goalReviewAction)
 	mux.Handle("/", a.assets)
 	return mux
 }

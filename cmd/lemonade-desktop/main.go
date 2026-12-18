@@ -29,6 +29,7 @@ import (
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/keystore"
 	"github.com/lemonade-app/lemonade/internal/localapi"
+	"github.com/lemonade-app/lemonade/internal/localspace"
 	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
 	"github.com/lemonade-app/lemonade/internal/runtime"
 	"github.com/lemonade-app/lemonade/internal/sshbootstrap"
@@ -142,6 +143,9 @@ func runWorkbench(ctx context.Context, cfg configFile) {
 		Detail: adapter, Builder: builder, Signer: signer, NodeOf: commander.NodeForCommand,
 	})
 	app := backend.NewApp(builder, commander, cache, cfg.SpaceID, signer, backend.AssetHandler())
+	if adapter.Control != nil {
+		app.SetTicketControl(adapter.Control, identity, cfg.SpaceID)
+	}
 	production, configErr := buildProductionFlow(cfg, identity, adapter.Control)
 	if production != nil {
 		defer production.Close()
@@ -310,6 +314,12 @@ func bootstrapLocal(ctx context.Context) (configFile, error) {
 	if err != nil {
 		return cfg, err
 	}
+	controlGate, err := client.NewControlGate(ctrl, deviceIdentity, spaceID, authorityPub, 72*time.Hour, localspace.VersionState{})
+	if err != nil {
+		return cfg, err
+	}
+	ctrl.SetGate(controlGate)
+	controlSvc.SetOfflineGate(func() bool { return !controlGate.AllowGlobalWrite() })
 
 	nodeID := deviceID + "-node"
 	nodeKeys, err := keystore.NewFileKeyStore(filepath.Join(dataDir, "node-keys"))
@@ -333,6 +343,9 @@ func bootstrapLocal(ctx context.Context) (configFile, error) {
 	if err != nil {
 		return cfg, err
 	}
+	node.SetEvidenceIngest(func(ctx context.Context, bundle domain.EvidenceBundleShape) error {
+		return backend.ForwardEvidenceBundle(ctx, ctrl, nodeIdentity, deviceIdentity, spaceID, bundle)
+	})
 	nodeMux := http.NewServeMux()
 	nodeMux.Handle(lemonadev1connect.NewNodeServiceHandler(localapi.NewNodeHandler(node)))
 	go func() {

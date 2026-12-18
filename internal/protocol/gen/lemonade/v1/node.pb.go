@@ -3202,6 +3202,102 @@ func (x *ListCheckpointsResponse) GetCheckpoints() []*WorkspaceCheckpointView {
 	return nil
 }
 
+type GetEvidenceArtifactRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ReadRequest   *ReadRequest           `protobuf:"bytes,1,opt,name=read_request,json=readRequest,proto3" json:"read_request,omitempty"`
+	Ref           string                 `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEvidenceArtifactRequest) Reset() {
+	*x = GetEvidenceArtifactRequest{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEvidenceArtifactRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEvidenceArtifactRequest) ProtoMessage() {}
+
+func (x *GetEvidenceArtifactRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEvidenceArtifactRequest.ProtoReflect.Descriptor instead.
+func (*GetEvidenceArtifactRequest) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *GetEvidenceArtifactRequest) GetReadRequest() *ReadRequest {
+	if x != nil {
+		return x.ReadRequest
+	}
+	return nil
+}
+
+func (x *GetEvidenceArtifactRequest) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+type GetEvidenceArtifactResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Data          []byte                 `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetEvidenceArtifactResponse) Reset() {
+	*x = GetEvidenceArtifactResponse{}
+	mi := &file_lemonade_v1_node_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetEvidenceArtifactResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetEvidenceArtifactResponse) ProtoMessage() {}
+
+func (x *GetEvidenceArtifactResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_lemonade_v1_node_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetEvidenceArtifactResponse.ProtoReflect.Descriptor instead.
+func (*GetEvidenceArtifactResponse) Descriptor() ([]byte, []int) {
+	return file_lemonade_v1_node_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *GetEvidenceArtifactResponse) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
 var File_lemonade_v1_node_proto protoreflect.FileDescriptor
 
 const file_lemonade_v1_node_proto_rawDesc = "" +
@@ -3495,7 +3591,13 @@ const file_lemonade_v1_node_proto_rawDesc = "" +
 	"\vworktree_id\x18\x02 \x01(\tR\n" +
 	"worktreeId\"a\n" +
 	"\x17ListCheckpointsResponse\x12F\n" +
-	"\vcheckpoints\x18\x01 \x03(\v2$.lemonade.v1.WorkspaceCheckpointViewR\vcheckpoints2\xfa\t\n" +
+	"\vcheckpoints\x18\x01 \x03(\v2$.lemonade.v1.WorkspaceCheckpointViewR\vcheckpoints\"k\n" +
+	"\x1aGetEvidenceArtifactRequest\x12;\n" +
+	"\fread_request\x18\x01 \x01(\v2\x18.lemonade.v1.ReadRequestR\vreadRequest\x12\x10\n" +
+	"\x03ref\x18\x02 \x01(\tR\x03ref\"1\n" +
+	"\x1bGetEvidenceArtifactResponse\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data2\xe4\n" +
+	"\n" +
 	"\vNodeService\x12V\n" +
 	"\rSubmitCommand\x12!.lemonade.v1.SubmitCommandRequest\x1a\".lemonade.v1.SubmitCommandResponse\x12_\n" +
 	"\x10GetCommandResult\x12$.lemonade.v1.GetCommandResultRequest\x1a%.lemonade.v1.GetCommandResultResponse\x12P\n" +
@@ -3512,7 +3614,8 @@ const file_lemonade_v1_node_proto_rawDesc = "" +
 	"\fGetWorkspace\x12 .lemonade.v1.GetWorkspaceRequest\x1a!.lemonade.v1.GetWorkspaceResponse\x12P\n" +
 	"\vGetWorktree\x12\x1f.lemonade.v1.GetWorktreeRequest\x1a .lemonade.v1.GetWorktreeResponse\x12G\n" +
 	"\bGetLease\x12\x1c.lemonade.v1.GetLeaseRequest\x1a\x1d.lemonade.v1.GetLeaseResponse\x12\\\n" +
-	"\x0fListCheckpoints\x12#.lemonade.v1.ListCheckpointsRequest\x1a$.lemonade.v1.ListCheckpointsResponseBOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
+	"\x0fListCheckpoints\x12#.lemonade.v1.ListCheckpointsRequest\x1a$.lemonade.v1.ListCheckpointsResponse\x12h\n" +
+	"\x13GetEvidenceArtifact\x12'.lemonade.v1.GetEvidenceArtifactRequest\x1a(.lemonade.v1.GetEvidenceArtifactResponseBOZMgithub.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1;lemonadev1b\x06proto3"
 
 var (
 	file_lemonade_v1_node_proto_rawDescOnce sync.Once
@@ -3526,7 +3629,7 @@ func file_lemonade_v1_node_proto_rawDescGZIP() []byte {
 	return file_lemonade_v1_node_proto_rawDescData
 }
 
-var file_lemonade_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_lemonade_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_lemonade_v1_node_proto_goTypes = []any{
 	(*CommandTarget)(nil),                // 0: lemonade.v1.CommandTarget
 	(*CommandActor)(nil),                 // 1: lemonade.v1.CommandActor
@@ -3574,80 +3677,85 @@ var file_lemonade_v1_node_proto_goTypes = []any{
 	(*GetLeaseResponse)(nil),             // 43: lemonade.v1.GetLeaseResponse
 	(*ListCheckpointsRequest)(nil),       // 44: lemonade.v1.ListCheckpointsRequest
 	(*ListCheckpointsResponse)(nil),      // 45: lemonade.v1.ListCheckpointsResponse
-	(*ReadRequest)(nil),                  // 46: lemonade.v1.ReadRequest
+	(*GetEvidenceArtifactRequest)(nil),   // 46: lemonade.v1.GetEvidenceArtifactRequest
+	(*GetEvidenceArtifactResponse)(nil),  // 47: lemonade.v1.GetEvidenceArtifactResponse
+	(*ReadRequest)(nil),                  // 48: lemonade.v1.ReadRequest
 }
 var file_lemonade_v1_node_proto_depIdxs = []int32{
 	0,  // 0: lemonade.v1.CommandEnvelope.target:type_name -> lemonade.v1.CommandTarget
 	1,  // 1: lemonade.v1.CommandEnvelope.actor:type_name -> lemonade.v1.CommandActor
 	2,  // 2: lemonade.v1.CommandEnvelope.preconditions:type_name -> lemonade.v1.CommandPreconditions
 	3,  // 3: lemonade.v1.SubmitCommandRequest.command:type_name -> lemonade.v1.CommandEnvelope
-	46, // 4: lemonade.v1.GetCommandResultRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 4: lemonade.v1.GetCommandResultRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	5,  // 5: lemonade.v1.GetCommandResultResponse.result:type_name -> lemonade.v1.SubmitCommandResponse
 	8,  // 6: lemonade.v1.SnapshotView.session:type_name -> lemonade.v1.SessionView
 	9,  // 7: lemonade.v1.SnapshotView.pending_approvals:type_name -> lemonade.v1.ApprovalView
-	46, // 8: lemonade.v1.GetSnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 8: lemonade.v1.GetSnapshotRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	10, // 9: lemonade.v1.GetSnapshotResponse.snapshot:type_name -> lemonade.v1.SnapshotView
-	46, // 10: lemonade.v1.SubscribeEventsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 10: lemonade.v1.SubscribeEventsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	10, // 11: lemonade.v1.SubscribeEventsResponse.snapshot:type_name -> lemonade.v1.SnapshotView
 	11, // 12: lemonade.v1.SubscribeEventsResponse.event:type_name -> lemonade.v1.EventView
-	46, // 13: lemonade.v1.GetSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 13: lemonade.v1.GetSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	8,  // 14: lemonade.v1.GetSessionResponse.session:type_name -> lemonade.v1.SessionView
-	46, // 15: lemonade.v1.ListApprovalsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 15: lemonade.v1.ListApprovalsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	9,  // 16: lemonade.v1.ListApprovalsResponse.approvals:type_name -> lemonade.v1.ApprovalView
-	46, // 17: lemonade.v1.ListAgentsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 17: lemonade.v1.ListAgentsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	21, // 18: lemonade.v1.AgentView.models:type_name -> lemonade.v1.ModelLabel
 	22, // 19: lemonade.v1.ListAgentsResponse.agents:type_name -> lemonade.v1.AgentView
-	46, // 20: lemonade.v1.ListObservedSessionsRequest.read_request:type_name -> lemonade.v1.ReadRequest
-	46, // 21: lemonade.v1.ListManagedSessionsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 20: lemonade.v1.ListObservedSessionsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 21: lemonade.v1.ListManagedSessionsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	8,  // 22: lemonade.v1.ListManagedSessionsResponse.sessions:type_name -> lemonade.v1.SessionView
 	28, // 23: lemonade.v1.ListObservedSessionsResponse.sessions:type_name -> lemonade.v1.ObservedSessionView
 	27, // 24: lemonade.v1.ListObservedSessionsResponse.errors:type_name -> lemonade.v1.ObservedSourceError
-	46, // 25: lemonade.v1.GetObservedSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 25: lemonade.v1.GetObservedSessionRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	28, // 26: lemonade.v1.GetObservedSessionResponse.session:type_name -> lemonade.v1.ObservedSessionView
 	31, // 27: lemonade.v1.GetObservedSessionResponse.events:type_name -> lemonade.v1.ObservedEventView
 	33, // 28: lemonade.v1.WorkspaceView.worktrees:type_name -> lemonade.v1.WorktreeView
 	34, // 29: lemonade.v1.WorkspaceView.prefixes:type_name -> lemonade.v1.WorkspacePrefixView
-	46, // 30: lemonade.v1.GetWorkspaceRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 30: lemonade.v1.GetWorkspaceRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	35, // 31: lemonade.v1.GetWorkspaceResponse.workspace:type_name -> lemonade.v1.WorkspaceView
-	46, // 32: lemonade.v1.GetWorktreeRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 32: lemonade.v1.GetWorktreeRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	33, // 33: lemonade.v1.GetWorktreeResponse.worktree:type_name -> lemonade.v1.WorktreeView
-	46, // 34: lemonade.v1.GetLeaseRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 34: lemonade.v1.GetLeaseRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	36, // 35: lemonade.v1.GetLeaseResponse.lease:type_name -> lemonade.v1.WorktreeLeaseView
-	46, // 36: lemonade.v1.ListCheckpointsRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	48, // 36: lemonade.v1.ListCheckpointsRequest.read_request:type_name -> lemonade.v1.ReadRequest
 	37, // 37: lemonade.v1.ListCheckpointsResponse.checkpoints:type_name -> lemonade.v1.WorkspaceCheckpointView
-	4,  // 38: lemonade.v1.NodeService.SubmitCommand:input_type -> lemonade.v1.SubmitCommandRequest
-	6,  // 39: lemonade.v1.NodeService.GetCommandResult:input_type -> lemonade.v1.GetCommandResultRequest
-	12, // 40: lemonade.v1.NodeService.GetSnapshot:input_type -> lemonade.v1.GetSnapshotRequest
-	14, // 41: lemonade.v1.NodeService.SubscribeEvents:input_type -> lemonade.v1.SubscribeEventsRequest
-	16, // 42: lemonade.v1.NodeService.GetSession:input_type -> lemonade.v1.GetSessionRequest
-	18, // 43: lemonade.v1.NodeService.ListApprovals:input_type -> lemonade.v1.ListApprovalsRequest
-	20, // 44: lemonade.v1.NodeService.ListAgents:input_type -> lemonade.v1.ListAgentsRequest
-	24, // 45: lemonade.v1.NodeService.ListObservedSessions:input_type -> lemonade.v1.ListObservedSessionsRequest
-	25, // 46: lemonade.v1.NodeService.ListManagedSessions:input_type -> lemonade.v1.ListManagedSessionsRequest
-	30, // 47: lemonade.v1.NodeService.GetObservedSession:input_type -> lemonade.v1.GetObservedSessionRequest
-	38, // 48: lemonade.v1.NodeService.GetWorkspace:input_type -> lemonade.v1.GetWorkspaceRequest
-	40, // 49: lemonade.v1.NodeService.GetWorktree:input_type -> lemonade.v1.GetWorktreeRequest
-	42, // 50: lemonade.v1.NodeService.GetLease:input_type -> lemonade.v1.GetLeaseRequest
-	44, // 51: lemonade.v1.NodeService.ListCheckpoints:input_type -> lemonade.v1.ListCheckpointsRequest
-	5,  // 52: lemonade.v1.NodeService.SubmitCommand:output_type -> lemonade.v1.SubmitCommandResponse
-	7,  // 53: lemonade.v1.NodeService.GetCommandResult:output_type -> lemonade.v1.GetCommandResultResponse
-	13, // 54: lemonade.v1.NodeService.GetSnapshot:output_type -> lemonade.v1.GetSnapshotResponse
-	15, // 55: lemonade.v1.NodeService.SubscribeEvents:output_type -> lemonade.v1.SubscribeEventsResponse
-	17, // 56: lemonade.v1.NodeService.GetSession:output_type -> lemonade.v1.GetSessionResponse
-	19, // 57: lemonade.v1.NodeService.ListApprovals:output_type -> lemonade.v1.ListApprovalsResponse
-	23, // 58: lemonade.v1.NodeService.ListAgents:output_type -> lemonade.v1.ListAgentsResponse
-	29, // 59: lemonade.v1.NodeService.ListObservedSessions:output_type -> lemonade.v1.ListObservedSessionsResponse
-	26, // 60: lemonade.v1.NodeService.ListManagedSessions:output_type -> lemonade.v1.ListManagedSessionsResponse
-	32, // 61: lemonade.v1.NodeService.GetObservedSession:output_type -> lemonade.v1.GetObservedSessionResponse
-	39, // 62: lemonade.v1.NodeService.GetWorkspace:output_type -> lemonade.v1.GetWorkspaceResponse
-	41, // 63: lemonade.v1.NodeService.GetWorktree:output_type -> lemonade.v1.GetWorktreeResponse
-	43, // 64: lemonade.v1.NodeService.GetLease:output_type -> lemonade.v1.GetLeaseResponse
-	45, // 65: lemonade.v1.NodeService.ListCheckpoints:output_type -> lemonade.v1.ListCheckpointsResponse
-	52, // [52:66] is the sub-list for method output_type
-	38, // [38:52] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	48, // 38: lemonade.v1.GetEvidenceArtifactRequest.read_request:type_name -> lemonade.v1.ReadRequest
+	4,  // 39: lemonade.v1.NodeService.SubmitCommand:input_type -> lemonade.v1.SubmitCommandRequest
+	6,  // 40: lemonade.v1.NodeService.GetCommandResult:input_type -> lemonade.v1.GetCommandResultRequest
+	12, // 41: lemonade.v1.NodeService.GetSnapshot:input_type -> lemonade.v1.GetSnapshotRequest
+	14, // 42: lemonade.v1.NodeService.SubscribeEvents:input_type -> lemonade.v1.SubscribeEventsRequest
+	16, // 43: lemonade.v1.NodeService.GetSession:input_type -> lemonade.v1.GetSessionRequest
+	18, // 44: lemonade.v1.NodeService.ListApprovals:input_type -> lemonade.v1.ListApprovalsRequest
+	20, // 45: lemonade.v1.NodeService.ListAgents:input_type -> lemonade.v1.ListAgentsRequest
+	24, // 46: lemonade.v1.NodeService.ListObservedSessions:input_type -> lemonade.v1.ListObservedSessionsRequest
+	25, // 47: lemonade.v1.NodeService.ListManagedSessions:input_type -> lemonade.v1.ListManagedSessionsRequest
+	30, // 48: lemonade.v1.NodeService.GetObservedSession:input_type -> lemonade.v1.GetObservedSessionRequest
+	38, // 49: lemonade.v1.NodeService.GetWorkspace:input_type -> lemonade.v1.GetWorkspaceRequest
+	40, // 50: lemonade.v1.NodeService.GetWorktree:input_type -> lemonade.v1.GetWorktreeRequest
+	42, // 51: lemonade.v1.NodeService.GetLease:input_type -> lemonade.v1.GetLeaseRequest
+	44, // 52: lemonade.v1.NodeService.ListCheckpoints:input_type -> lemonade.v1.ListCheckpointsRequest
+	46, // 53: lemonade.v1.NodeService.GetEvidenceArtifact:input_type -> lemonade.v1.GetEvidenceArtifactRequest
+	5,  // 54: lemonade.v1.NodeService.SubmitCommand:output_type -> lemonade.v1.SubmitCommandResponse
+	7,  // 55: lemonade.v1.NodeService.GetCommandResult:output_type -> lemonade.v1.GetCommandResultResponse
+	13, // 56: lemonade.v1.NodeService.GetSnapshot:output_type -> lemonade.v1.GetSnapshotResponse
+	15, // 57: lemonade.v1.NodeService.SubscribeEvents:output_type -> lemonade.v1.SubscribeEventsResponse
+	17, // 58: lemonade.v1.NodeService.GetSession:output_type -> lemonade.v1.GetSessionResponse
+	19, // 59: lemonade.v1.NodeService.ListApprovals:output_type -> lemonade.v1.ListApprovalsResponse
+	23, // 60: lemonade.v1.NodeService.ListAgents:output_type -> lemonade.v1.ListAgentsResponse
+	29, // 61: lemonade.v1.NodeService.ListObservedSessions:output_type -> lemonade.v1.ListObservedSessionsResponse
+	26, // 62: lemonade.v1.NodeService.ListManagedSessions:output_type -> lemonade.v1.ListManagedSessionsResponse
+	32, // 63: lemonade.v1.NodeService.GetObservedSession:output_type -> lemonade.v1.GetObservedSessionResponse
+	39, // 64: lemonade.v1.NodeService.GetWorkspace:output_type -> lemonade.v1.GetWorkspaceResponse
+	41, // 65: lemonade.v1.NodeService.GetWorktree:output_type -> lemonade.v1.GetWorktreeResponse
+	43, // 66: lemonade.v1.NodeService.GetLease:output_type -> lemonade.v1.GetLeaseResponse
+	45, // 67: lemonade.v1.NodeService.ListCheckpoints:output_type -> lemonade.v1.ListCheckpointsResponse
+	47, // 68: lemonade.v1.NodeService.GetEvidenceArtifact:output_type -> lemonade.v1.GetEvidenceArtifactResponse
+	54, // [54:69] is the sub-list for method output_type
+	39, // [39:54] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_lemonade_v1_node_proto_init() }
@@ -3662,7 +3770,7 @@ func file_lemonade_v1_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_lemonade_v1_node_proto_rawDesc), len(file_lemonade_v1_node_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   46,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

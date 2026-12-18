@@ -124,6 +124,13 @@ func CommandEnvelopeDigest(env CommandEnvelope) string {
 	return hex.EncodeToString(SHA256(b))
 }
 
+// CommandEnvelopeValueForControl returns the canonical value including the
+// signature, so control-plane idempotency fingerprints the fully signed command.
+func CommandEnvelopeValueForControl(env CommandEnvelope) Value {
+	value := commandEnvelopeValue(env)
+	return StructValue(append(value.Fields, F(12, BytesValue(env.Signature)))...)
+}
+
 // Payload codecs
 
 type SessionStartPayload struct {

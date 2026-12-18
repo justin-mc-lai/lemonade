@@ -166,6 +166,8 @@ func (n *Node) processNewCommandTx(ctx context.Context, tx *sql.Tx, ap *eventsto
 		domain.CommandTypeWorkspaceLeaseRenew, domain.CommandTypeWorkspaceLeaseRelease,
 		domain.CommandTypeWorkspaceCheckpoint, domain.CommandTypeWorkspaceCleanup:
 		return n.handleWorkspaceCommandTx(ctx, tx, ap, env, now)
+	case domain.CommandTypeEvidenceCollect:
+		return n.handleEvidenceCollectTx(ctx, tx, ap, env, now)
 	default:
 		res, _, err := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeUnsupportedCapability, now)
 		return res, nil, err

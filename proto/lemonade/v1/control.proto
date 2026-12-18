@@ -22,6 +22,11 @@ service ControlService {
   rpc RevokeEnrollmentTicket(RevokeEnrollmentTicketRequest) returns (RevokeEnrollmentTicketResponse);
   rpc GetDirectorySnapshot(GetDirectorySnapshotRequest) returns (GetDirectorySnapshotResponse);
   rpc WatchDirectoryVersion(WatchDirectoryVersionRequest) returns (stream WatchDirectoryVersionResponse);
+
+  // Ticket delivery: writes use a lemonade.command.v1 signed envelope; reads
+  // use a lemonade.read-request.v1 signed request.
+  rpc SubmitTicketCommand(SubmitTicketCommandRequest) returns (SubmitTicketCommandResponse);
+  rpc ReadTicket(ReadTicketRequest) returns (ReadTicketResponse);
 }
 
 message InitializeSpaceRequest {
@@ -303,4 +308,64 @@ message RevokeEnrollmentTicketRequest {
 message RevokeEnrollmentTicketResponse {
   string ticket_id = 1;
   string state = 2;
+}
+
+// ---- Ticket delivery command and read requests ----
+
+message CommandEnvelopeWire {
+  uint32 schema_version = 1;
+  string space_id = 2;
+  string command_id = 3;
+  string type = 4;
+  string target_node_id = 5;
+  string target_session_id = 6;
+  string target_incarnation_id = 7;
+  string actor_kind = 8;
+  string actor_id = 9;
+  string actor_device_id = 10;
+  int64 issued_at = 11;
+  int64 expires_at = 12;
+  uint64 precondition_epoch = 13;
+  string precondition_state = 14;
+  uint64 precondition_expected_seq = 15;
+  bytes payload = 16;
+  bytes payload_hash = 17;
+  string signer_id = 18;
+  bytes signature = 19;
+}
+
+message ReadRequestWire {
+  uint32 schema_version = 1;
+  string space_id = 2;
+  string request_id = 3;
+  string signer_kind = 4;
+  string signer_id = 5;
+  string target_service = 6;
+  string request_kind = 7;
+  string target_id = 8;
+  bytes query = 9;
+  int64 issued_at = 10;
+  int64 expires_at = 11;
+  bytes signature = 12;
+}
+
+message SubmitTicketCommandRequest {
+  CommandEnvelopeWire envelope = 1;
+}
+
+message SubmitTicketCommandResponse {
+  string ticket_id = 1;
+  string attempt_id = 2;
+  string bundle_id = 3;
+  string decision_id = 4;
+  string state = 5;
+  bool replayed = 6;
+}
+
+message ReadTicketRequest {
+  ReadRequestWire read_request = 1;
+}
+
+message ReadTicketResponse {
+  string payload_json = 1;
 }

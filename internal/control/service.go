@@ -33,16 +33,18 @@ type Config struct {
 	RenewalLead         time.Duration
 	ReadRequestTTL      time.Duration
 	Logger              *slog.Logger
+	OfflineGate         func() bool
 }
 
 type Service struct {
-	cfg     Config
-	db      *store.DB
-	keys    keystore.KeyStore
-	clock   domain.Clock
-	logger  *slog.Logger
-	watchMu sync.Mutex
-	watchCh chan struct{}
+	cfg         Config
+	db          *store.DB
+	keys        keystore.KeyStore
+	clock       domain.Clock
+	logger      *slog.Logger
+	watchMu     sync.Mutex
+	watchCh     chan struct{}
+	offlineGate func() bool
 }
 
 func Open(cfg Config) (*Service, error) {
@@ -85,14 +87,18 @@ func Open(cfg Config) (*Service, error) {
 		_ = db.Close()
 		return nil, sanitizeError(err)
 	}
-	return &Service{
+	svc := &Service{
 		cfg:     cfg,
 		db:      db,
 		keys:    cfg.Keys,
 		clock:   cfg.Clock,
 		logger:  cfg.Logger,
 		watchCh: make(chan struct{}),
-	}, nil
+	}
+	if cfg.OfflineGate != nil {
+		svc.offlineGate = cfg.OfflineGate
+	}
+	return svc, nil
 }
 
 func (s *Service) Close() error {

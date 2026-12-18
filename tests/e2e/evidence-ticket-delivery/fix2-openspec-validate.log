@@ -1,0 +1,3 @@
+$ openspec validate ticket-delivery --strict
+Change 'ticket-delivery' is valid
+exit=0

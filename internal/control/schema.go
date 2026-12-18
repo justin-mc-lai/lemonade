@@ -158,6 +158,54 @@ CREATE TABLE enrollment_bootstrap_nodes (
   node_key_fingerprint TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );`},
+		{Version: 4, Name: "ticket_delivery", SQL: `CREATE TABLE IF NOT EXISTS delivery_tickets (
+  ticket_id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  body_json TEXT NOT NULL,
+  body_digest BLOB NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_tickets_space ON delivery_tickets(space_id, state);
+CREATE TABLE IF NOT EXISTS delivery_attempts (
+  attempt_id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  body_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_attempts_ticket ON delivery_attempts(ticket_id, state);
+CREATE TABLE IF NOT EXISTS delivery_bundles (
+  bundle_id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL,
+  attempt_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  body_json TEXT NOT NULL,
+  body_digest BLOB NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_bundles_ticket ON delivery_bundles(ticket_id, state);
+CREATE TABLE IF NOT EXISTS delivery_decisions (
+  decision_id TEXT PRIMARY KEY,
+  ticket_id TEXT NOT NULL,
+  bundle_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  body_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_decisions_ticket ON delivery_decisions(ticket_id, bundle_id);
+CREATE TABLE IF NOT EXISTS delivery_policies (
+  policy_id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL,
+  body_json TEXT NOT NULL,
+  revoked_at INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_policies_space ON delivery_policies(space_id);`},
 	}
 }
 

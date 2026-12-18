@@ -21,6 +21,7 @@ service NodeService {
   rpc GetWorktree(GetWorktreeRequest) returns (GetWorktreeResponse);
   rpc GetLease(GetLeaseRequest) returns (GetLeaseResponse);
   rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse);
+  rpc GetEvidenceArtifact(GetEvidenceArtifactRequest) returns (GetEvidenceArtifactResponse);
 }
 
 message CommandTarget {
@@ -354,4 +355,13 @@ message ListCheckpointsRequest {
 
 message ListCheckpointsResponse {
   repeated WorkspaceCheckpointView checkpoints = 1;
+}
+
+message GetEvidenceArtifactRequest {
+  ReadRequest read_request = 1;
+  string ref = 2;
+}
+
+message GetEvidenceArtifactResponse {
+  bytes data = 1;
 }

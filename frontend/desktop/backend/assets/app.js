@@ -279,4 +279,48 @@
   $("add-next").addEventListener("click",addNext);
   $("diagnostics").addEventListener("toggle",()=>{if($("diagnostics").open)loadAddDiagnostics();});
 
+  function renderGoalReview(v){
+    const box=$("goal-review");if(!box)return;
+    box.hidden=false;
+    $("goal-concept").textContent=v.concept||"";
+    $("goal-goal").textContent=v.goal||"—";
+    $("goal-progress").textContent=v.progress||"—";
+    $("goal-risk").textContent=v.risk||"—";
+    const steps=$("goal-steps");steps.replaceChildren();
+    (v.steps||[]).forEach(s=>{const li=document.createElement("li");li.textContent=(s.done?"✓ ":"○ ")+s.label;steps.appendChild(li);});
+    const evidence=$("goal-evidence");evidence.replaceChildren();
+    const groups=[["提交",v.evidence&&v.evidence.commits],["变更",v.evidence&&v.evidence.diffs],["测试",v.evidence&&v.evidence.tests],["风险",v.evidence&&v.evidence.risks],["遗留",v.evidence&&v.evidence.open]];
+    groups.forEach(([label,rows])=>{
+      const sec=document.createElement("section");sec.className="detail-section";
+      const h=document.createElement("h3");h.textContent=label;sec.appendChild(h);
+      if(!rows||rows.length===0){sec.appendChild(el("p","muted","暂无"+label));}
+      (rows||[]).forEach(row=>{const line=document.createElement("p");line.textContent=row.label+" · "+row.source+" · "+row.result;line.dataset.result=row.result;sec.appendChild(line);});
+      evidence.appendChild(sec);
+    });
+    const next=$("goal-next");
+    next.textContent=v.next_action&&v.next_action.label?v.next_action.label:"暂无可用操作";
+    next.disabled=!(v.next_action&&v.next_action.enabled);
+    next.dataset.kind=v.next_action&&v.next_action.kind||"";
+  }
+  async function loadGoalReview(){
+    try{const r=await fetch("/api/goal-review",{cache:"no-store"});if(!r.ok)return;renderGoalReview(await r.json());}catch(e){/* keep last view */}
+  }
+  async function goalNextAction(){
+    const kind=$("goal-next")&&$("goal-next").dataset.kind;
+    if(!kind||kind==="wait")return;
+    let payload={action:kind};
+    if(kind.indexOf("new")===0){
+      const goal=window.prompt("请输入目标描述","");
+      if(!goal||!goal.trim())return;
+      payload.goal=goal.trim();
+    }
+    try{
+      const r=await fetch("/api/goal-review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      if(!r.ok)return;
+    }catch(e){/* keep last view */}
+    await loadGoalReview();
+  }
+  $("goal-next").addEventListener("click",goalNextAction);
+  loadGoalReview();
+
 })();

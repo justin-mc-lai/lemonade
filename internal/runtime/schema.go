@@ -182,5 +182,17 @@ CREATE TABLE IF NOT EXISTS checkpoints (
 CREATE INDEX IF NOT EXISTS checkpoints_worktree_idx ON checkpoints(worktree_id, seq);
 `,
 		},
+		{
+			Version: 4,
+			Name:    "ticket_evidence",
+			SQL: `CREATE TABLE IF NOT EXISTS evidence_artifacts (
+  ref TEXT PRIMARY KEY,
+  bundle_id TEXT NOT NULL,
+  data BLOB NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS evidence_artifacts_bundle_idx ON evidence_artifacts(bundle_id);
+`,
+		},
 	}
 }

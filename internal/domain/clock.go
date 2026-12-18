@@ -48,3 +48,8 @@ func NowMillis(c Clock) int64 {
 	}
 	return c.Now().UnixMilli()
 }
+
+// TimeFromMillis converts a stored millisecond timestamp back to time.Time.
+func TimeFromMillis(ms int64) time.Time {
+	return time.UnixMilli(ms)
+}

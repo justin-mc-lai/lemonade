@@ -1,0 +1,58 @@
+=== RUN   TestTicketStateMachineEdges
+--- PASS: TestTicketStateMachineEdges (0.00s)
+=== RUN   TestPolicyNeedsExplicitScopeCriteriaChecksAndSignals
+--- PASS: TestPolicyNeedsExplicitScopeCriteriaChecksAndSignals (0.00s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/domain	1.178s
+=== RUN   TestEnrollmentTicketPersistentLifecycleBindingsReplayAndRevocation
+--- PASS: TestEnrollmentTicketPersistentLifecycleBindingsReplayAndRevocation (0.16s)
+=== RUN   TestEnrollmentTicketSurvivesRestartAndConcurrentConsumptionIsAtomic
+--- PASS: TestEnrollmentTicketSurvivesRestartAndConcurrentConsumptionIsAtomic (0.09s)
+=== RUN   TestAuditAppendOnlyAndAtomic
+--- PASS: TestAuditAppendOnlyAndAtomic (0.09s)
+=== RUN   TestTicketCreateIdempotentAndStableIdentity
+--- PASS: TestTicketCreateIdempotentAndStableIdentity (0.08s)
+=== RUN   TestAttemptsReplaceWithoutChangingTicket
+--- PASS: TestAttemptsReplaceWithoutChangingTicket (0.09s)
+=== RUN   TestDeliveryGateHumanPolicyAndBundleStaleness
+--- PASS: TestDeliveryGateHumanPolicyAndBundleStaleness (0.10s)
+=== RUN   TestOfflineGateAndScopeRules
+--- PASS: TestOfflineGateAndScopeRules (0.10s)
+=== RUN   TestExplicitPolicyCanAcceptAndEvidenceDigestMismatchBlocks
+--- PASS: TestExplicitPolicyCanAcceptAndEvidenceDigestMismatchBlocks (0.08s)
+=== RUN   TestAuditAppendOnlyAndNoModelKeys
+--- PASS: TestAuditAppendOnlyAndNoModelKeys (0.07s)
+=== RUN   TestUpdateNodeEndpointsRejectionsAndAudit
+--- PASS: TestUpdateNodeEndpointsRejectionsAndAudit (0.13s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/control	2.270s
+=== RUN   TestEvidenceFromRealGitAndTestArtifacts
+--- PASS: TestEvidenceFromRealGitAndTestArtifacts (0.20s)
+=== RUN   TestEvidenceDoesNotLeakModelKeys
+--- PASS: TestEvidenceDoesNotLeakModelKeys (0.24s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/evidence	1.839s
+=== RUN   TestDirectoryPersistenceAndOfflineMode
+--- PASS: TestDirectoryPersistenceAndOfflineMode (0.33s)
+=== RUN   TestAuthorizeChannelOfflineAndExpiry
+--- PASS: TestAuthorizeChannelOfflineAndExpiry (0.10s)
+=== RUN   TestEvidenceCollectReusesWorkspaceAndRecordsRealArtifacts
+--- PASS: TestEvidenceCollectReusesWorkspaceAndRecordsRealArtifacts (0.75s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/runtime	2.815s
+=== RUN   TestTicketReviewViewUsesUserVocabularyAndNoInternalTerms
+--- PASS: TestTicketReviewViewUsesUserVocabularyAndNoInternalTerms (0.00s)
+=== RUN   TestTicketReviewHTTPDefaultHasNoTicketAndNoProviderEntry
+--- PASS: TestTicketReviewHTTPDefaultHasNoTicketAndNoProviderEntry (0.00s)
+=== RUN   TestTicketReviewHTTPWithInjectedTicketStillRedacts
+--- PASS: TestTicketReviewHTTPWithInjectedTicketStillRedacts (0.00s)
+PASS
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	1.833s
+=== RUN   TestE2EOfflineGatePausesWritesAndReplays
+--- PASS: TestE2EOfflineGatePausesWritesAndReplays (0.74s)
+=== RUN   TestCoreRecoveryAndRevocation_RenewalOffline
+--- PASS: TestCoreRecoveryAndRevocation_RenewalOffline (4.33s)
+=== RUN   TestTicketDeliveryRealControlFlow
+--- PASS: TestTicketDeliveryRealControlFlow (0.07s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	10.514s

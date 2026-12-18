@@ -513,7 +513,7 @@ func TestWorkspaceMigrationV3IdempotentAndPreservesData(t *testing.T) {
 	if got := h.queryInt(`SELECT COUNT(*) FROM worktrees WHERE attempt_id='attempt_migrate'`); got != 2 {
 		t.Fatalf("worktrees after reopen=%d, want 2", got)
 	}
-	if got := h.queryInt(`SELECT COUNT(*) FROM schema_migrations`); got != 3 {
+	if got := h.queryInt(`SELECT COUNT(*) FROM schema_migrations`); got != 4 {
 		t.Fatalf("migration rows=%d, want 3", got)
 	}
 }

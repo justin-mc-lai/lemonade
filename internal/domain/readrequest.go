@@ -139,3 +139,5 @@ type ToolPort interface {
 	CanonicalAction(spec ToolSpec) ([]byte, error)
 	ExecuteTool(exec ToolExecution) (ToolResult, error)
 }
+
+const RequestKindEvidenceArtifact = "evidence_artifact"

@@ -253,3 +253,44 @@ func (h *ControlHandler) WatchDirectoryVersion(ctx context.Context, req *connect
 	}
 	return nil
 }
+
+func (h *ControlHandler) SubmitTicketCommand(ctx context.Context, req *connect.Request[lemonadev1.SubmitTicketCommandRequest]) (*connect.Response[lemonadev1.SubmitTicketCommandResponse], error) {
+	m := req.Msg.GetEnvelope()
+	if m == nil {
+		return nil, ToConnectError(domain.Err(domain.CodeInvalidPayload))
+	}
+	env := domain.CommandEnvelope{
+		SchemaVersion: m.GetSchemaVersion(), SpaceID: m.GetSpaceId(), CommandID: m.GetCommandId(), Type: m.GetType(),
+		Target:   domain.CommandTarget{NodeID: m.GetTargetNodeId(), SessionID: m.GetTargetSessionId(), IncarnationID: m.GetTargetIncarnationId()},
+		Actor:    domain.CommandActor{Kind: m.GetActorKind(), ID: m.GetActorId(), DeviceID: m.GetActorDeviceId()},
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(),
+		Preconditions: domain.CommandPreconditions{Epoch: m.GetPreconditionEpoch(), State: m.GetPreconditionState(), ExpectedSeq: m.GetPreconditionExpectedSeq()},
+		Payload:       m.GetPayload(), PayloadHash: m.GetPayloadHash(), SignerID: m.GetSignerId(), Signature: m.GetSignature(),
+	}
+	res, err := h.svc.SubmitTicketCommand(ctx, control.TicketCommandRequest{Envelope: env})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.SubmitTicketCommandResponse{
+		TicketId: res.TicketID, AttemptId: res.AttemptID, BundleId: res.BundleID,
+		DecisionId: res.DecisionID, State: res.State, Replayed: res.Replayed,
+	}), nil
+}
+
+func (h *ControlHandler) ReadTicket(ctx context.Context, req *connect.Request[lemonadev1.ReadTicketRequest]) (*connect.Response[lemonadev1.ReadTicketResponse], error) {
+	m := req.Msg.GetReadRequest()
+	if m == nil {
+		return nil, ToConnectError(domain.Err(domain.CodeInvalidReadRequest))
+	}
+	rr := domain.ReadRequest{
+		SchemaVersion: m.GetSchemaVersion(), SpaceID: m.GetSpaceId(), RequestID: m.GetRequestId(),
+		SignerKind: m.GetSignerKind(), SignerID: m.GetSignerId(), TargetService: m.GetTargetService(),
+		RequestKind: m.GetRequestKind(), TargetID: m.GetTargetId(), Query: m.GetQuery(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	}
+	body, err := h.svc.ReadTicket(ctx, control.TicketReadRequest{Request: rr})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.ReadTicketResponse{PayloadJson: string(body)}), nil
+}

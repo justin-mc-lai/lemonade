@@ -224,6 +224,10 @@ func main() {
 		os.Exit(1)
 	}
 	defer node.Close()
+	node.SetEvidenceIngest(func(ctx context.Context, bundle domain.EvidenceBundleShape) error {
+		_, err := ctrl.SubmitEvidenceBundle(ctx, nodeIdentity, *spaceID, bundle)
+		return err
+	})
 	mux := http.NewServeMux()
 	mux.Handle(lemonadev1connect.NewNodeServiceHandler(localapi.NewNodeHandler(node)))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {

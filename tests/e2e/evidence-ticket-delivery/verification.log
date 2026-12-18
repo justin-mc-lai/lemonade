@@ -1,0 +1,49 @@
+== make proto ==
+/Users/hainagou-laikunqi/go/bin/buf lint
+/Users/hainagou-laikunqi/go/bin/buf generate
+EXIT=0
+== go test -race ==
+ok  	github.com/lemonade-app/lemonade/adapters/claude	10.814s
+ok  	github.com/lemonade-app/lemonade/adapters/codex	11.007s
+ok  	github.com/lemonade-app/lemonade/adapters/opencode	11.610s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-control	[no test files]
+ok  	github.com/lemonade-app/lemonade/cmd/lemonade-daemon	3.794s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-desktop	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-relay	[no test files]
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	3.803s
+ok  	github.com/lemonade-app/lemonade/internal/adapter	4.454s
+ok  	github.com/lemonade-app/lemonade/internal/approval	6.208s
+ok  	github.com/lemonade-app/lemonade/internal/client	4.992s
+ok  	github.com/lemonade-app/lemonade/internal/command	5.925s
+ok  	github.com/lemonade-app/lemonade/internal/control	11.273s
+ok  	github.com/lemonade-app/lemonade/internal/discovery	6.246s
+ok  	github.com/lemonade-app/lemonade/internal/domain	5.983s
+ok  	github.com/lemonade-app/lemonade/internal/eventstore	6.448s
+ok  	github.com/lemonade-app/lemonade/internal/evidence	6.772s
+ok  	github.com/lemonade-app/lemonade/internal/keystore	5.958s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	7.766s
+ok  	github.com/lemonade-app/lemonade/internal/localspace	5.898s
+ok  	github.com/lemonade-app/lemonade/internal/protocol	5.953s
+ok  	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1	5.786s
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/runtime	19.504s
+ok  	github.com/lemonade-app/lemonade/internal/sshbootstrap	5.976s
+ok  	github.com/lemonade-app/lemonade/internal/store	5.552s
+ok  	github.com/lemonade-app/lemonade/internal/transport	18.010s
+ok  	github.com/lemonade-app/lemonade/internal/workspace	10.579s
+ok  	github.com/lemonade-app/lemonade/tests/e2e	89.425s
+?   	github.com/lemonade-app/lemonade/tests/fakecli/claude	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/codex	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/opencode	[no test files]
+EXIT=0
+== go vet ==
+EXIT=0
+== go build ==
+EXIT=0
+== openspec validate ==
+Change 'ticket-delivery' is valid
+EXIT=0
+== openspec gate ==
+lemonade openspec gate passed
+EXIT=0
