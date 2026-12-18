@@ -1,0 +1,37 @@
+ok  	github.com/lemonade-app/lemonade/adapters/claude	10.721s
+ok  	github.com/lemonade-app/lemonade/adapters/codex	6.483s
+ok  	github.com/lemonade-app/lemonade/adapters/opencode	7.096s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-control	[no test files]
+ok  	github.com/lemonade-app/lemonade/cmd/lemonade-daemon	3.204s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-desktop	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-mobile	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-relay	[no test files]
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	6.201s
+ok  	github.com/lemonade-app/lemonade/frontend/mobile	3.860s
+ok  	github.com/lemonade-app/lemonade/internal/adapter	4.573s
+ok  	github.com/lemonade-app/lemonade/internal/approval	6.103s
+ok  	github.com/lemonade-app/lemonade/internal/client	7.331s
+ok  	github.com/lemonade-app/lemonade/internal/command	7.595s
+ok  	github.com/lemonade-app/lemonade/internal/control	12.930s
+ok  	github.com/lemonade-app/lemonade/internal/discovery	7.237s
+ok  	github.com/lemonade-app/lemonade/internal/domain	7.231s
+ok  	github.com/lemonade-app/lemonade/internal/eventstore	7.723s
+ok  	github.com/lemonade-app/lemonade/internal/evidence	7.991s
+ok  	github.com/lemonade-app/lemonade/internal/keystore	6.559s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	8.857s
+ok  	github.com/lemonade-app/lemonade/internal/localspace	7.610s
+ok  	github.com/lemonade-app/lemonade/internal/mobile	7.243s
+ok  	github.com/lemonade-app/lemonade/internal/protocol	7.880s
+ok  	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1	6.775s
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/runtime	23.546s
+ok  	github.com/lemonade-app/lemonade/internal/sshbootstrap	7.176s
+ok  	github.com/lemonade-app/lemonade/internal/store	6.864s
+ok  	github.com/lemonade-app/lemonade/internal/transport	20.716s
+ok  	github.com/lemonade-app/lemonade/internal/workspace	13.059s
+ok  	github.com/lemonade-app/lemonade/tests/e2e	162.520s
+?   	github.com/lemonade-app/lemonade/tests/fakecli/claude	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/codex	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/opencode	[no test files]
+exit=0

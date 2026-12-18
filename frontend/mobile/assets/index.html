@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>伴侣</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="top">
+  <h1>伴侣</h1>
+  <p class="concept">伴侣帮你随时查看和确认自己的机器正在做什么。</p>
+</header>
+<main>
+  <section id="error-panel" class="panel error" hidden>
+    <p id="error-desc"></p>
+    <p id="error-retained" class="muted"></p>
+    <div id="error-actions"></div>
+  </section>
+
+  <section id="pairing-section" class="panel">
+    <h2>连接你的空间</h2>
+    <ol class="steps">
+      <li><span class="step-tag">第 1 步</span> 扫码或粘贴邀请</li>
+      <li><span class="step-tag">第 2 步</span> 确认配对</li>
+    </ol>
+    <label for="invite-input">邀请内容</label>
+    <textarea id="invite-input" rows="4" placeholder="粘贴邀请内容"></textarea>
+    <button id="scan-btn" type="button">扫描邀请</button>
+    <div id="pairing-state" class="pairing-state"></div>
+    <div id="pairing-actions"></div>
+  </section>
+
+  <section id="overview-section" class="panel" hidden>
+    <div class="row">
+      <h2>总览</h2>
+      <button id="refresh-btn" type="button">刷新</button>
+    </div>
+    <div id="overview-status" class="status-row"></div>
+    <div id="reconnect-box" hidden>
+      <button id="reconnect-btn" type="button">等待重连</button>
+    </div>
+    <div id="owner-confirm" class="owner-confirm" hidden>
+      <h3>确认新手机</h3>
+      <p class="muted">在新手机上查看配对确认码，粘贴到下面后确认。</p>
+      <label for="confirm-code">配对确认码</label>
+      <textarea id="confirm-code" rows="2" placeholder="粘贴配对确认码"></textarea>
+      <button id="confirm-pair-btn" type="button">确认配对</button>
+      <p id="confirm-result" class="muted"></p>
+    </div>
+    <div id="nodes"></div>
+    <h2>工单</h2>
+    <div id="tickets"></div>
+    <h2>审批与暂停</h2>
+    <div id="commands"></div>
+  </section>
+
+  <section class="panel">
+    <details id="diagnostics">
+      <summary>连接详情 / 诊断</summary>
+      <pre id="diagnostics-content">展开后加载脱敏信息</pre>
+    </details>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>

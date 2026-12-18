@@ -1,0 +1,36 @@
+=== RUN   TestMobileCompanionApprovalErrorsAndUnconfirmed
+--- PASS: TestMobileCompanionApprovalErrorsAndUnconfirmed (6.93s)
+=== RUN   TestMobileCompanionPairingScopeRevocationAndBoundaries
+--- PASS: TestMobileCompanionPairingScopeRevocationAndBoundaries (3.89s)
+=== RUN   TestMobileCompanionExpiredInviteFailsClosed
+--- PASS: TestMobileCompanionExpiredInviteFailsClosed (0.35s)
+=== RUN   TestMobileCompanionCrossSpaceKeyAndCacheTamper
+--- PASS: TestMobileCompanionCrossSpaceKeyAndCacheTamper (5.65s)
+=== RUN   TestMobileCompanionPairingOverviewAndApproval
+--- PASS: TestMobileCompanionPairingOverviewAndApproval (2.52s)
+=== RUN   TestMobileCompanionOfflineDegradationReconnectAndPendingClaim
+--- PASS: TestMobileCompanionOfflineDegradationReconnectAndPendingClaim (3.69s)
+=== RUN   TestMobileCompanionOfflineGracePersistsAcrossRestart
+--- PASS: TestMobileCompanionOfflineGracePersistsAcrossRestart (5.16s)
+=== RUN   TestMobileCompanionOfflineGraceExpiresFailClosed
+--- PASS: TestMobileCompanionOfflineGraceExpiresFailClosed (5.06s)
+=== RUN   TestMobileCompanionReadOnlyOverviewPrivacy
+--- PASS: TestMobileCompanionReadOnlyOverviewPrivacy (3.18s)
+=== RUN   TestMobileCompanionBYOKReadOnlyNoAvailableCombo
+--- PASS: TestMobileCompanionBYOKReadOnlyNoAvailableCombo (2.32s)
+=== RUN   TestMobileCompanionPathPriorityTailscaleAndLAN
+--- PASS: TestMobileCompanionPathPriorityTailscaleAndLAN (5.38s)
+=== RUN   TestMobileCompanionPathRelayFallbackAndBudget
+--- PASS: TestMobileCompanionPathRelayFallbackAndBudget (9.00s)
+=== RUN   TestMobileCompanionNoPathUnavailableAndHintsLimit
+--- PASS: TestMobileCompanionNoPathUnavailableAndHintsLimit (0.20s)
+=== RUN   TestMobileCompanionPushWhitelistEncryptionAndNonAuthoritative
+--- PASS: TestMobileCompanionPushWhitelistEncryptionAndNonAuthoritative (4.16s)
+=== RUN   TestMobileCompanionUXAuditBoundariesAndAppendOnly
+--- PASS: TestMobileCompanionUXAuditBoundariesAndAppendOnly (4.59s)
+=== RUN   TestSecretsAndScopeBoundaries
+    secrets_test.go:112: lemonade --help exit: exit status 2
+--- PASS: TestSecretsAndScopeBoundaries (1.27s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	69.905s
+exit=0

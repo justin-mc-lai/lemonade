@@ -1,0 +1,2 @@
+Change 'mobile-companion' is valid
+exit=0

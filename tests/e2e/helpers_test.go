@@ -51,6 +51,7 @@ func TestMain(m *testing.M) {
 		"lemonade-daemon":  "./cmd/lemonade-daemon",
 		"lemonade-relay":   "./cmd/lemonade-relay",
 		"lemonade":         "./cmd/lemonade",
+		"lemonade-mobile":  "./cmd/lemonade-mobile",
 		"fake-codex":       "./tests/fakecli/codex",
 		"fake-claude":      "./tests/fakecli/claude",
 		"fake-opencode":    "./tests/fakecli/opencode",

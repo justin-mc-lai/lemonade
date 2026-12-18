@@ -1,0 +1,39 @@
+=== RUN   TestMobileCompanionApprovalErrorsAndUnconfirmed
+--- PASS: TestMobileCompanionApprovalErrorsAndUnconfirmed (7.01s)
+=== RUN   TestMobileCompanionPairingScopeRevocationAndBoundaries
+--- PASS: TestMobileCompanionPairingScopeRevocationAndBoundaries (3.74s)
+=== RUN   TestMobileCompanionExpiredInviteFailsClosed
+--- PASS: TestMobileCompanionExpiredInviteFailsClosed (0.36s)
+=== RUN   TestMobileCompanionCrossSpaceKeyAndCacheTamper
+--- PASS: TestMobileCompanionCrossSpaceKeyAndCacheTamper (5.24s)
+=== RUN   TestMobileCompanionPairingOverviewAndApproval
+--- PASS: TestMobileCompanionPairingOverviewAndApproval (2.42s)
+=== RUN   TestMobileCompanionOfflineDegradationReconnectAndPendingClaim
+--- PASS: TestMobileCompanionOfflineDegradationReconnectAndPendingClaim (5.37s)
+=== RUN   TestMobileCompanionOfflineGracePersistsAcrossRestart
+--- PASS: TestMobileCompanionOfflineGracePersistsAcrossRestart (5.64s)
+=== RUN   TestMobileCompanionOfflineGraceExpiresFailClosed
+--- PASS: TestMobileCompanionOfflineGraceExpiresFailClosed (4.53s)
+=== RUN   TestMobileCompanionReadOnlyOverviewPrivacy
+--- PASS: TestMobileCompanionReadOnlyOverviewPrivacy (4.92s)
+=== RUN   TestMobileCompanionBYOKReadOnlyNoAvailableCombo
+--- PASS: TestMobileCompanionBYOKReadOnlyNoAvailableCombo (4.13s)
+=== RUN   TestMobileCompanionPathPriorityTailscaleAndLAN
+--- PASS: TestMobileCompanionPathPriorityTailscaleAndLAN (5.17s)
+=== RUN   TestMobileCompanionPathRelayFallbackAndBudget
+--- PASS: TestMobileCompanionPathRelayFallbackAndBudget (8.89s)
+=== RUN   TestMobileCompanionNoPathUnavailableAndHintsLimit
+--- PASS: TestMobileCompanionNoPathUnavailableAndHintsLimit (0.22s)
+=== RUN   TestMobileCompanionPushWhitelistEncryptionAndNonAuthoritative
+--- PASS: TestMobileCompanionPushWhitelistEncryptionAndNonAuthoritative (4.66s)
+=== RUN   TestMobileCompanionOwnerConfirmAndProductionRefresh
+--- PASS: TestMobileCompanionOwnerConfirmAndProductionRefresh (4.67s)
+=== RUN   TestMobileCompanionPendingClaimSurvivesRestart
+--- PASS: TestMobileCompanionPendingClaimSurvivesRestart (3.81s)
+=== RUN   TestMobileCompanionStatusLabelsUseSharedVocabulary
+--- PASS: TestMobileCompanionStatusLabelsUseSharedVocabulary (3.38s)
+=== RUN   TestMobileCompanionUXAuditBoundariesAndAppendOnly
+--- PASS: TestMobileCompanionUXAuditBoundariesAndAppendOnly (2.29s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	82.517s
+exit=0

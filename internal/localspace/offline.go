@@ -59,6 +59,7 @@ type OfflineGate struct {
 	clock       domain.Clock
 	graceUntil  time.Time
 	versions    VersionState
+	grace       time.Duration
 	initialized bool
 }
 
@@ -77,9 +78,29 @@ func NewOfflineGate(clock domain.Clock, grace time.Duration, versions VersionSta
 	now := clock.Now()
 	return &OfflineGate{
 		state: ControlOnline, lastSyncAt: now, clock: clock,
-		graceUntil: now.Add(grace), pending: map[string]PendingOp{},
+		graceUntil: now.Add(grace), grace: grace, pending: map[string]PendingOp{},
 		applied: map[string]bool{}, versions: versions, initialized: true,
 	}
+}
+
+// RestoreLastSync restores the persisted last successful sync timestamp so a
+// process restart cannot extend the offline credential-reuse grace window.
+func (g *OfflineGate) RestoreLastSync(lastSync time.Time) {
+	if lastSync.IsZero() {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	now := g.clock.Now()
+	if lastSync.After(now) {
+		lastSync = now
+	}
+	grace := g.grace
+	if grace <= 0 {
+		grace = time.Hour
+	}
+	g.lastSyncAt = lastSync
+	g.graceUntil = lastSync.Add(grace)
 }
 
 // State returns a copy of the current gate state for view construction.
@@ -242,9 +263,36 @@ func (g *OfflineGate) Reconnect(signed *domain.SignedSnapshot, authorityPublicKe
 	}
 	g.versions = VersionState{DirectorySeq: snap.DirectorySeq, AuthVersion: snap.AuthVersion}
 	g.lastSyncAt = now
-	g.graceUntil = now.Add(time.Hour)
+	grace := g.grace
+	if grace <= 0 {
+		grace = time.Hour
+	}
+	g.graceUntil = now.Add(grace)
 	g.state = ControlOnline
 	return result, nil
+}
+
+// ObserveVersions records a verified, monotone signed-directory version while
+// the gate is online. A backwards version is rejected with stale_epoch so a
+// reconnect cannot silently regress. Offline it only advances the floor used
+// by the next Reconnect check.
+func (g *OfflineGate) ObserveVersions(versions VersionState) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if versions.DirectorySeq < g.versions.DirectorySeq || versions.AuthVersion < g.versions.AuthVersion {
+		return domain.ErrVersion(domain.CodeStaleEpoch, versions.DirectorySeq)
+	}
+	g.versions = versions
+	if g.state == ControlOnline {
+		now := g.clock.Now()
+		g.lastSyncAt = now
+		grace := g.grace
+		if grace <= 0 {
+			grace = time.Hour
+		}
+		g.graceUntil = now.Add(grace)
+	}
+	return nil
 }
 
 // ReconnectResult is the observable outcome of a resumed session. Applied keys

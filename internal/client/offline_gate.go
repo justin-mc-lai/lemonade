@@ -53,6 +53,15 @@ func NewControlGate(control *Control, identity *Identity, spaceID string, author
 // Gate returns the underlying state machine for direct inspection.
 func (g *ControlGate) Gate() *localspace.OfflineGate { return g.gate }
 
+// RestoreLastSync restores the persisted last successful sync timestamp so
+// mobile restarts do not extend the offline grace window.
+func (g *ControlGate) RestoreLastSync(lastSync time.Time) {
+	if g == nil || g.gate == nil {
+		return
+	}
+	g.gate.RestoreLastSync(lastSync)
+}
+
 // State returns a copy of the observable gate state.
 func (g *ControlGate) State() localspace.GateSnapshot { return g.gate.State() }
 
@@ -93,6 +102,27 @@ func (g *ControlGate) SetSignerKind(kind string) {
 	if kind == domain.SignerKindDevice || kind == domain.SignerKindNode {
 		g.signerKind = kind
 	}
+}
+
+// ObserveSnapshot verifies a freshly read signed directory snapshot against the
+// pinned authority and records its monotone versions. It never moves an offline
+// gate back online; that transition remains Reconnect's responsibility.
+func (g *ControlGate) ObserveSnapshot(signed *domain.SignedSnapshot) error {
+	if signed == nil {
+		return domain.Err(domain.CodeInvalidPayload)
+	}
+	snap, err := domain.VerifyDirectorySnapshot(g.authorityPublicKey, signed.Blob, signed.Signature)
+	if err != nil {
+		return err
+	}
+	if snap.SpaceID != g.spaceID {
+		return domain.Err(domain.CodeSpaceMismatch)
+	}
+	now := domain.NowMillis(g.clock)
+	if now > snap.ValidUntil || now < snap.IssuedAt {
+		return domain.Err(domain.CodeCredentialExpired)
+	}
+	return g.gate.ObserveVersions(localspace.VersionState{DirectorySeq: snap.DirectorySeq, AuthVersion: snap.AuthVersion})
 }
 
 // Reconnect fetches a signed directory snapshot from the control plane,

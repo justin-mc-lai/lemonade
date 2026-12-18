@@ -4,21 +4,22 @@ import (
 	"encoding/json"
 
 	"github.com/lemonade-app/lemonade/internal/domain"
+	"github.com/lemonade-app/lemonade/internal/localspace"
 )
 
 // TicketReviewView is the user-facing ticket detail and review view. It uses
 // only machine/project/ticket/session/progress/risk/next-step vocabulary and
 // never exposes internal IDs, worktree, lease, endpoint or protocol terms.
 type TicketReviewView struct {
-	Status Status `json:"status"`
-	Goal   string `json:"goal"`
-	Progress string `json:"progress"`
-	Risk   string `json:"risk"`
-	Steps  []ReviewStep `json:"steps"`
-	Concept string `json:"concept"`
-	Evidence *EvidenceView `json:"evidence,omitempty"`
-	NextAction NextAction `json:"next_action"`
-	Diagnostic string `json:"diagnostic,omitempty"`
+	Status     Status        `json:"status"`
+	Goal       string        `json:"goal"`
+	Progress   string        `json:"progress"`
+	Risk       string        `json:"risk"`
+	Steps      []ReviewStep  `json:"steps"`
+	Concept    string        `json:"concept"`
+	Evidence   *EvidenceView `json:"evidence,omitempty"`
+	NextAction NextAction    `json:"next_action"`
+	Diagnostic string        `json:"diagnostic,omitempty"`
 }
 
 type ReviewStep struct {
@@ -59,23 +60,24 @@ func BuildTicketReviewView(t *domain.TicketTargetShape, bundle *domain.EvidenceB
 		v.Risk = "连接中断，已保留上次内容"
 		return v
 	}
+	stateVocab := localspace.TicketStateVocab(t.State)
 	switch t.State {
 	case domain.TicketDelivered:
-		v.Status = StatusSuccess
-		v.Progress = "已交付"
+		v.Status = Status(stateVocab.Status)
+		v.Progress = stateVocab.Label
 		v.NextAction = NextAction{ID: "result", Kind: "result", Label: "查看交付结果", Enabled: true}
 	case domain.TicketClosed, domain.TicketCancelled:
-		v.Status = StatusEmpty
+		v.Status = Status(stateVocab.Status)
 		v.Progress = "目标已结束"
 		v.NextAction = NextAction{ID: "new", Kind: "new_ticket", Label: "创建新目标", Enabled: true}
 	case domain.TicketReview:
-		v.Status = StatusInProgress
-		v.Progress = "等待验收"
+		v.Status = Status(stateVocab.Status)
+		v.Progress = stateVocab.Label
 		v.Steps[1].Done = true
 		v.NextAction = NextAction{ID: "accept", Kind: "review_accept", Label: "验收交付", Enabled: true}
 	default:
-		v.Status = StatusInProgress
-		v.Progress = "正在处理"
+		v.Status = Status(stateVocab.Status)
+		v.Progress = stateVocab.Label
 		v.NextAction = NextAction{ID: "refresh", Kind: "refresh", Label: "查看最新进展", Enabled: true}
 	}
 	var risks []string

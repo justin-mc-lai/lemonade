@@ -1,0 +1,2 @@
+lemonade openspec gate passed
+exit=0

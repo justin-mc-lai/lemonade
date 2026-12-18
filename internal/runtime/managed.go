@@ -504,6 +504,19 @@ func (n *Node) executeManagedSendPrompt(env domain.CommandEnvelope, adapterName,
 // ---- approval.resolve ----
 
 func (n *Node) handleManagedApprovalResolveTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Appender, env domain.CommandEnvelope, payload domain.ApprovalResolvePayload, sess *sessionRecord, inc *incarnationRecord, now int64) (*CommandResult, func(), error) {
+	req, err := approval.GetRequest(ctx, tx, payload.ApprovalID)
+	if err != nil {
+		code := domain.CodeNotFound
+		if de, ok := domain.AsError(err); ok {
+			code = de.Code
+		}
+		res, _, rerr := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, code, now)
+		return res, nil, rerr
+	}
+	if req.SessionID != sess.SessionID {
+		res, _, rerr := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeInvalidState, now)
+		return res, nil, rerr
+	}
 	outcome, err := approval.ResolveManagedTx(ctx, tx, ap, approval.ResolveInput{
 		ApprovalID: payload.ApprovalID, Decision: payload.Decision, CausationID: env.CommandID,
 	}, now)

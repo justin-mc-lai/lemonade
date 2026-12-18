@@ -237,12 +237,21 @@ func SelectPath(ctx context.Context, target transport.PathTarget, pool *Candidat
 	for _, a := range res.Attempts {
 		diag.Attempts = append(diag.Attempts, formatAttempt(a))
 	}
+	kind := ConnectionStatus(res.Kind)
+	switch res.Kind {
+	case "lan":
+		kind = ConnectionDirectLAN
+	case "tailscale":
+		kind = ConnectionTailscale
+	case "relay":
+		kind = ConnectionRelay
+	}
 	view := PathResultView{
-		NodeID: res.NodeID, Kind: ConnectionStatus(res.Kind), Source: res.Source,
+		NodeID: res.NodeID, Kind: kind, Source: res.Source,
 		Diagnostics: diag, Control: control, Freshness: fresh,
 		Attempts:     append([]transport.PathAttempt(nil), res.Attempts...),
 		BudgetUsedMs: used.Milliseconds(),
-		UserText:     StatusText(res.Kind).Label,
+		UserText:     StatusText(string(kind)).Label,
 		Conn:         res.Conn, HTTPClient: res.HTTPClient,
 	}
 	if err != nil {

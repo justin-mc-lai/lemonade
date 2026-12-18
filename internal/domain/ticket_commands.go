@@ -20,7 +20,8 @@ const (
 	// existing CommandEnvelope node inbox.
 	CommandTypeEvidenceCollect = "evidence.collect"
 
-	ReadRequestKindTicket   = "ticket"
+	ReadRequestKindTicket     = "ticket"
+	ReadRequestKindTicketList = "ticket_list"
 	ReadRequestKindAttempt  = "attempt"
 	ReadRequestKindEvidence = "evidence"
 	ReadRequestKindReview   = "review"
