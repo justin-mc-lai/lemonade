@@ -1,0 +1,36 @@
+$ GOPROXY=off go test -race -count=1 -v ./internal/localspace
+=== RUN   TestOfflineGatePausesGlobalWritesKeepsLocalReads
+--- PASS: TestOfflineGatePausesGlobalWritesKeepsLocalReads (0.00s)
+=== RUN   TestReconnectIsIdempotentAndMonotonic
+--- PASS: TestReconnectIsIdempotentAndMonotonic (0.01s)
+=== RUN   TestExpiredGraceFailsClosed
+--- PASS: TestExpiredGraceFailsClosed (0.00s)
+=== RUN   TestSharedVocabularyHasTextAndIcon
+--- PASS: TestSharedVocabularyHasTextAndIcon (0.00s)
+=== RUN   TestOnePairingListsAllAuthorizedNodes
+--- PASS: TestOnePairingListsAllAuthorizedNodes (0.00s)
+=== RUN   TestDiscoveryCannotGrantAuthority
+--- PASS: TestDiscoveryCannotGrantAuthority (0.00s)
+=== RUN   TestAuthorizationStableRejectCodes
+=== RUN   TestAuthorizationStableRejectCodes/revoked
+=== RUN   TestAuthorizationStableRejectCodes/role
+=== RUN   TestAuthorizationStableRejectCodes/scope
+=== RUN   TestAuthorizationStableRejectCodes/expired
+=== RUN   TestAuthorizationStableRejectCodes/cross_space
+=== RUN   TestAuthorizationStableRejectCodes/key_mismatch
+--- PASS: TestAuthorizationStableRejectCodes (0.01s)
+    --- PASS: TestAuthorizationStableRejectCodes/revoked (0.00s)
+    --- PASS: TestAuthorizationStableRejectCodes/role (0.00s)
+    --- PASS: TestAuthorizationStableRejectCodes/scope (0.00s)
+    --- PASS: TestAuthorizationStableRejectCodes/expired (0.00s)
+    --- PASS: TestAuthorizationStableRejectCodes/cross_space (0.00s)
+    --- PASS: TestAuthorizationStableRejectCodes/key_mismatch (0.00s)
+=== RUN   TestCandidateDedupeSortAndBinding
+--- PASS: TestCandidateDedupeSortAndBinding (0.00s)
+=== RUN   TestBlockingBrowseStillFallsBackWithinBudget
+--- PASS: TestBlockingBrowseStillFallsBackWithinBudget (0.10s)
+=== RUN   TestPathUnavailableAttemptsAreRedacted
+--- PASS: TestPathUnavailableAttemptsAreRedacted (0.08s)
+PASS
+ok  	github.com/lemonade-app/lemonade/internal/localspace	3.957s
+exit=0

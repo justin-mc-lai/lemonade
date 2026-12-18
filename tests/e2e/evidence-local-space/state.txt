@@ -1,0 +1,13 @@
+$ git diff --stat
+ frontend/desktop/backend/http.go    | 29 +++++++++++++++++++++++++++--
+ frontend/desktop/src/model/types.ts |  9 +++++++++
+ internal/domain/errors.go           |  3 +++
+ 3 files changed, 39 insertions(+), 2 deletions(-)
+
+$ git status --short
+ M frontend/desktop/backend/http.go
+ M frontend/desktop/src/model/types.ts
+ M internal/domain/errors.go
+?? frontend/desktop/backend/local_space_test.go
+?? internal/localspace/
+?? tests/e2e/evidence-local-space/

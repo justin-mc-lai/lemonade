@@ -11,6 +11,15 @@ export interface StatusText {
   meaning: string;
 }
 
+export type ConnectionStatus =
+  | 'direct_lan' | 'tailscale' | 'relay' | 'offline' | 'unknown';
+
+export type ControlPlaneStatus =
+  | 'online' | 'degraded_offline' | 'reconnecting';
+
+export type Freshness = 'fresh' | 'stale' | 'offline';
+
+// Legacy alias retained for existing views; new code uses ConnectionStatus.
 export type Connection = 'lan' | 'relay' | 'offline' | 'unknown';
 
 export interface NextAction {

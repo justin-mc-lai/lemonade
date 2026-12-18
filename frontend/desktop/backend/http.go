@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/lemonade-app/lemonade/internal/domain"
+	"github.com/lemonade-app/lemonade/internal/localspace"
 )
 
 // App is the local API surface. It owns no protocol logic; all reads and
@@ -36,10 +37,34 @@ func (a *App) Handler() http.Handler {
 }
 
 func (a *App) dictionary(w http.ResponseWriter, r *http.Request) {
+	// Connection, control-plane and freshness vocabulary comes from the single
+	// shared definition; mobile and desktop consume the same dictionary.
 	writeJSON(w, http.StatusOK, map[string]any{
-		"statuses":    StatusDictionary(),
-		"connections": []string{string(ConnectionLAN), string(ConnectionRelay), string(ConnectionOffline), string(ConnectionUnknown)},
+		"statuses":            StatusDictionary(),
+		"connections":         sharedConnections(),
+		"control_plane":       sharedControlPlane(),
+		"freshness":           sharedFreshness(),
+		"shared_status_texts": localspace.StatusDictionary(),
 	})
+}
+
+func sharedConnections() []string {
+	return []string{
+		string(localspace.ConnectionDirectLAN), string(localspace.ConnectionTailscale),
+		string(localspace.ConnectionRelay), string(localspace.ConnectionOffline),
+		string(localspace.ConnectionUnknown),
+	}
+}
+
+func sharedControlPlane() []string {
+	return []string{
+		string(localspace.ControlOnline), string(localspace.ControlDegradedOffline),
+		string(localspace.ControlReconnecting),
+	}
+}
+
+func sharedFreshness() []string {
+	return []string{string(localspace.Fresh), string(localspace.Stale), string(localspace.Offline)}
 }
 
 func (a *App) workbench(w http.ResponseWriter, r *http.Request) {
