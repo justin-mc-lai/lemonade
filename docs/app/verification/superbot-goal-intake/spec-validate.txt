@@ -1,0 +1,2 @@
+Change 'superbot-goal-intake' is valid
+EXIT=0

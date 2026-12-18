@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-18
+goal: 交付 SuperBot 目标入口的可验收规格：桌面端直接说出目标，移动端只读展示进展、草案与提醒（沿用 change 9 冻结边界）；SuperBot 生成目标工单、完成标准、WorkspaceSpec 和里程碑草案；确认后复用既有 workspace.resolve/lease/checkpoint 与节点侧 worktree 绑定创建工单、启动或显式替换会话、汇报进度和发出提醒；只从节点已装 Agent 及至少一个已配置默认模型中选择；无可用组合时暂停并提示下一步，不编造进度；节点动作先持久化完整签名信封并确定性重放/完整签名 envelope 幂等；替换使用持久意图、并发栅栏和不可回滚恢复；检查点权威游标来自 GetSessionCursor，清理用 GetLease 权威 epoch；不接 Provider、不保存或读取模型密钥；所有动作带授权与审计。复用 change 1–9 已冻结契约，本阶段不实现代码，不改 roadmap，不写 approvals，不提交，不声称人工批准。
