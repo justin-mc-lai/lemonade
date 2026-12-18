@@ -239,6 +239,21 @@ func (c *DirectoryCache) Snapshot() (*domain.DirectorySnapshot, error) {
 	return c.validLocked()
 }
 
+// SignedSnapshot returns the verified signed snapshot backing the cache.
+func (c *DirectoryCache) SignedSnapshot() (*domain.SignedSnapshot, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, err := c.validLocked(); err != nil {
+		return nil, err
+	}
+	return &domain.SignedSnapshot{
+		Blob: append([]byte(nil), c.blob...), Signature: append([]byte(nil), c.sig...),
+		Digest: append([]byte(nil), c.digest...), SpaceID: c.snap.SpaceID,
+		DirectorySeq: c.snap.DirectorySeq, AuthVersion: c.snap.AuthVersion,
+		IssuedAt: c.snap.IssuedAt, ValidUntil: c.snap.ValidUntil,
+	}, nil
+}
+
 // Source reports where the current snapshot came from: "directory" for a
 // control-plane refresh or "cache" for a loaded/offline snapshot.
 func (c *DirectoryCache) Source() string {

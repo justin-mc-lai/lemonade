@@ -1,0 +1,38 @@
+$ git status --short
+ M cmd/lemonade-daemon/main.go
+ M cmd/lemonade-desktop/main.go
+ M cmd/lemonade/main.go
+ M internal/client/client.go
+ M internal/client/dircache.go
+ M internal/localapi/server.go
+ M internal/localspace/candidates.go
+ M internal/localspace/offline.go
+ M internal/localspace/space.go
+ M internal/runtime/channel_auth.go
+ M internal/runtime/channel_auth_test.go
+ M internal/runtime/helpers_test.go
+ M internal/transport/channel.go
+ M internal/transport/noise.go
+?? internal/client/connector.go
+?? internal/client/offline_gate.go
+?? tests/e2e/evidence-local-space-fix/
+?? tests/e2e/local_space_fix_test.go
+
+$ git diff --stat
+ cmd/lemonade-daemon/main.go           | 79 ++++++++++++++++++++++++++++++---
+ cmd/lemonade-desktop/main.go          | 67 ++++++++++++++++++++++++----
+ cmd/lemonade/main.go                  | 83 ++++++++++++++++++++++++++++++++++-
+ internal/client/client.go             | 64 ++++++++++++++++++++++-----
+ internal/client/dircache.go           | 15 +++++++
+ internal/localapi/server.go           |  3 +-
+ internal/localspace/candidates.go     |  1 +
+ internal/localspace/offline.go        | 28 ++++++++++--
+ internal/localspace/space.go          |  5 ++-
+ internal/runtime/channel_auth.go      | 60 ++++++++++++++++++-------
+ internal/runtime/channel_auth_test.go |  8 ++--
+ internal/runtime/helpers_test.go      | 22 +++++++++-
+ internal/transport/channel.go         |  2 +-
+ internal/transport/noise.go           |  2 +-
+ 14 files changed, 383 insertions(+), 56 deletions(-)
+
+proto: unchanged; make proto skipped (no generated-file changes needed)

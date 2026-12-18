@@ -1,0 +1,3 @@
+$ openspec validate local-space-and-lan-discovery --strict
+Change 'local-space-and-lan-discovery' is valid
+exit=0

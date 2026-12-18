@@ -65,10 +65,10 @@ func TestAuthorizeChannelMatrix(t *testing.T) {
 		{"out of scope", h.outOfScope, nil, channelTestDeviceX, domain.CodeNodeOutOfScope},
 		{"revoked", h.revoked, nil, channelTestDeviceX, domain.CodeMembershipRevoked},
 		{"pending", h.pending, nil, channelTestDeviceX, domain.CodeMembershipNotActive},
-		{"device x mismatch", h.collab, func(a *domain.TransportAuth) { a.DeviceX25519Public = bytes.Repeat([]byte{8}, 32) }, channelTestDeviceX, domain.CodeInvalidSignature},
-		{"remote static mismatch", h.collab, nil, bytes.Repeat([]byte{8}, 32), domain.CodeInvalidSignature},
-		{"node key mismatch", h.collab, func(a *domain.TransportAuth) { a.NodeX25519Public = bytes.Repeat([]byte{5}, 32) }, channelTestDeviceX, domain.CodeInvalidSignature},
-		{"space mismatch", h.collab, func(a *domain.TransportAuth) { a.SpaceID = "space_other" }, channelTestDeviceX, domain.CodeInvalidSignature},
+		{"device x mismatch", h.collab, func(a *domain.TransportAuth) { a.DeviceX25519Public = bytes.Repeat([]byte{8}, 32) }, channelTestDeviceX, domain.CodeKeyMismatch},
+		{"remote static mismatch", h.collab, nil, bytes.Repeat([]byte{8}, 32), domain.CodeKeyMismatch},
+		{"node key mismatch", h.collab, func(a *domain.TransportAuth) { a.NodeX25519Public = bytes.Repeat([]byte{5}, 32) }, channelTestDeviceX, domain.CodeKeyMismatch},
+		{"space mismatch", h.collab, func(a *domain.TransportAuth) { a.SpaceID = "space_other" }, channelTestDeviceX, domain.CodeSpaceMismatch},
 		{"node id mismatch", h.collab, func(a *domain.TransportAuth) { a.NodeID = "node_other" }, channelTestDeviceX, domain.CodeInvalidSignature},
 		{"future issued", h.collab, func(a *domain.TransportAuth) {
 			a.IssuedAt = now + int64(10*time.Minute/time.Millisecond)

@@ -7,6 +7,8 @@ package main
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
@@ -22,6 +24,7 @@ import (
 	backend "github.com/lemonade-app/lemonade/frontend/desktop/backend"
 	"github.com/lemonade-app/lemonade/internal/client"
 	"github.com/lemonade-app/lemonade/internal/control"
+	"github.com/lemonade-app/lemonade/internal/discovery"
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/keystore"
 	"github.com/lemonade-app/lemonade/internal/localapi"
@@ -31,14 +34,18 @@ import (
 )
 
 type configFile struct {
-	SpaceID            string `json:"space_id"`
-	DeviceID           string `json:"device_id"`
-	NodeID             string `json:"node_id,omitempty"`
-	DeviceKeysDir      string `json:"device_keys_dir,omitempty"`
-	AuthorityPublicKey string `json:"authority_public_key"`
-	DataDir            string `json:"data_dir"`
-	ControlSocket      string `json:"control_socket"`
-	NodeSocket         string `json:"node_socket"`
+	SpaceID            string   `json:"space_id"`
+	DeviceID           string   `json:"device_id"`
+	NodeID             string   `json:"node_id,omitempty"`
+	DeviceKeysDir      string   `json:"device_keys_dir,omitempty"`
+	AuthorityPublicKey string   `json:"authority_public_key"`
+	DataDir            string   `json:"data_dir"`
+	ControlSocket      string   `json:"control_socket"`
+	NodeSocket         string   `json:"node_socket"`
+	RemoteNodeIDs      []string `json:"remote_node_ids,omitempty"`
+	RelayURL           string   `json:"relay_url,omitempty"`
+	RelayCAFile        string   `json:"relay_ca_file,omitempty"`
+	MDNS               bool     `json:"mdns,omitempty"`
 }
 
 func main() {
@@ -99,6 +106,23 @@ func runWorkbench(ctx context.Context, cfg configFile) {
 		adapter.Nodes[nodeID] = client.DialNode(cfg.NodeSocket)
 	}
 	adapter.AuthorityPublicKey = mustPub(cfg.AuthorityPublicKey)
+	if adapter.Control != nil && len(cfg.RemoteNodeIDs) > 0 {
+		if connector, err := buildRemoteConnector(cfg, identity, adapter.Control); err == nil {
+			for _, nodeID := range cfg.RemoteNodeIDs {
+				if _, local := adapter.Nodes[nodeID]; local || nodeID == "" {
+					continue
+				}
+				view, node, err := connector.Connect(ctx, nodeID)
+				if err != nil {
+					log.Printf("remote node unavailable kind=%s reason=%s", view.Kind, view.Diagnostics.ReasonCode)
+					continue
+				}
+				adapter.Nodes[nodeID] = node
+			}
+		} else {
+			log.Printf("remote connector unavailable")
+		}
+	}
 	cache := backend.NewCache(filepath.Join(cfg.DataDir, "workbench-view.json"))
 	builder := backend.NewBuilder(backend.Config{Clock: domain.RealClock{}, Sources: adapter.Sources(), Detail: adapter.Detail(), Resolver: adapter})
 	commander := backend.NewCommandService(domain.RealClock{}, 5*time.Minute, signer, adapter)
@@ -132,6 +156,33 @@ func mustPub(s string) []byte {
 		return nil
 	}
 	return pub
+}
+
+func buildRemoteConnector(cfg configFile, identity *client.Identity, ctrl *client.Control) (*client.Connector, error) {
+	pub := mustPub(cfg.AuthorityPublicKey)
+	if len(pub) != 32 {
+		return nil, os.ErrInvalid
+	}
+	ccfg := client.ConnectorConfig{
+		SpaceID: cfg.SpaceID, AuthorityPublicKey: pub, Device: identity,
+		Control: ctrl, CachePath: filepath.Join(cfg.DataDir, "directory-cache.json"),
+		RelayURL: cfg.RelayURL,
+	}
+	if cfg.RelayCAFile != "" {
+		pemBytes, err := os.ReadFile(cfg.RelayCAFile)
+		if err != nil {
+			return nil, err
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pemBytes) {
+			return nil, os.ErrInvalid
+		}
+		ccfg.RelayTLSConfig = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS13}
+	}
+	if cfg.MDNS {
+		ccfg.Discovery = discovery.NewZeroconfTransport()
+	}
+	return client.NewConnector(ccfg)
 }
 
 // bootstrapLocal performs the change-1 local Space and device identity flows

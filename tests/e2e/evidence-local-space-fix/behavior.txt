@@ -1,0 +1,10 @@
+$ GOPROXY=off go test -race -count=1 -v -run TestE2E(LocalSpaceRuntimeAuthCodes|ConnectorBlockedMDNSFallsBackToRelay|OfflineGatePausesWritesAndReplays) ./tests/e2e
+=== RUN   TestE2ELocalSpaceRuntimeAuthCodes
+--- PASS: TestE2ELocalSpaceRuntimeAuthCodes (3.56s)
+=== RUN   TestE2EConnectorBlockedMDNSFallsBackToRelay
+--- PASS: TestE2EConnectorBlockedMDNSFallsBackToRelay (3.47s)
+=== RUN   TestE2EOfflineGatePausesWritesAndReplays
+--- PASS: TestE2EOfflineGatePausesWritesAndReplays (0.07s)
+PASS
+ok  	github.com/lemonade-app/lemonade/tests/e2e	14.398s
+exit=0

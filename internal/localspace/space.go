@@ -158,7 +158,10 @@ func authorityMatchesAuthorityKeyID(pub []byte, keyID string) bool {
 	if keyID == "" {
 		return true
 	}
-	return keyID == hex.EncodeToString(domain.SHA256(pub))[:12]
+	digest := hex.EncodeToString(domain.SHA256(pub))
+	// Control publishes keystore.FingerprintID ("key_" + 16 hex chars); the
+	// short 12-char digest stays accepted for older snapshots and tests.
+	return keyID == "key_"+digest[:16] || keyID == digest[:12]
 }
 
 // VerifyPinnedKey is the fixed-public-key Noise handshake guard. A peer static

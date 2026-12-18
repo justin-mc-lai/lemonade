@@ -7,6 +7,7 @@ import (
 
 	"github.com/lemonade-app/lemonade/internal/command"
 	"github.com/lemonade-app/lemonade/internal/domain"
+	"github.com/lemonade-app/lemonade/internal/localspace"
 )
 
 const channelRecheckSyncIntervalMs = int64(250)
@@ -56,7 +57,22 @@ func (n *Node) syncChannelDirectory(ctx context.Context, auth domain.TransportAu
 	n.lastChannelSync.Store(now)
 }
 
-func channelAuthError(auth domain.TransportAuth, remoteStatic []byte, now int64, snap *domain.DirectorySnapshot, nodeID string, revokedKnown bool) error {
+// spaceMemberLocked derives the signed-directory member view for the peer
+// device. The caller holds n.mu.
+func (n *Node) spaceMemberLocked(deviceID string, now int64) (*localspace.SpaceMember, error) {
+	signed := &domain.SignedSnapshot{
+		Blob:         n.meta.SnapshotBytes,
+		Signature:    n.meta.SnapshotSignature,
+		SpaceID:      n.meta.SpaceID,
+		DirectorySeq: n.meta.DirectorySeq,
+		AuthVersion:  n.meta.AuthVersion,
+		IssuedAt:     n.meta.SnapshotIssuedAt,
+		ValidUntil:   n.meta.ValidUntil,
+	}
+	return localspace.MemberFromSnapshot(signed, n.cfg.AuthorityPublicKey, deviceID, now)
+}
+
+func channelAuthError(auth domain.TransportAuth, remoteStatic []byte, now int64, snap *domain.DirectorySnapshot, nodeID string, member *localspace.SpaceMember, revokedKnown bool) error {
 	if revokedKnown {
 		return domain.Err(domain.CodeNodeRevoked)
 	}
@@ -82,19 +98,14 @@ func channelAuthError(auth domain.TransportAuth, remoteStatic []byte, now int64,
 	}
 	if len(remoteStatic) != 32 || !bytes.Equal(auth.DeviceX25519Public, remoteStatic) ||
 		!bytes.Equal(device.X25519Public, auth.DeviceX25519Public) {
-		return domain.Err(domain.CodeInvalidSignature)
+		return domain.Err(domain.CodeKeyMismatch)
 	}
-	if device.Status == domain.StatusRevoked {
-		return domain.Err(domain.CodeMembershipRevoked)
-	}
-	if device.Status != domain.StatusActive {
+	if member == nil {
 		return domain.Err(domain.CodeMembershipNotActive)
 	}
-	if !domain.ValidRole(device.Role) {
-		return domain.Err(domain.CodeRoleDenied)
-	}
-	if !domain.ScopeAllows(device.NodeScope, nodeID) {
-		return domain.Err(domain.CodeNodeOutOfScope)
+	decision := localspace.AuthorizeNode(snap, member, nodeID, now)
+	if !decision.Allowed {
+		return domain.Err(decision.ReasonCode)
 	}
 	return nil
 }
@@ -103,11 +114,14 @@ func (n *Node) validateChannelLocked(auth domain.TransportAuth, remoteStatic []b
 	if n.closed {
 		return domain.Err(domain.CodeInternal)
 	}
-	if auth.SpaceID != n.cfg.SpaceID || auth.NodeID != n.cfg.NodeID {
+	if auth.SpaceID != n.cfg.SpaceID {
+		return domain.Err(domain.CodeSpaceMismatch)
+	}
+	if auth.NodeID != n.cfg.NodeID {
 		return domain.Err(domain.CodeInvalidSignature)
 	}
 	if len(auth.NodeX25519Public) != 32 || !bytes.Equal(auth.NodeX25519Public, n.nodeXPub) {
-		return domain.Err(domain.CodeInvalidSignature)
+		return domain.Err(domain.CodeKeyMismatch)
 	}
 	if !n.snapshotValidLocked(now) {
 		if n.revokedKnown {
@@ -115,7 +129,16 @@ func (n *Node) validateChannelLocked(auth domain.TransportAuth, remoteStatic []b
 		}
 		return domain.ErrRetry(domain.CodeAuthorizationUnavailable)
 	}
-	return channelAuthError(auth, remoteStatic, now, n.meta.Snapshot, n.cfg.NodeID, n.revokedKnown)
+	// The node's own Noise static key must match the signed directory binding
+	// before any peer is admitted.
+	if err := localspace.VerifyPinnedKey(n.meta.Snapshot, n.cfg.NodeID, n.nodeXPub); err != nil {
+		return err
+	}
+	member, err := n.spaceMemberLocked(auth.DeviceID, now)
+	if err != nil {
+		return err
+	}
+	return channelAuthError(auth, remoteStatic, now, n.meta.Snapshot, n.cfg.NodeID, member, n.revokedKnown)
 }
 
 // AuthorizeChannel validates a signed channel authorization frame and returns
@@ -124,14 +147,17 @@ func (n *Node) AuthorizeChannel(ctx context.Context, auth domain.TransportAuth, 
 	if _, err := domain.TransportAuthSignedBytes(auth); err != nil {
 		return 0, domain.Err(domain.CodeInvalidPayload)
 	}
-	if auth.SpaceID != n.cfg.SpaceID || auth.NodeID != n.cfg.NodeID {
+	if auth.SpaceID != n.cfg.SpaceID {
+		return 0, domain.Err(domain.CodeSpaceMismatch)
+	}
+	if auth.NodeID != n.cfg.NodeID {
 		return 0, domain.Err(domain.CodeInvalidSignature)
 	}
 	if len(auth.NodeX25519Public) != 32 || !bytes.Equal(auth.NodeX25519Public, n.nodeXPub) {
-		return 0, domain.Err(domain.CodeInvalidSignature)
+		return 0, domain.Err(domain.CodeKeyMismatch)
 	}
 	if len(remoteStatic) != 32 || !bytes.Equal(auth.DeviceX25519Public, remoteStatic) {
-		return 0, domain.Err(domain.CodeInvalidSignature)
+		return 0, domain.Err(domain.CodeKeyMismatch)
 	}
 	now := domain.NowMillis(n.clock)
 	if now > auth.ExpiresAt {

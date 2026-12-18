@@ -1,0 +1,33 @@
+$ GOPROXY=off go test -race -count=1 ./...
+ok  	github.com/lemonade-app/lemonade/adapters/claude	11.447s
+ok  	github.com/lemonade-app/lemonade/adapters/codex	12.164s
+ok  	github.com/lemonade-app/lemonade/adapters/opencode	12.757s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-control	[no test files]
+ok  	github.com/lemonade-app/lemonade/cmd/lemonade-daemon	5.853s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-desktop	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-relay	[no test files]
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	5.866s
+ok  	github.com/lemonade-app/lemonade/internal/adapter	6.520s
+ok  	github.com/lemonade-app/lemonade/internal/approval	8.021s
+ok  	github.com/lemonade-app/lemonade/internal/client	7.801s
+ok  	github.com/lemonade-app/lemonade/internal/command	8.248s
+ok  	github.com/lemonade-app/lemonade/internal/control	11.826s
+ok  	github.com/lemonade-app/lemonade/internal/discovery	6.217s
+ok  	github.com/lemonade-app/lemonade/internal/domain	6.229s
+ok  	github.com/lemonade-app/lemonade/internal/eventstore	6.585s
+ok  	github.com/lemonade-app/lemonade/internal/keystore	5.667s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	7.658s
+ok  	github.com/lemonade-app/lemonade/internal/localspace	6.744s
+ok  	github.com/lemonade-app/lemonade/internal/protocol	6.031s
+ok  	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1	5.969s
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/runtime	21.172s
+ok  	github.com/lemonade-app/lemonade/internal/store	6.119s
+ok  	github.com/lemonade-app/lemonade/internal/transport	17.303s
+ok  	github.com/lemonade-app/lemonade/internal/workspace	12.200s
+ok  	github.com/lemonade-app/lemonade/tests/e2e	65.036s
+?   	github.com/lemonade-app/lemonade/tests/fakecli/claude	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/codex	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/opencode	[no test files]
+exit=0

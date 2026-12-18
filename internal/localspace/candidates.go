@@ -242,6 +242,7 @@ func SelectPath(ctx context.Context, target transport.PathTarget, pool *Candidat
 		Diagnostics: diag, Control: control, Freshness: fresh,
 		Attempts:     append([]transport.PathAttempt(nil), res.Attempts...),
 		BudgetUsedMs: used.Milliseconds(),
+		UserText:     StatusText(res.Kind).Label,
 		Conn:         res.Conn, HTTPClient: res.HTTPClient,
 	}
 	if err != nil {

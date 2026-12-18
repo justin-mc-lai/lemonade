@@ -27,6 +27,7 @@ import (
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/keystore"
 	"github.com/lemonade-app/lemonade/internal/localapi"
+	"github.com/lemonade-app/lemonade/internal/localspace"
 	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
 	"github.com/lemonade-app/lemonade/internal/runtime"
 	"github.com/lemonade-app/lemonade/internal/transport"
@@ -126,6 +127,13 @@ func main() {
 		logger.Error("node_identity_failed", "code", errorCode(err))
 		os.Exit(1)
 	}
+	gate, err := client.NewControlGate(ctrl, nodeIdentity, *spaceID, authPub, *offlineGrace, localspace.VersionState{})
+	if err != nil {
+		logger.Error("control_gate_failed", "code", errorCode(err))
+		os.Exit(1)
+	}
+	gate.SetSignerKind(domain.SignerKindNode)
+	ctrl.SetGate(gate)
 	dirReader := &client.DirectoryReader{Control: ctrl, Node: nodeIdentity, SpaceID: *spaceID, Clock: domain.RealClock{}}
 	node, err := runtime.Open(ctx, runtime.Config{
 		DataDir: *dataDir, NodeID: *nodeID, SpaceID: *spaceID, AuthorityPublicKey: authPub,
@@ -179,15 +187,33 @@ func main() {
 		srv := listeners[i].srv
 		defer srv.Close()
 	}
-	if len(endpoints) > 0 {
-		now := domain.NowMillis(domain.RealClock{})
-		req, err := nodeIdentity.SignedUpdateNodeEndpointsRequest(*spaceID, *nodeID, domain.NewID("op"), endpoints, now, now+int64(5*time.Minute/time.Millisecond))
-		if err == nil {
-			_, err = ctrl.UpdateNodeEndpoints(ctx, req)
+	endpointOpID := ""
+	publishEndpoints := func(pctx context.Context) {
+		if len(endpoints) == 0 {
+			return
 		}
+		if endpointOpID == "" {
+			endpointOpID = domain.NewID("op")
+		}
+		now := domain.NowMillis(domain.RealClock{})
+		req, err := nodeIdentity.SignedUpdateNodeEndpointsRequest(*spaceID, *nodeID, endpointOpID, endpoints, now, now+int64(5*time.Minute/time.Millisecond))
 		if err != nil {
 			logger.Info("endpoint_publish_degraded", "code", errorCode(err))
+			return
 		}
+		res, err := ctrl.UpdateNodeEndpoints(pctx, req)
+		if err != nil {
+			code := errorCode(err)
+			logger.Info("endpoint_publish_degraded", "code", code)
+			if shouldPauseGlobal(err) {
+				_ = gate.Offline(localspace.PendingOp{OpKey: endpointOpID, Operation: localspace.OpRelayAuthorize})
+			}
+			return
+		}
+		logger.Info("endpoint_published", "replayed", res.GetReplayed())
+	}
+	if len(endpoints) > 0 {
+		publishEndpoints(ctx)
 	}
 
 	if *mdnsEnabled {
@@ -250,6 +276,29 @@ func main() {
 		}
 		tunnel, err := transport.StartTunnelNode(ctx, transport.TunnelNodeConfig{
 			RelayURL: *relayURL, NodeID: *nodeID, Token: token, TLSConfig: tlsCfg, Logger: logger,
+			OnDisconnect: func(error) {
+				ops := []localspace.PendingOp{}
+				if endpointOpID != "" {
+					ops = append(ops, localspace.PendingOp{OpKey: endpointOpID, Operation: localspace.OpRelayAuthorize})
+				}
+				if err := gate.Offline(ops...); err != nil {
+					logger.Info("control_gate_offline_skipped", "code", errorCode(err))
+				}
+			},
+			OnConnect: func() {
+				if !gate.NeedsReconnect() {
+					return
+				}
+				go func() {
+					res, err := gate.Reconnect(ctx)
+					if err != nil {
+						logger.Info("control_gate_reconnect_failed", "code", errorCode(err))
+						return
+					}
+					logger.Info("control_gate_reconnected", "applied", len(res.Applied), "replayed", len(res.Replayed))
+					publishEndpoints(ctx)
+				}()
+			},
 		})
 		if err != nil {
 			logger.Error("relay_tunnel_config_failed", "code", errorCode(err))
@@ -293,4 +342,24 @@ func errorCode(err error) string {
 		return e.Code
 	}
 	return "internal"
+}
+
+// shouldPauseGlobal reports whether a failed global write means the control
+// plane is unreachable rather than rejecting the request itself.
+func shouldPauseGlobal(err error) bool {
+	if err == nil {
+		return false
+	}
+	de, ok := domain.AsError(err)
+	if !ok {
+		return true
+	}
+	switch de.Code {
+	case domain.CodeInvalidPayload, domain.CodeInvalidSignature, domain.CodeUnauthenticated,
+		domain.CodeForbidden, domain.CodeRoleDenied, domain.CodeNodeRevoked,
+		domain.CodeStaleEpoch, domain.CodePreconditionFailed, domain.CodeConflict,
+		domain.CodeNotFound, domain.CodeIdempotencyConflict:
+		return false
+	}
+	return true
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/keystore"
+	"github.com/lemonade-app/lemonade/internal/localspace"
 	lemonadev1 "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1"
 	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
 )
@@ -28,7 +29,8 @@ func UnixHTTPClient(socketPath string) *http.Client {
 }
 
 type Control struct {
-	raw lemonadev1connect.ControlServiceClient
+	raw  lemonadev1connect.ControlServiceClient
+	gate *ControlGate
 }
 
 func DialControl(socketPath string) *Control {
@@ -38,80 +40,120 @@ func DialControl(socketPath string) *Control {
 func (c *Control) Raw() lemonadev1connect.ControlServiceClient { return c.raw }
 
 func (c *Control) InitializeSpace(ctx context.Context, req *lemonadev1.InitializeSpaceRequest) (*lemonadev1.InitializeSpaceResponse, error) {
-	res, err := c.raw.InitializeSpace(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetIdempotencyKey(), localspace.OpPairDevice)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.InitializeSpace(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) IssueInvite(ctx context.Context, req *lemonadev1.IssueInviteRequest) (*lemonadev1.IssueInviteResponse, error) {
-	res, err := c.raw.IssueInvite(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpIssueInvite)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.IssueInvite(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) ClaimInvite(ctx context.Context, req *lemonadev1.ClaimInviteRequest) (*lemonadev1.ClaimInviteResponse, error) {
-	res, err := c.raw.ClaimInvite(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(claimOpKey(req.GetToken(), req.GetDevice().GetDeviceId()), localspace.OpPairDevice)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.ClaimInvite(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) ApproveInviteClaim(ctx context.Context, req *lemonadev1.ApproveInviteClaimRequest) (*lemonadev1.ApproveInviteClaimResponse, error) {
-	res, err := c.raw.ApproveInviteClaim(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpPairDevice)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.ApproveInviteClaim(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) RevokeInvite(ctx context.Context, req *lemonadev1.RevokeInviteRequest) (*lemonadev1.RevokeInviteResponse, error) {
-	res, err := c.raw.RevokeInvite(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpRevokeSync)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.RevokeInvite(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) UpdateDeviceAuthorization(ctx context.Context, req *lemonadev1.UpdateDeviceAuthorizationRequest) (*lemonadev1.UpdateDeviceAuthorizationResponse, error) {
-	res, err := c.raw.UpdateDeviceAuthorization(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpDirectoryWrite)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.UpdateDeviceAuthorization(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) RevokeDevice(ctx context.Context, req *lemonadev1.RevokeDeviceRequest) (*lemonadev1.RevokeDeviceResponse, error) {
-	res, err := c.raw.RevokeDevice(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpRevokeSync)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.RevokeDevice(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) RegisterNode(ctx context.Context, req *lemonadev1.RegisterNodeRequest) (*lemonadev1.RegisterNodeResponse, error) {
-	res, err := c.raw.RegisterNode(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetOwnerOpId(), localspace.OpDirectoryWrite)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.RegisterNode(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) RevokeNode(ctx context.Context, req *lemonadev1.RevokeNodeRequest) (*lemonadev1.RevokeNodeResponse, error) {
-	res, err := c.raw.RevokeNode(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpRevokeSync)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.RevokeNode(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil
 }
 
 func (c *Control) UpdateNodeEndpoints(ctx context.Context, req *lemonadev1.UpdateNodeEndpointsRequest) (*lemonadev1.UpdateNodeEndpointsResponse, error) {
-	res, err := c.raw.UpdateNodeEndpoints(ctx, connect.NewRequest(req))
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpRelayAuthorize)
 	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.UpdateNodeEndpoints(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
 		return nil, err
 	}
 	return res.Msg, nil

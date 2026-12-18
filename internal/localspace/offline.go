@@ -55,6 +55,7 @@ type OfflineGate struct {
 	state       ControlPlaneStatus
 	lastSyncAt  time.Time
 	pending     map[string]PendingOp
+	applied     map[string]bool
 	clock       domain.Clock
 	graceUntil  time.Time
 	versions    VersionState
@@ -77,7 +78,7 @@ func NewOfflineGate(clock domain.Clock, grace time.Duration, versions VersionSta
 	return &OfflineGate{
 		state: ControlOnline, lastSyncAt: now, clock: clock,
 		graceUntil: now.Add(grace), pending: map[string]PendingOp{},
-		versions: versions, initialized: true,
+		applied: map[string]bool{}, versions: versions, initialized: true,
 	}
 }
 
@@ -163,15 +164,28 @@ func (g *OfflineGate) SubmitGlobal(op PendingOp) (accepted, replayed bool, err e
 	if op.OpKey == "" || !isGlobalOperation(op.Operation) {
 		return false, false, domain.Err(domain.CodeInvalidPayload)
 	}
-	if old, ok := g.pending[op.OpKey]; ok {
-		_ = old
+	if _, ok := g.pending[op.OpKey]; ok {
+		return false, true, nil
+	}
+	if g.applied[op.OpKey] {
 		return false, true, nil
 	}
 	if g.state != ControlOnline {
 		g.pending[op.OpKey] = op
 		return false, false, nil
 	}
+	ApplyReplay(g.applied, op.OpKey)
 	return true, false, nil
+}
+
+// ForgetGlobal releases a provisional admission when the control RPC failed
+// before the operation was accepted. A key that is still pending is untouched.
+func (g *OfflineGate) ForgetGlobal(opKey string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if _, pending := g.pending[opKey]; !pending {
+		delete(g.applied, opKey)
+	}
 }
 
 // Reconnect moves DEGRADED_OFFLINE -> RECONNECTING. It rejects stale versions,
@@ -217,7 +231,13 @@ func (g *OfflineGate) Reconnect(signed *domain.SignedSnapshot, authorityPublicKe
 			delete(g.pending, k)
 			continue
 		}
-		result.Applied = append(result.Applied, op)
+		if ApplyReplay(g.applied, op.OpKey) {
+			// The key was already delivered; report the equivalent result
+			// without applying the operation a second time.
+			result.Replayed = append(result.Replayed, op.OpKey)
+		} else {
+			result.Applied = append(result.Applied, op)
+		}
 		delete(g.pending, k)
 	}
 	g.versions = VersionState{DirectorySeq: snap.DirectorySeq, AuthVersion: snap.AuthVersion}

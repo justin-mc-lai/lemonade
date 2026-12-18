@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/lemonade-app/lemonade/internal/client"
+	"github.com/lemonade-app/lemonade/internal/discovery"
 	"github.com/lemonade-app/lemonade/internal/domain"
 	"github.com/lemonade-app/lemonade/internal/keystore"
 	lemonadev1 "github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1"
@@ -34,6 +37,8 @@ func main() {
 		err = cmdNode(ctx, os.Args[2:])
 	case "snapshot":
 		err = cmdSnapshot(ctx, os.Args[2:])
+	case "connect":
+		err = cmdConnect(ctx, os.Args[2:])
 	default:
 		usage()
 		os.Exit(2)
@@ -45,12 +50,13 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: lemonade <init|invite|device|node|snapshot> [flags]")
+	fmt.Fprintln(os.Stderr, "usage: lemonade <init|invite|device|node|snapshot|connect> [flags]")
 	fmt.Fprintln(os.Stderr, "  init      initialize the local Space with a new owner device key")
 	fmt.Fprintln(os.Stderr, "  invite    create|claim|approve|revoke a one-time invite")
 	fmt.Fprintln(os.Stderr, "  device    update|revoke a device")
 	fmt.Fprintln(os.Stderr, "  node      register|revoke|snapshot a node")
 	fmt.Fprintln(os.Stderr, "  snapshot  fetch the signed directory snapshot as a node")
+	fmt.Fprintln(os.Stderr, "  connect   connect to a node through bounded direct/relay path selection")
 }
 
 func now() int64 { return time.Now().UnixMilli() }
@@ -394,6 +400,81 @@ func cmdSnapshot(ctx context.Context, args []string) error {
 		"issued_at": snap.IssuedAt, "valid_until": snap.ValidUntil,
 		"digest": hex.EncodeToString(snap.Digest),
 	})
+}
+
+func cmdConnect(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("connect", flag.ContinueOnError)
+	socket := fs.String("control-socket", "", "control socket")
+	keysDir := fs.String("keys-dir", "", "device keys directory")
+	deviceID := fs.String("device-id", "", "device id")
+	spaceID := fs.String("space-id", "", "Space ID")
+	authorityKey := fs.String("authority-public-key", "", "Space authority Ed25519 public key (hex)")
+	nodeID := fs.String("node-id", "", "target node ID")
+	cacheFile := fs.String("cache-file", "", "directory cache file path")
+	relayURL := fs.String("relay-url", "", "relay base URL for fallback")
+	relayCA := fs.String("relay-ca", "", "CA PEM file for relay TLS verification")
+	mdns := fs.Bool("mdns", false, "browse local mDNS candidates")
+	var parsedQR []struct{ kind, address string }
+	fs.Func("qr-hint", "extra QR/invite candidate as kind=host:port (repeatable)", func(v string) error {
+		kind, addr, ok := strings.Cut(v, "=")
+		if !ok || kind == "" || addr == "" {
+			return fmt.Errorf("invalid --qr-hint")
+		}
+		parsedQR = append(parsedQR, struct{ kind, address string }{kind, addr})
+		return nil
+	})
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	var qrHints []client.QRHint
+	for _, h := range parsedQR {
+		qrHints = append(qrHints, client.QRHint{NodeID: *nodeID, Kind: h.kind, Address: h.address})
+	}
+	if *socket == "" || *keysDir == "" || *deviceID == "" || *spaceID == "" || *authorityKey == "" || *nodeID == "" {
+		return fmt.Errorf("--control-socket, --keys-dir, --device-id, --space-id, --authority-public-key and --node-id are required")
+	}
+	authPub, err := hex.DecodeString(*authorityKey)
+	if err != nil || len(authPub) != 32 {
+		return fmt.Errorf("invalid --authority-public-key")
+	}
+	id, err := openIdentity(ctx, *keysDir, *deviceID)
+	if err != nil {
+		return err
+	}
+	var tlsCfg *tls.Config
+	if *relayCA != "" {
+		pemBytes, err := os.ReadFile(*relayCA)
+		if err != nil {
+			return err
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pemBytes) {
+			return fmt.Errorf("invalid --relay-ca")
+		}
+		tlsCfg = &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS13}
+	}
+	cfg := client.ConnectorConfig{
+		SpaceID: *spaceID, AuthorityPublicKey: authPub, Device: id,
+		Control: client.DialControl(*socket), CachePath: *cacheFile,
+		QRHints: qrHints, RelayURL: *relayURL, RelayTLSConfig: tlsCfg,
+	}
+	if *mdns {
+		cfg.Discovery = discovery.NewZeroconfTransport()
+	}
+	connector, err := client.NewConnector(cfg)
+	if err != nil {
+		return err
+	}
+	view, node, err := connector.Connect(ctx, *nodeID)
+	if view.Conn != nil {
+		defer func() { _ = view.Conn.Close() }()
+	}
+	if err != nil {
+		_ = printJSON(view)
+		return err
+	}
+	_ = node
+	return printJSON(view)
 }
 
 func splitList(s string) []string {

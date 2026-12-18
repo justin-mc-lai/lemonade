@@ -142,6 +142,8 @@ type harness struct {
 	outOfScope *testDevice
 	devices    []*testDevice
 
+	nodeXPub []byte
+
 	client  *fakeDirectoryClient
 	logs    *lockedBuffer
 	cfg     runtime.Config
@@ -188,12 +190,28 @@ func newHarnessWith(t *testing.T, tweak func(h *harness, cfg *runtime.Config)) *
 	h.pending = mk("dev_pending", string(domain.RoleCollaborator), "pending", domain.NodeScope{All: true})
 	h.outOfScope = mk("dev_out_of_scope", string(domain.RoleCollaborator), domain.StatusActive, domain.NodeScope{NodeIDs: []string{"node_other"}})
 
+	// Pre-create the node key so the signed directory snapshot pins the real
+	// Noise static key the runtime will present at the channel boundary.
+	ks, err := keystore.NewFileKeyStore(filepath.Join(h.dir, "node", "keys"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	xPriv, err := ks.GetOrCreate(context.Background(), h.nodeID, keystore.KindX25519)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.nodeXPub, err = domain.X25519Public(xPriv)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	h.publish(h.buildSnapshot(1, 1, nil))
 	cfg := runtime.Config{
 		DataDir:                  filepath.Join(h.dir, "node"),
 		NodeID:                   h.nodeID,
 		SpaceID:                  h.spaceID,
 		AuthorityPublicKey:       h.authPub,
+		Keys:                     ks,
 		Clock:                    h.clock,
 		DirectoryClient:          h.client,
 		ApprovalTTL:              2 * time.Minute,
@@ -252,7 +270,7 @@ func (h *harness) buildSnapshot(seq, auth uint64, mutate func(*domain.DirectoryS
 		AuthVersion:    auth,
 		IssuedAt:       now,
 		ValidUntil:     now + h.snapTTL.Milliseconds(),
-		AuthorityKeyID: "auth-1",
+		AuthorityKeyID: keystore.FingerprintID(h.authPub),
 	}
 	for _, d := range h.devices {
 		snap.Devices = append(snap.Devices, domain.DeviceEntry{
@@ -266,7 +284,7 @@ func (h *harness) buildSnapshot(seq, auth uint64, mutate func(*domain.DirectoryS
 	}
 	snap.Nodes = []domain.NodeEntry{{
 		NodeID: h.nodeID, Ed25519Public: bytes.Repeat([]byte{2}, 32),
-		X25519Public: bytes.Repeat([]byte{3}, 32), Name: "test-node", Status: domain.StatusActive,
+		X25519Public: append([]byte(nil), h.nodeXPub...), Name: "test-node", Status: domain.StatusActive,
 	}}
 	if mutate != nil {
 		mutate(snap)

@@ -172,7 +172,7 @@ func ClientHandshake(ctx context.Context, conn net.Conn, cfg HandshakeConfig) (*
 	peer := hs.PeerStatic()
 	if len(peer) != 32 || !bytes.Equal(peer, cfg.PeerStatic) {
 		_ = conn.Close()
-		return nil, domain.Err(domain.CodeInvalidSignature)
+		return nil, domain.Err(domain.CodeKeyMismatch)
 	}
 	binding := append([]byte(nil), hs.ChannelBinding()...)
 	nc := newNoiseConn(conn, cs1, cs2, binding, peer, noiseRoleClient)

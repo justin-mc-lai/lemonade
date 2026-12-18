@@ -126,7 +126,7 @@ func (s *ChannelServer) verifyFrame(payload []byte) (domain.TransportAuth, error
 		return domain.TransportAuth{}, domain.Err(domain.CodeInvalidSignature)
 	}
 	if len(auth.DeviceX25519Public) != 32 || !bytes.Equal(auth.DeviceX25519Public, s.peerStatic) {
-		return domain.TransportAuth{}, domain.Err(domain.CodeInvalidSignature)
+		return domain.TransportAuth{}, domain.Err(domain.CodeKeyMismatch)
 	}
 	return *auth, nil
 }
