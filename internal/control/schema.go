@@ -131,6 +131,33 @@ func controlMigrations() []store.Migration {
 	return []store.Migration{
 		{Version: 1, Name: "control_init", SQL: controlSchema},
 		{Version: 2, Name: "node_endpoints", SQL: `ALTER TABLE nodes ADD COLUMN endpoints_json TEXT NOT NULL DEFAULT '[]'`},
+		{Version: 3, Name: "enrollment_tickets", SQL: `CREATE TABLE enrollment_tickets (
+  ticket_id TEXT PRIMARY KEY,
+  bootstrap_id TEXT NOT NULL UNIQUE,
+  space_id TEXT NOT NULL,
+  body_digest BLOB NOT NULL,
+  device_tag TEXT NOT NULL,
+  operator_tag TEXT NOT NULL,
+  target_region TEXT NOT NULL,
+  permission_ceiling TEXT NOT NULL,
+  state TEXT NOT NULL,
+  issued_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER NOT NULL DEFAULT 0,
+  handed_off_at INTEGER NOT NULL DEFAULT 0,
+  revoked_at INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX idx_enrollment_tickets_space ON enrollment_tickets(space_id, state);
+CREATE TABLE enrollment_bootstrap_nodes (
+  bootstrap_id TEXT PRIMARY KEY,
+  space_id TEXT NOT NULL,
+  ticket_id TEXT NOT NULL,
+  node_id TEXT NOT NULL,
+  node_key_fingerprint TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);`},
 	}
 }
 
@@ -558,4 +585,78 @@ func insertIdem(ctx context.Context, q queryer, scope, key string, reqDigest, re
 	_, err := q.ExecContext(ctx, `INSERT INTO idempotency_ops(scope, idem_key, request_digest, result_digest, result_json, created_at)
 		VALUES(?,?,?,?,?,?)`, scope, key, reqDigest, resDigest, resJSON, now)
 	return err
+}
+
+type ticketRow struct {
+	TicketID          string
+	BootstrapID       string
+	SpaceID           string
+	BodyDigest        []byte
+	DeviceTag         string
+	OperatorTag       string
+	TargetRegion      string
+	PermissionCeiling string
+	State             string
+	IssuedAt          int64
+	ExpiresAt         int64
+	UsedAt            int64
+	HandedOffAt       int64
+	RevokedAt         int64
+	CreatedAt         int64
+	UpdatedAt         int64
+}
+
+const ticketColumns = `ticket_id, bootstrap_id, space_id, body_digest, device_tag, operator_tag,
+	target_region, permission_ceiling, state, issued_at, expires_at, used_at, handed_off_at,
+	revoked_at, created_at, updated_at`
+
+func scanTicket(sc interface{ Scan(...any) error }) (*ticketRow, error) {
+	var t ticketRow
+	if err := sc.Scan(&t.TicketID, &t.BootstrapID, &t.SpaceID, &t.BodyDigest, &t.DeviceTag,
+		&t.OperatorTag, &t.TargetRegion, &t.PermissionCeiling, &t.State, &t.IssuedAt, &t.ExpiresAt,
+		&t.UsedAt, &t.HandedOffAt, &t.RevokedAt, &t.CreatedAt, &t.UpdatedAt); err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func loadTicketByID(ctx context.Context, q queryer, ticketID string) (*ticketRow, error) {
+	row := q.QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM enrollment_tickets WHERE ticket_id = ?`, ticketID)
+	t, err := scanTicket(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return t, err
+}
+
+func loadTicketByBootstrap(ctx context.Context, q queryer, bootstrapID string) (*ticketRow, error) {
+	row := q.QueryRowContext(ctx, `SELECT `+ticketColumns+` FROM enrollment_tickets WHERE bootstrap_id = ?`, bootstrapID)
+	t, err := scanTicket(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return t, err
+}
+
+type ticketBootstrapNode struct {
+	BootstrapID        string
+	SpaceID            string
+	TicketID           string
+	NodeID             string
+	NodeKeyFingerprint string
+	CreatedAt          int64
+}
+
+func loadBootstrapNode(ctx context.Context, q queryer, bootstrapID string) (*ticketBootstrapNode, error) {
+	row := q.QueryRowContext(ctx, `SELECT bootstrap_id, space_id, ticket_id, node_id, node_key_fingerprint, created_at
+		FROM enrollment_bootstrap_nodes WHERE bootstrap_id = ?`, bootstrapID)
+	var b ticketBootstrapNode
+	err := row.Scan(&b.BootstrapID, &b.SpaceID, &b.TicketID, &b.NodeID, &b.NodeKeyFingerprint, &b.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &b, nil
 }

@@ -63,6 +63,15 @@ const (
 	// ControlServiceUpdateNodeEndpointsProcedure is the fully-qualified name of the ControlService's
 	// UpdateNodeEndpoints RPC.
 	ControlServiceUpdateNodeEndpointsProcedure = "/lemonade.v1.ControlService/UpdateNodeEndpoints"
+	// ControlServiceIssueEnrollmentTicketProcedure is the fully-qualified name of the ControlService's
+	// IssueEnrollmentTicket RPC.
+	ControlServiceIssueEnrollmentTicketProcedure = "/lemonade.v1.ControlService/IssueEnrollmentTicket"
+	// ControlServiceHandoffEnrollmentTicketProcedure is the fully-qualified name of the
+	// ControlService's HandoffEnrollmentTicket RPC.
+	ControlServiceHandoffEnrollmentTicketProcedure = "/lemonade.v1.ControlService/HandoffEnrollmentTicket"
+	// ControlServiceRevokeEnrollmentTicketProcedure is the fully-qualified name of the ControlService's
+	// RevokeEnrollmentTicket RPC.
+	ControlServiceRevokeEnrollmentTicketProcedure = "/lemonade.v1.ControlService/RevokeEnrollmentTicket"
 	// ControlServiceGetDirectorySnapshotProcedure is the fully-qualified name of the ControlService's
 	// GetDirectorySnapshot RPC.
 	ControlServiceGetDirectorySnapshotProcedure = "/lemonade.v1.ControlService/GetDirectorySnapshot"
@@ -83,6 +92,9 @@ type ControlServiceClient interface {
 	RegisterNode(context.Context, *connect.Request[v1.RegisterNodeRequest]) (*connect.Response[v1.RegisterNodeResponse], error)
 	RevokeNode(context.Context, *connect.Request[v1.RevokeNodeRequest]) (*connect.Response[v1.RevokeNodeResponse], error)
 	UpdateNodeEndpoints(context.Context, *connect.Request[v1.UpdateNodeEndpointsRequest]) (*connect.Response[v1.UpdateNodeEndpointsResponse], error)
+	IssueEnrollmentTicket(context.Context, *connect.Request[v1.IssueEnrollmentTicketRequest]) (*connect.Response[v1.IssueEnrollmentTicketResponse], error)
+	HandoffEnrollmentTicket(context.Context, *connect.Request[v1.HandoffEnrollmentTicketRequest]) (*connect.Response[v1.HandoffEnrollmentTicketResponse], error)
+	RevokeEnrollmentTicket(context.Context, *connect.Request[v1.RevokeEnrollmentTicketRequest]) (*connect.Response[v1.RevokeEnrollmentTicketResponse], error)
 	GetDirectorySnapshot(context.Context, *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error)
 	WatchDirectoryVersion(context.Context, *connect.Request[v1.WatchDirectoryVersionRequest]) (*connect.ServerStreamForClient[v1.WatchDirectoryVersionResponse], error)
 }
@@ -158,6 +170,24 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("UpdateNodeEndpoints")),
 			connect.WithClientOptions(opts...),
 		),
+		issueEnrollmentTicket: connect.NewClient[v1.IssueEnrollmentTicketRequest, v1.IssueEnrollmentTicketResponse](
+			httpClient,
+			baseURL+ControlServiceIssueEnrollmentTicketProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("IssueEnrollmentTicket")),
+			connect.WithClientOptions(opts...),
+		),
+		handoffEnrollmentTicket: connect.NewClient[v1.HandoffEnrollmentTicketRequest, v1.HandoffEnrollmentTicketResponse](
+			httpClient,
+			baseURL+ControlServiceHandoffEnrollmentTicketProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("HandoffEnrollmentTicket")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeEnrollmentTicket: connect.NewClient[v1.RevokeEnrollmentTicketRequest, v1.RevokeEnrollmentTicketResponse](
+			httpClient,
+			baseURL+ControlServiceRevokeEnrollmentTicketProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("RevokeEnrollmentTicket")),
+			connect.WithClientOptions(opts...),
+		),
 		getDirectorySnapshot: connect.NewClient[v1.GetDirectorySnapshotRequest, v1.GetDirectorySnapshotResponse](
 			httpClient,
 			baseURL+ControlServiceGetDirectorySnapshotProcedure,
@@ -185,6 +215,9 @@ type controlServiceClient struct {
 	registerNode              *connect.Client[v1.RegisterNodeRequest, v1.RegisterNodeResponse]
 	revokeNode                *connect.Client[v1.RevokeNodeRequest, v1.RevokeNodeResponse]
 	updateNodeEndpoints       *connect.Client[v1.UpdateNodeEndpointsRequest, v1.UpdateNodeEndpointsResponse]
+	issueEnrollmentTicket     *connect.Client[v1.IssueEnrollmentTicketRequest, v1.IssueEnrollmentTicketResponse]
+	handoffEnrollmentTicket   *connect.Client[v1.HandoffEnrollmentTicketRequest, v1.HandoffEnrollmentTicketResponse]
+	revokeEnrollmentTicket    *connect.Client[v1.RevokeEnrollmentTicketRequest, v1.RevokeEnrollmentTicketResponse]
 	getDirectorySnapshot      *connect.Client[v1.GetDirectorySnapshotRequest, v1.GetDirectorySnapshotResponse]
 	watchDirectoryVersion     *connect.Client[v1.WatchDirectoryVersionRequest, v1.WatchDirectoryVersionResponse]
 }
@@ -239,6 +272,21 @@ func (c *controlServiceClient) UpdateNodeEndpoints(ctx context.Context, req *con
 	return c.updateNodeEndpoints.CallUnary(ctx, req)
 }
 
+// IssueEnrollmentTicket calls lemonade.v1.ControlService.IssueEnrollmentTicket.
+func (c *controlServiceClient) IssueEnrollmentTicket(ctx context.Context, req *connect.Request[v1.IssueEnrollmentTicketRequest]) (*connect.Response[v1.IssueEnrollmentTicketResponse], error) {
+	return c.issueEnrollmentTicket.CallUnary(ctx, req)
+}
+
+// HandoffEnrollmentTicket calls lemonade.v1.ControlService.HandoffEnrollmentTicket.
+func (c *controlServiceClient) HandoffEnrollmentTicket(ctx context.Context, req *connect.Request[v1.HandoffEnrollmentTicketRequest]) (*connect.Response[v1.HandoffEnrollmentTicketResponse], error) {
+	return c.handoffEnrollmentTicket.CallUnary(ctx, req)
+}
+
+// RevokeEnrollmentTicket calls lemonade.v1.ControlService.RevokeEnrollmentTicket.
+func (c *controlServiceClient) RevokeEnrollmentTicket(ctx context.Context, req *connect.Request[v1.RevokeEnrollmentTicketRequest]) (*connect.Response[v1.RevokeEnrollmentTicketResponse], error) {
+	return c.revokeEnrollmentTicket.CallUnary(ctx, req)
+}
+
 // GetDirectorySnapshot calls lemonade.v1.ControlService.GetDirectorySnapshot.
 func (c *controlServiceClient) GetDirectorySnapshot(ctx context.Context, req *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error) {
 	return c.getDirectorySnapshot.CallUnary(ctx, req)
@@ -261,6 +309,9 @@ type ControlServiceHandler interface {
 	RegisterNode(context.Context, *connect.Request[v1.RegisterNodeRequest]) (*connect.Response[v1.RegisterNodeResponse], error)
 	RevokeNode(context.Context, *connect.Request[v1.RevokeNodeRequest]) (*connect.Response[v1.RevokeNodeResponse], error)
 	UpdateNodeEndpoints(context.Context, *connect.Request[v1.UpdateNodeEndpointsRequest]) (*connect.Response[v1.UpdateNodeEndpointsResponse], error)
+	IssueEnrollmentTicket(context.Context, *connect.Request[v1.IssueEnrollmentTicketRequest]) (*connect.Response[v1.IssueEnrollmentTicketResponse], error)
+	HandoffEnrollmentTicket(context.Context, *connect.Request[v1.HandoffEnrollmentTicketRequest]) (*connect.Response[v1.HandoffEnrollmentTicketResponse], error)
+	RevokeEnrollmentTicket(context.Context, *connect.Request[v1.RevokeEnrollmentTicketRequest]) (*connect.Response[v1.RevokeEnrollmentTicketResponse], error)
 	GetDirectorySnapshot(context.Context, *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error)
 	WatchDirectoryVersion(context.Context, *connect.Request[v1.WatchDirectoryVersionRequest], *connect.ServerStream[v1.WatchDirectoryVersionResponse]) error
 }
@@ -332,6 +383,24 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("UpdateNodeEndpoints")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceIssueEnrollmentTicketHandler := connect.NewUnaryHandler(
+		ControlServiceIssueEnrollmentTicketProcedure,
+		svc.IssueEnrollmentTicket,
+		connect.WithSchema(controlServiceMethods.ByName("IssueEnrollmentTicket")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceHandoffEnrollmentTicketHandler := connect.NewUnaryHandler(
+		ControlServiceHandoffEnrollmentTicketProcedure,
+		svc.HandoffEnrollmentTicket,
+		connect.WithSchema(controlServiceMethods.ByName("HandoffEnrollmentTicket")),
+		connect.WithHandlerOptions(opts...),
+	)
+	controlServiceRevokeEnrollmentTicketHandler := connect.NewUnaryHandler(
+		ControlServiceRevokeEnrollmentTicketProcedure,
+		svc.RevokeEnrollmentTicket,
+		connect.WithSchema(controlServiceMethods.ByName("RevokeEnrollmentTicket")),
+		connect.WithHandlerOptions(opts...),
+	)
 	controlServiceGetDirectorySnapshotHandler := connect.NewUnaryHandler(
 		ControlServiceGetDirectorySnapshotProcedure,
 		svc.GetDirectorySnapshot,
@@ -366,6 +435,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceRevokeNodeHandler.ServeHTTP(w, r)
 		case ControlServiceUpdateNodeEndpointsProcedure:
 			controlServiceUpdateNodeEndpointsHandler.ServeHTTP(w, r)
+		case ControlServiceIssueEnrollmentTicketProcedure:
+			controlServiceIssueEnrollmentTicketHandler.ServeHTTP(w, r)
+		case ControlServiceHandoffEnrollmentTicketProcedure:
+			controlServiceHandoffEnrollmentTicketHandler.ServeHTTP(w, r)
+		case ControlServiceRevokeEnrollmentTicketProcedure:
+			controlServiceRevokeEnrollmentTicketHandler.ServeHTTP(w, r)
 		case ControlServiceGetDirectorySnapshotProcedure:
 			controlServiceGetDirectorySnapshotHandler.ServeHTTP(w, r)
 		case ControlServiceWatchDirectoryVersionProcedure:
@@ -417,6 +492,18 @@ func (UnimplementedControlServiceHandler) RevokeNode(context.Context, *connect.R
 
 func (UnimplementedControlServiceHandler) UpdateNodeEndpoints(context.Context, *connect.Request[v1.UpdateNodeEndpointsRequest]) (*connect.Response[v1.UpdateNodeEndpointsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.UpdateNodeEndpoints is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) IssueEnrollmentTicket(context.Context, *connect.Request[v1.IssueEnrollmentTicketRequest]) (*connect.Response[v1.IssueEnrollmentTicketResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.IssueEnrollmentTicket is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) HandoffEnrollmentTicket(context.Context, *connect.Request[v1.HandoffEnrollmentTicketRequest]) (*connect.Response[v1.HandoffEnrollmentTicketResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.HandoffEnrollmentTicket is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) RevokeEnrollmentTicket(context.Context, *connect.Request[v1.RevokeEnrollmentTicketRequest]) (*connect.Response[v1.RevokeEnrollmentTicketResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.ControlService.RevokeEnrollmentTicket is not implemented"))
 }
 
 func (UnimplementedControlServiceHandler) GetDirectorySnapshot(context.Context, *connect.Request[v1.GetDirectorySnapshotRequest]) (*connect.Response[v1.GetDirectorySnapshotResponse], error) {

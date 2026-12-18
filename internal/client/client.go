@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"net"
 	"net/http"
 	"time"
@@ -157,6 +158,72 @@ func (c *Control) UpdateNodeEndpoints(ctx context.Context, req *lemonadev1.Updat
 		return nil, err
 	}
 	return res.Msg, nil
+}
+
+func (c *Control) IssueEnrollmentTicket(ctx context.Context, req *lemonadev1.IssueEnrollmentTicketRequest) (*lemonadev1.IssueEnrollmentTicketResponse, error) {
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpDirectoryWrite)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.IssueEnrollmentTicket(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) HandoffEnrollmentTicket(ctx context.Context, req *lemonadev1.HandoffEnrollmentTicketRequest) (*lemonadev1.HandoffEnrollmentTicketResponse, error) {
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpDirectoryWrite)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.HandoffEnrollmentTicket(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+func (c *Control) RevokeEnrollmentTicket(ctx context.Context, req *lemonadev1.RevokeEnrollmentTicketRequest) (*lemonadev1.RevokeEnrollmentTicketResponse, error) {
+	finish, err := c.admitGlobal(req.GetOpId(), localspace.OpRevokeSync)
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.raw.RevokeEnrollmentTicket(ctx, connect.NewRequest(req))
+	if err = finish(err); err != nil {
+		return nil, err
+	}
+	return res.Msg, nil
+}
+
+// DomainErrorFromConnect extracts the stable domain code from a connect
+// error returned by the local control/client RPCs.
+func DomainErrorFromConnect(err error) error {
+	if err == nil {
+		return nil
+	}
+	if _, ok := domain.AsError(err); ok {
+		return err
+	}
+	var ce *connect.Error
+	if errors.As(err, &ce) {
+		for _, d := range ce.Details() {
+			v, derr := d.Value()
+			if derr != nil {
+				continue
+			}
+			if ed, ok := v.(*lemonadev1.ErrorDetail); ok && ed.GetCode() != "" {
+				if ed.GetRetryable() {
+					return domain.ErrRetry(ed.GetCode())
+				}
+				if ed.GetVersion() != 0 {
+					return domain.ErrVersion(ed.GetCode(), ed.GetVersion())
+				}
+				return domain.Err(ed.GetCode())
+			}
+		}
+	}
+	return err
 }
 
 func (c *Control) GetDirectorySnapshot(ctx context.Context, rr domain.ReadRequest) (*domain.SignedSnapshot, error) {
@@ -544,9 +611,30 @@ func (d *Identity) SignedRevokeNodeRequest(spaceID, opID, nodeID string, issuedA
 	return &lemonadev1.RevokeNodeRequest{SpaceId: spaceID, OpId: opID, DeviceId: d.ID, NodeId: nodeID, IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig}, nil
 }
 
+// EnrollmentTicketFields are the ticket binding dimensions sent with the
+// atomic registration RPC. TicketBody is secret and never logged or persisted
+// in job diagnostics.
+type EnrollmentTicketFields struct {
+	TicketID          string
+	TicketBody        string
+	BootstrapID       string
+	DeviceTag         string
+	OperatorTag       string
+	TargetRegion      string
+	PermissionCeiling string
+	RequestedRole     string
+}
+
 // SignedRegisterNodeRequest builds the owner-authorized registration carrying
 // the node's self-signed proof.
 func (d *Identity) SignedRegisterNodeRequest(spaceID, nodeID string, nodeEdPub, nodeXPub []byte, name, nodeNonce string, nodeIssuedAt, nodeExpiresAt int64, nodeSignature []byte, ownerOpID string, ownerIssuedAt, ownerExpiresAt int64) (*lemonadev1.RegisterNodeRequest, error) {
+	return d.SignedRegisterNodeWithTicketRequest(spaceID, nodeID, nodeEdPub, nodeXPub, name, nodeNonce,
+		nodeIssuedAt, nodeExpiresAt, nodeSignature, ownerOpID, ownerIssuedAt, ownerExpiresAt, EnrollmentTicketFields{})
+}
+
+// SignedRegisterNodeWithTicketRequest builds the owner-authorized registration
+// carrying the node proof and atomic enrollment ticket fields.
+func (d *Identity) SignedRegisterNodeWithTicketRequest(spaceID, nodeID string, nodeEdPub, nodeXPub []byte, name, nodeNonce string, nodeIssuedAt, nodeExpiresAt int64, nodeSignature []byte, ownerOpID string, ownerIssuedAt, ownerExpiresAt int64, ticket EnrollmentTicketFields) (*lemonadev1.RegisterNodeRequest, error) {
 	payload := domain.EncodeRegisterNodePayload(spaceID, nodeID, nodeEdPub, nodeXPub, name, nodeNonce, nodeIssuedAt, nodeExpiresAt)
 	sig, err := d.signOp(spaceID, ownerOpID, "register_node", nodeID, payload, ownerIssuedAt, ownerExpiresAt)
 	if err != nil {
@@ -556,6 +644,45 @@ func (d *Identity) SignedRegisterNodeRequest(spaceID, nodeID string, nodeEdPub, 
 		SpaceId: spaceID, NodeId: nodeID, Ed25519PublicKey: nodeEdPub, X25519PublicKey: nodeXPub,
 		Name: name, Nonce: nodeNonce, NodeIssuedAt: nodeIssuedAt, NodeExpiresAt: nodeExpiresAt, NodeSignature: nodeSignature,
 		OwnerOpId: ownerOpID, OwnerDeviceId: d.ID, OwnerIssuedAt: ownerIssuedAt, OwnerExpiresAt: ownerExpiresAt, OwnerSignature: sig,
+		TicketId: ticket.TicketID, TicketBody: ticket.TicketBody, TicketBootstrapId: ticket.BootstrapID,
+		TicketDeviceTag: ticket.DeviceTag, TicketOperatorTag: ticket.OperatorTag,
+		TicketTargetRegion: ticket.TargetRegion, TicketPermissionCeiling: ticket.PermissionCeiling,
+		TicketRequestedRole: ticket.RequestedRole,
+	}, nil
+}
+
+func (d *Identity) SignedIssueEnrollmentTicketRequest(spaceID, opID, bootstrapID, deviceTag, operatorTag, targetRegion, permissionCeiling string, issuedAt, expiresAt int64) (*lemonadev1.IssueEnrollmentTicketRequest, error) {
+	payload := domain.EncodeIssueEnrollmentTicketPayload(bootstrapID, deviceTag, operatorTag, targetRegion, permissionCeiling)
+	sig, err := d.signOp(spaceID, opID, "issue_enrollment_ticket", bootstrapID, payload, issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.IssueEnrollmentTicketRequest{
+		SpaceId: spaceID, OpId: opID, DeviceId: d.ID, BootstrapId: bootstrapID,
+		DeviceTag: deviceTag, OperatorTag: operatorTag, TargetRegion: targetRegion,
+		PermissionCeiling: permissionCeiling, IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig,
+	}, nil
+}
+
+func (d *Identity) SignedHandoffEnrollmentTicketRequest(spaceID, opID, ticketID string, issuedAt, expiresAt int64) (*lemonadev1.HandoffEnrollmentTicketRequest, error) {
+	sig, err := d.signOp(spaceID, opID, "handoff_enrollment_ticket", ticketID, domain.EncodeHandoffEnrollmentTicketPayload(ticketID), issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.HandoffEnrollmentTicketRequest{
+		SpaceId: spaceID, OpId: opID, DeviceId: d.ID, TicketId: ticketID,
+		IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig,
+	}, nil
+}
+
+func (d *Identity) SignedRevokeEnrollmentTicketRequest(spaceID, opID, ticketID string, issuedAt, expiresAt int64) (*lemonadev1.RevokeEnrollmentTicketRequest, error) {
+	sig, err := d.signOp(spaceID, opID, "revoke_enrollment_ticket", ticketID, domain.EncodeRevokeEnrollmentTicketPayload(ticketID), issuedAt, expiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &lemonadev1.RevokeEnrollmentTicketRequest{
+		SpaceId: spaceID, OpId: opID, DeviceId: d.ID, TicketId: ticketID,
+		IssuedAt: issuedAt, ExpiresAt: expiresAt, Signature: sig,
 	}, nil
 }
 

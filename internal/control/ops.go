@@ -166,6 +166,15 @@ type RegisterNodeRequest struct {
 	OwnerIssuedAt  int64
 	OwnerExpiresAt int64
 	OwnerSignature []byte
+
+	TicketID                string
+	TicketBody              string
+	TicketBootstrapID       string
+	TicketDeviceTag         string
+	TicketOperatorTag       string
+	TicketTargetRegion      string
+	TicketPermissionCeiling string
+	TicketRequestedRole     string
 }
 
 type RegisterNodeResult struct {
@@ -176,6 +185,8 @@ type RegisterNodeResult struct {
 	AuthVersion          uint64
 	DirectorySeq         uint64
 	Snapshot             *domain.SignedSnapshot
+	Replayed             bool
+	TicketState          string
 }
 
 type RevokeNodeRequest struct {
@@ -246,6 +257,8 @@ type registerNodeMeta struct {
 	SpaceID      string
 	AuthVersion  uint64
 	DirectorySeq uint64
+	Replayed     bool
+	TicketState  string
 }
 
 type revokeNodeMeta struct {
@@ -296,6 +309,9 @@ type spaceOpCall struct {
 	TargetID   string
 	Op         domain.SpaceOp
 	Signature  []byte
+	// AllowCollaborator permits a collaborator actor for ticket-bound node
+	// registration. The ticket ceiling still limits the resulting node role.
+	AllowCollaborator bool
 }
 
 func (s *Service) authorizeSpaceOp(ctx context.Context, tx *sql.Tx, c spaceOpCall, now int64) (*spaceRow, *deviceRow, []byte, *idemRow, *domain.Error, error) {
@@ -342,7 +358,7 @@ func (s *Service) authorizeSpaceOp(ctx context.Context, tx *sql.Tx, c spaceOpCal
 		_, derr, aerr := s.failAudit(ctx, tx, base, domain.CodeMembershipNotActive)
 		return nil, nil, nil, nil, derr, aerr
 	}
-	if actor.Role != string(domain.RoleOwner) {
+	if actor.Role != string(domain.RoleOwner) && !(c.AllowCollaborator && actor.Role == string(domain.RoleCollaborator)) {
 		_, derr, aerr := s.failAudit(ctx, tx, base, domain.CodeRoleDenied)
 		return nil, nil, nil, nil, derr, aerr
 	}
@@ -1285,12 +1301,16 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 			Action: action, SpaceID: req.SpaceID, OpID: req.OwnerOpID, DeviceID: req.OwnerDeviceID,
 			IssuedAt: req.OwnerIssuedAt, ExpiresAt: req.OwnerExpiresAt, TargetKind: "node", TargetID: req.NodeID,
 			Op: op, Signature: req.OwnerSignature,
+			AllowCollaborator: req.TicketID != "",
 		}
-		space, _, digest, idem, derr, txerr := s.authorizeSpaceOp(ctx, tx, call, now)
+		space, actor, digest, idem, derr, txerr := s.authorizeSpaceOp(ctx, tx, call, now)
 		if txerr != nil {
 			return false, nil, txerr
 		}
 		if derr != nil {
+			if req.TicketID != "" && derr.Code == domain.CodeRoleDenied {
+				return false, domain.Err(domain.CodeInsufficientRole), nil
+			}
 			return false, derr, nil
 		}
 		if idem != nil {
@@ -1309,6 +1329,7 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 				NodeID: meta.NodeID, SpaceID: meta.SpaceID,
 				AuthorityPublicKey: cloneBytes(space.AuthorityPublic), AuthorityFingerprint: space.AuthorityFingerprint,
 				AuthVersion: meta.AuthVersion, DirectorySeq: meta.DirectorySeq, Snapshot: snapshotFromRow(snapRow),
+				Replayed: meta.Replayed, TicketState: meta.TicketState,
 			}
 			return false, nil, nil
 		}
@@ -1336,20 +1357,50 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 		if derr := validWindow(now, req.NodeIssuedAt, req.NodeExpiresAt); derr != nil {
 			return deny(derr.Code)
 		}
-		regDigest := domain.SHA256(payload)
-		existing, err := loadNodeByID(ctx, tx, req.NodeID)
-		if err != nil {
-			return false, nil, err
+
+		// Enrollment ticket path: binding checks and atomic consumption happen
+		// in this same writer transaction as node creation/registration.
+		var tr *ticketRow
+		var ticketNode *ticketBootstrapNode
+		ticketMode := req.TicketID != ""
+		if ticketMode {
+			var code string
+			tr, ticketNode, code, txerr = s.validateTicketForRegistration(ctx, tx, now, req, space, actor)
+			if txerr != nil {
+				return false, nil, txerr
+			}
+			if code != "" {
+				return deny(code)
+			}
 		}
-		if existing != nil {
+		conflictCode := domain.CodeNodeKeyConflict
+		if ticketMode {
+			conflictCode = domain.CodeNodeKeyMismatch
+		}
+		regDigest := domain.SHA256(payload)
+
+		// Replay before desktop handoff: same ticket/bootstrap returns the same
+		// node and snapshot with replayed=true; it never creates a second node.
+		if ticketMode && tr.State == "CONSUMED" {
+			if ticketNode == nil {
+				return deny(domain.CodeTicketReused)
+			}
+			fp := nodeKeyFingerprint(req.Ed25519Public, req.X25519Public)
+			if req.NodeID != ticketNode.NodeID || fp != ticketNode.NodeKeyFingerprint {
+				return deny(domain.CodeNodeKeyMismatch)
+			}
+			existing, err := loadNodeByID(ctx, tx, ticketNode.NodeID)
+			if err != nil {
+				return false, nil, err
+			}
+			if existing == nil {
+				return deny(domain.CodeTicketReused)
+			}
 			if existing.Status == domain.StatusRevoked {
 				return deny(domain.CodeNodeRevoked)
 			}
 			if !bytes.Equal(existing.Ed25519Public, req.Ed25519Public) || !bytes.Equal(existing.X25519Public, req.X25519Public) {
-				return deny(domain.CodeNodeKeyConflict)
-			}
-			if !bytes.Equal(existing.RegistrationDigest, regDigest) {
-				return deny(domain.CodeConflict)
+				return deny(domain.CodeNodeKeyMismatch)
 			}
 			snapRow, err := loadSnapshotBySeq(ctx, tx, existing.RegisteredDirectorySeq)
 			if err != nil {
@@ -1363,13 +1414,14 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 				Action: action, TargetKind: "node", TargetID: existing.NodeID,
 				AuthVersion: existing.RegisteredAuthVersion, DirectorySeq: existing.RegisteredDirectorySeq,
 				CorrelationID: req.OwnerOpID,
-				Detail:        detailJSON(map[string]any{"status": domain.StatusActive, "duplicate": true}),
+				Detail:        detailJSON(map[string]any{"status": domain.StatusActive, "replayed": true}),
 			}); err != nil {
 				return false, nil, err
 			}
 			meta := registerNodeMeta{
 				NodeID: existing.NodeID, SpaceID: space.SpaceID,
 				AuthVersion: existing.RegisteredAuthVersion, DirectorySeq: existing.RegisteredDirectorySeq,
+				Replayed: true, TicketState: "CONSUMED",
 			}
 			resJSON, resDigest, err := encodeMeta(meta)
 			if err != nil {
@@ -1382,7 +1434,73 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 				NodeID: existing.NodeID, SpaceID: space.SpaceID,
 				AuthorityPublicKey: cloneBytes(space.AuthorityPublic), AuthorityFingerprint: space.AuthorityFingerprint,
 				AuthVersion: existing.RegisteredAuthVersion, DirectorySeq: existing.RegisteredDirectorySeq,
-				Snapshot: snapshotFromRow(snapRow),
+				Snapshot: snapshotFromRow(snapRow), Replayed: true, TicketState: "CONSUMED",
+			}
+			return false, nil, nil
+		}
+
+		existing, err := loadNodeByID(ctx, tx, req.NodeID)
+		if err != nil {
+			return false, nil, err
+		}
+		if existing != nil {
+			if existing.Status == domain.StatusRevoked {
+				return deny(domain.CodeNodeRevoked)
+			}
+			if !bytes.Equal(existing.Ed25519Public, req.Ed25519Public) || !bytes.Equal(existing.X25519Public, req.X25519Public) {
+				return deny(conflictCode)
+			}
+			if !bytes.Equal(existing.RegistrationDigest, regDigest) {
+				return deny(domain.CodeConflict)
+			}
+			snapRow, err := loadSnapshotBySeq(ctx, tx, existing.RegisteredDirectorySeq)
+			if err != nil {
+				return false, nil, err
+			}
+			if snapRow == nil {
+				return false, nil, domain.Err(domain.CodeInternal)
+			}
+			ticketState := ""
+			if ticketMode {
+				ticketState = "CONSUMED"
+				if _, err := tx.ExecContext(ctx, `UPDATE enrollment_tickets SET state=?, used_at=?, updated_at=? WHERE ticket_id=? AND state=?`,
+					"CONSUMED", now, now, tr.TicketID, "ISSUED"); err != nil {
+					return false, nil, err
+				}
+				b := &ticketBootstrapNode{
+					BootstrapID: tr.BootstrapID, SpaceID: space.SpaceID, TicketID: tr.TicketID,
+					NodeID: existing.NodeID, NodeKeyFingerprint: nodeKeyFingerprint(req.Ed25519Public, req.X25519Public), CreatedAt: now,
+				}
+				if err := insertBootstrapNode(ctx, tx, b); err != nil {
+					return false, nil, err
+				}
+			}
+			if err := s.okAudit(ctx, tx, auditRecord{
+				At: now, SpaceID: space.SpaceID, ActorKind: "device", ActorID: req.OwnerDeviceID,
+				Action: action, TargetKind: "node", TargetID: existing.NodeID,
+				AuthVersion: existing.RegisteredAuthVersion, DirectorySeq: existing.RegisteredDirectorySeq,
+				CorrelationID: req.OwnerOpID,
+				Detail:        detailJSON(map[string]any{"status": domain.StatusActive, "duplicate": true}),
+			}); err != nil {
+				return false, nil, err
+			}
+			meta := registerNodeMeta{
+				NodeID: existing.NodeID, SpaceID: space.SpaceID,
+				AuthVersion: existing.RegisteredAuthVersion, DirectorySeq: existing.RegisteredDirectorySeq,
+				TicketState: ticketState,
+			}
+			resJSON, resDigest, err := encodeMeta(meta)
+			if err != nil {
+				return false, nil, err
+			}
+			if err := insertIdem(ctx, tx, spaceOpScope, spaceOpKey(space.SpaceID, req.OwnerOpID), digest, resDigest, resJSON, now); err != nil {
+				return false, nil, err
+			}
+			result = &RegisterNodeResult{
+				NodeID: existing.NodeID, SpaceID: space.SpaceID,
+				AuthorityPublicKey: cloneBytes(space.AuthorityPublic), AuthorityFingerprint: space.AuthorityFingerprint,
+				AuthVersion: existing.RegisteredAuthVersion, DirectorySeq: existing.RegisteredDirectorySeq,
+				Snapshot: snapshotFromRow(snapRow), TicketState: ticketState,
 			}
 			return false, nil, nil
 		}
@@ -1394,7 +1512,7 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 			if m.Status == domain.StatusRevoked {
 				return deny(domain.CodeNodeRevoked)
 			}
-			return deny(domain.CodeNodeKeyConflict)
+			return deny(conflictCode)
 		}
 		devMatches, err := findDevicesByAny(ctx, tx, req.NodeID, req.Ed25519Public, req.X25519Public)
 		if err != nil {
@@ -1404,7 +1522,7 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 			if m.Status == domain.StatusRevoked {
 				return deny(domain.CodeMembershipRevoked)
 			}
-			return deny(domain.CodeNodeKeyConflict)
+			return deny(conflictCode)
 		}
 		newAuth := space.AuthVersion + 1
 		newSeq := space.DirectorySeq + 1
@@ -1424,15 +1542,34 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 		if err != nil {
 			return false, nil, err
 		}
+		ticketState := ""
+		if ticketMode {
+			res, err := tx.ExecContext(ctx, `UPDATE enrollment_tickets SET state=?, used_at=?, updated_at=? WHERE ticket_id=? AND state=?`,
+				"CONSUMED", now, now, tr.TicketID, "ISSUED")
+			if err != nil {
+				return false, nil, err
+			}
+			if n, err := res.RowsAffected(); err != nil || n != 1 {
+				return false, nil, domain.Err(domain.CodeTicketReused)
+			}
+			b := &ticketBootstrapNode{
+				BootstrapID: tr.BootstrapID, SpaceID: space.SpaceID, TicketID: tr.TicketID,
+				NodeID: req.NodeID, NodeKeyFingerprint: nodeKeyFingerprint(req.Ed25519Public, req.X25519Public), CreatedAt: now,
+			}
+			if err := insertBootstrapNode(ctx, tx, b); err != nil {
+				return false, nil, err
+			}
+			ticketState = "CONSUMED"
+		}
 		if err := s.okAudit(ctx, tx, auditRecord{
 			At: now, SpaceID: space.SpaceID, ActorKind: "device", ActorID: req.OwnerDeviceID,
 			Action: action, TargetKind: "node", TargetID: req.NodeID,
 			AuthVersion: newAuth, DirectorySeq: newSeq, CorrelationID: req.OwnerOpID,
-			Detail: detailJSON(map[string]any{"status": domain.StatusActive}),
+			Detail: detailJSON(map[string]any{"status": domain.StatusActive, "ticket_state": ticketState}),
 		}); err != nil {
 			return false, nil, err
 		}
-		meta := registerNodeMeta{NodeID: req.NodeID, SpaceID: space.SpaceID, AuthVersion: newAuth, DirectorySeq: newSeq}
+		meta := registerNodeMeta{NodeID: req.NodeID, SpaceID: space.SpaceID, AuthVersion: newAuth, DirectorySeq: newSeq, TicketState: ticketState}
 		resJSON, resDigest, err := encodeMeta(meta)
 		if err != nil {
 			return false, nil, err
@@ -1443,7 +1580,7 @@ func (s *Service) RegisterNode(ctx context.Context, req RegisterNodeRequest) (*R
 		result = &RegisterNodeResult{
 			NodeID: req.NodeID, SpaceID: space.SpaceID,
 			AuthorityPublicKey: cloneBytes(space.AuthorityPublic), AuthorityFingerprint: space.AuthorityFingerprint,
-			AuthVersion: newAuth, DirectorySeq: newSeq, Snapshot: signed,
+			AuthVersion: newAuth, DirectorySeq: newSeq, Snapshot: signed, TicketState: ticketState,
 		}
 		return true, nil, nil
 	})
@@ -1561,4 +1698,10 @@ func (s *Service) RevokeNode(ctx context.Context, req RevokeNodeRequest) (*Revok
 		return nil, err
 	}
 	return result, nil
+}
+
+func insertBootstrapNode(ctx context.Context, q queryer, b *ticketBootstrapNode) error {
+	_, err := q.ExecContext(ctx, `INSERT INTO enrollment_bootstrap_nodes(bootstrap_id, space_id, ticket_id, node_id, node_key_fingerprint, created_at)
+		VALUES(?,?,?,?,?,?)`, b.BootstrapID, b.SpaceID, b.TicketID, b.NodeID, b.NodeKeyFingerprint, b.CreatedAt)
+	return err
 }

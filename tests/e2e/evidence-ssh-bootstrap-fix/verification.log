@@ -1,0 +1,10 @@
+=== go vet ===
+vet_exit=0
+=== go build ===
+build_exit=0
+=== openspec validate ===
+Change 'ssh-node-bootstrap' is valid
+validate_exit=0
+=== gate ===
+lemonade openspec gate passed
+gate_exit=0

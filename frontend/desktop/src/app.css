@@ -38,3 +38,15 @@ button:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
 #prompt-form[hidden]{display:none}
 #prompt-text{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px}
 .approval{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+
+/* Add-machine flow: one primary next action at a time. */
+#add-machine{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin:18px 0}
+#add-machine h2{font-size:16px;margin:0 0 10px}
+#add-target{display:flex;flex-direction:column;gap:6px;max-width:520px}
+#add-alias,#add-manual{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg)}
+#add-plan-list{margin:8px 0;padding-left:20px}
+#add-plan-list li{margin:3px 0}
+#add-error{color:var(--bad);margin:10px 0}
+#add-error h3{margin:0 0 4px;font-size:15px}
+#add-error p{margin:2px 0}
+#add-next-wrap{margin:12px 0 0}

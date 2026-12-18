@@ -1,0 +1,182 @@
+$ git status --short
+ M cmd/lemonade-daemon/main.go
+ M cmd/lemonade-desktop/main.go
+ M frontend/desktop/backend/assets/app.css
+ M frontend/desktop/backend/assets/app.js
+ M frontend/desktop/backend/assets/index.html
+ M frontend/desktop/backend/http.go
+ M frontend/desktop/src/app.css
+ M frontend/desktop/src/app.js
+ M frontend/desktop/src/index.html
+ M frontend/desktop/src/model/types.ts
+ M internal/client/client.go
+ M internal/control/foundation_test.go
+ M internal/control/ops.go
+ M internal/control/schema.go
+ M internal/control/service.go
+ M internal/control/transport_control_test.go
+ M internal/domain/errors.go
+ M internal/domain/ops.go
+ M internal/localapi/control_handler.go
+ M internal/localapi/server.go
+ M internal/protocol/gen/lemonade/v1/control.pb.go
+ M internal/protocol/gen/lemonade/v1/lemonadev1connect/control.connect.go
+ M proto/lemonade/v1/control.proto
+ M tests/e2e/helpers_test.go
+?? frontend/desktop/backend/ssh_bootstrap.go
+?? frontend/desktop/backend/ssh_bootstrap_test.go
+?? internal/control/enrollment.go
+?? internal/control/enrollment_test.go
+?? internal/sshbootstrap/
+?? tests/e2e/evidence-ssh-bootstrap/
+?? tests/e2e/ssh_bootstrap_e2e_test.go
+
+$ git diff --stat
+ cmd/lemonade-daemon/main.go                        | 273 ++++++++
+ cmd/lemonade-desktop/main.go                       |  75 ++
+ frontend/desktop/backend/assets/app.css            |  12 +
+ frontend/desktop/backend/assets/app.js             | 114 +++
+ frontend/desktop/backend/assets/index.html         |  19 +-
+ frontend/desktop/backend/http.go                   |  65 ++
+ frontend/desktop/src/app.css                       |  12 +
+ frontend/desktop/src/app.js                        | 114 +++
+ frontend/desktop/src/index.html                    |  19 +-
+ frontend/desktop/src/model/types.ts                |  49 ++
+ internal/client/client.go                          | 127 ++++
+ internal/control/foundation_test.go                |   2 +-
+ internal/control/ops.go                            | 152 +++-
+ internal/control/schema.go                         | 101 +++
+ internal/control/service.go                        |  20 +-
+ internal/control/transport_control_test.go         |  10 +-
+ internal/domain/errors.go                          | 116 ++--
+ internal/domain/ops.go                             |  21 +
+ internal/localapi/control_handler.go               |  46 ++
+ internal/localapi/server.go                        |   5 +
+ internal/protocol/gen/lemonade/v1/control.pb.go    | 762 +++++++++++++++++++--
+ .../v1/lemonadev1connect/control.connect.go        |  87 +++
+ proto/lemonade/v1/control.proto                    |  66 ++
+ tests/e2e/helpers_test.go                          |   1 +
+ 24 files changed, 2138 insertions(+), 130 deletions(-)
+
+proto changed: yes (make proto passed; buf lint/generate)
+
+frozen contract hash check:
+c49c5023461adda1c0c0857c53aaf434a93fabf9f701195d9b74d255a8d08b37
+matches frozen:  True
+
+verification failures: none
+
+behavior tests (summary):
+  === RUN   TestHostAliasesAndManualTarget
+  --- PASS: TestHostAliasesAndManualTarget (0.00s)
+  === RUN   TestHostKeyChangedAbortsNoWritesAndClosesSingleSession
+  --- PASS: TestHostKeyChangedAbortsNoWritesAndClosesSingleSession (0.00s)
+  === RUN   TestConfigParseAndConnectFailuresAreDistinct
+  --- PASS: TestConfigParseAndConnectFailuresAreDistinct (0.00s)
+  === RUN   TestInstallPlanBindsArtifactAndExistingDaemonVersion
+  --- PASS: TestInstallPlanBindsArtifactAndExistingDaemonVersion (0.00s)
+  === RUN   TestUnsupportedOSAndConflictAndSudo
+  --- PASS: TestUnsupportedOSAndConflictAndSudo (0.00s)
+  === RUN   TestArtifactSignatureAndChecksumFailuresDoNotInstall
+  --- PASS: TestArtifactSignatureAndChecksumFailuresDoNotInstall (0.01s)
+  === RUN   TestDualSignatureRegistrationAndKeyMismatch
+  --- PASS: TestDualSignatureRegistrationAndKeyMismatch (0.01s)
+  === RUN   TestTicketBindingsReplayExpiryRevokedAndConcurrency
+  --- PASS: TestTicketBindingsReplayExpiryRevokedAndConcurrency (0.00s)
+  === RUN   TestCoordinatorFullSuccessFlow
+  --- PASS: TestCoordinatorFullSuccessFlow (0.01s)
+  === RUN   TestCoordinatorRuntimeFailureAndCancelCleanup
+  --- PASS: TestCoordinatorRuntimeFailureAndCancelCleanup (0.01s)
+  === RUN   TestBatchLimiterBoundsConcurrency
+  --- PASS: TestBatchLimiterBoundsConcurrency (0.01s)
+  === RUN   TestDiagnosticsRedactedAndTicketNeverSerialized
+  --- PASS: TestDiagnosticsRedactedAndTicketNeverSerialized (0.00s)
+  === RUN   TestRuntimeServiceSignedEndpointAndReachabilityAfterSSHClosed
+  --- PASS: TestRuntimeServiceSignedEndpointAndReachabilityAfterSSHClosed (0.05s)
+  === RUN   TestControlRegistrationAdapterUsesChange1DualSignatureAndSnapshot
+  --- PASS: TestControlRegistrationAdapterUsesChange1DualSignatureAndSnapshot (0.07s)
+  === RUN   TestUpgradeIsReadinessOnly
+  --- PASS: TestUpgradeIsReadinessOnly (0.00s)
+  === RUN   TestHostKeyUnknownClassification
+  --- PASS: TestHostKeyUnknownClassification (0.00s)
+  PASS
+  ok  	github.com/lemonade-app/lemonade/internal/sshbootstrap	5.555s
+  === RUN   TestWorkbenchViewHasFourElementsAndOnePrimaryAction
+  --- PASS: TestWorkbenchViewHasFourElementsAndOnePrimaryAction (0.00s)
+  === RUN   TestReadFailureKeepsLastViewAndMarksStale
+  --- PASS: TestReadFailureKeepsLastViewAndMarksStale (0.00s)
+  === RUN   TestNoUsableModelShowsUnsupportedNextAction
+  --- PASS: TestNoUsableModelShowsUnsupportedNextAction (0.00s)
+  === RUN   TestStatusDictionaryTextAndIcon
+  --- PASS: TestStatusDictionaryTextAndIcon (0.00s)
+  === RUN   TestCommandSubmitOnlyAdvancesOnTerminalResult
+  --- PASS: TestCommandSubmitOnlyAdvancesOnTerminalResult (0.00s)
+  === RUN   TestHTTPContractAssetsDictionaryAndViewModel
+  --- PASS: TestHTTPContractAssetsDictionaryAndViewModel (0.01s)
+  === RUN   TestCacheRedactsAndDropsSessionBody
+  --- PASS: TestCacheRedactsAndDropsSessionBody (0.00s)
+  === RUN   TestSessionDetailEndpointShowsUnsupportedContent
+  --- PASS: TestSessionDetailEndpointShowsUnsupportedContent (0.00s)
+  === RUN   TestObservedSessionHasNoControls
+  --- PASS: TestObservedSessionHasNoControls (0.00s)
+  === RUN   TestCommandSuccessOnlyFromAuthoritativeResult
+  --- PASS: TestCommandSuccessOnlyFromAuthoritativeResult (0.00s)
+  === RUN   TestClientCannotChooseCommandResult
+  --- PASS: TestClientCannotChooseCommandResult (0.00s)
+  === RUN   TestRealCapabilityNamesMapToControls
+  --- PASS: TestRealCapabilityNamesMapToControls (0.00s)
+  === RUN   TestConcurrentCommandSubmitAndResultRead
+  --- PASS: TestConcurrentCommandSubmitAndResultRead (0.01s)
+  === RUN   TestCachedViewNeverShownAsFresh
+  --- PASS: TestCachedViewNeverShownAsFresh (0.00s)
+  === RUN   TestViewModelsDoNotExposeNodeID
+  --- PASS: TestViewModelsDoNotExposeNodeID (0.00s)
+  === RUN   TestSharedConnectionVocabularySource
+  --- PASS: TestSharedConnectionVocabularySource (0.00s)
+  === RUN   TestDictionaryExposesSharedVocabulary
+  --- PASS: TestDictionaryExposesSharedVocabulary (0.00s)
+  === RUN   TestOrdinaryViewCopyHasNoInternalTerms
+  --- PASS: TestOrdinaryViewCopyHasNoInternalTerms (0.00s)
+  === RUN   TestAddMachineHTTPAliasAndManualTarget
+  --- PASS: TestAddMachineHTTPAliasAndManualTarget (0.00s)
+  === RUN   TestAddMachineAliasFailureKeepsManualInput
+  --- PASS: TestAddMachineAliasFailureKeepsManualInput (0.00s)
+  === RUN   TestAddMachineViewsHaveNoInternalTermsOrProviderEntries
+  --- PASS: TestAddMachineViewsHaveNoInternalTermsOrProviderEntries (0.00s)
+  === RUN   TestPlanViewDigestBindsArtifactAndExistingVersion
+  --- PASS: TestPlanViewDigestBindsArtifactAndExistingVersion (0.00s)
+  === RUN   TestSystemSSHFlowResolvesAliasAndManualTarget
+  --- PASS: TestSystemSSHFlowResolvesAliasAndManualTarget (0.00s)
+  PASS
+  ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	4.589s
+  === RUN   TestEnrollmentTicketPersistentLifecycleBindingsReplayAndRevocation
+  --- PASS: TestEnrollmentTicketPersistentLifecycleBindingsReplayAndRevocation (0.13s)
+  === RUN   TestEnrollmentTicketSurvivesRestartAndConcurrentConsumptionIsAtomic
+  --- PASS: TestEnrollmentTicketSurvivesRestartAndConcurrentConsumptionIsAtomic (0.07s)
+  PASS
+  ok  	github.com/lemonade-app/lemonade/internal/control	3.331s
+  === RUN   TestProductionDesktopBootstrapSuccessPathAndPostCloseReachability
+  --- PASS: TestProductionDesktopBootstrapSuccessPathAndPostCloseReachability (8.57s)
+  === RUN   TestProductionDesktopBootstrapArtifactVerificationFailuresDoNoWrites
+  === RUN   TestProductionDesktopBootstrapArtifactVerificationFailuresDoNoWrites/bad_signature
+  === RUN   TestProductionDesktopBootstrapArtifactVerificationFailuresDoNoWrites/bad_checksum
+  --- PASS: TestProductionDesktopBootstrapArtifactVerificationFailuresDoNoWrites (1.64s)
+  === RUN   TestProductionDesktopBootstrapHostKeyChangedAbortsBeforeWrites
+  --- PASS: TestProductionDesktopBootstrapHostKeyChangedAbortsBeforeWrites (0.78s)
+  === RUN   TestProductionDesktopBootstrapServiceNotStartedRollsBackAndRevokesNode
+  --- PASS: TestProductionDesktopBootstrapServiceNotStartedRollsBackAndRevokesNode (5.48s)
+  === RUN   TestProductionDesktopBootstrapMissingReleaseConfigFailsBeforeServiceNotStarted
+  --- PASS: TestProductionDesktopBootstrapMissingReleaseConfigFailsBeforeServiceNotStarted (3.15s)
+  PASS
+  ok  	github.com/lemonade-app/lemonade/tests/e2e	27.005s
+  exit=0
+
+go test -race -count=1 ./...: exit=0 (see go-test-race.txt)
+
+go vet ./...: exit=0
+
+go build ./...: exit=0
+
+openspec validate ssh-node-bootstrap --strict: exit=0
+
+python3 scripts/openspec_gate.py --repo .: exit=0

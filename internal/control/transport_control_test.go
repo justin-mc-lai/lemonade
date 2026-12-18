@@ -417,8 +417,14 @@ func TestControlV1ToV2MigrationPreservesData(t *testing.T) {
 	if _, err := raw.Exec(`ALTER TABLE nodes DROP COLUMN endpoints_json`); err != nil {
 		t.Fatalf("drop column: %v", err)
 	}
-	if _, err := raw.Exec(`DELETE FROM schema_migrations WHERE version = 2`); err != nil {
-		t.Fatalf("delete migration row: %v", err)
+	if _, err := raw.Exec(`DROP TABLE enrollment_bootstrap_nodes`); err != nil {
+		t.Fatalf("drop enrollment_bootstrap_nodes: %v", err)
+	}
+	if _, err := raw.Exec(`DROP TABLE enrollment_tickets`); err != nil {
+		t.Fatalf("drop enrollment_tickets: %v", err)
+	}
+	if _, err := raw.Exec(`DELETE FROM schema_migrations WHERE version IN (2, 3)`); err != nil {
+		t.Fatalf("delete migration rows: %v", err)
 	}
 	if err := raw.Close(); err != nil {
 		t.Fatal(err)

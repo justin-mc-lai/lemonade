@@ -19,11 +19,15 @@ type App struct {
 	spaceID   string
 	signer    *Signer
 	assets    http.Handler
+	sshFlow   SSHFlow
 }
 
 func NewApp(builder *Builder, commander *CommandService, cache *Cache, spaceID string, signer *Signer, assets http.Handler) *App {
 	return &App{builder: builder, commander: commander, cache: cache, spaceID: spaceID, signer: signer, assets: assets}
 }
+
+// SetSSHFlow wires the add-machine flow used by the local API.
+func (a *App) SetSSHFlow(flow SSHFlow) { a.sshFlow = flow }
 
 func (a *App) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -32,6 +36,11 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /api/session-detail", a.sessionDetail)
 	mux.HandleFunc("POST /api/commands", a.commands)
 	mux.HandleFunc("GET /api/command-result", a.commandResult)
+	mux.HandleFunc("GET /api/add-machine", a.addMachineInitial)
+	mux.HandleFunc("POST /api/add-machine/target", a.addMachineTarget)
+	mux.HandleFunc("POST /api/add-machine/confirm", a.addMachineConfirm)
+	mux.HandleFunc("POST /api/add-machine/cancel", a.addMachineCancel)
+	mux.HandleFunc("GET /api/add-machine/diagnostics", a.addMachineDiagnostics)
 	mux.Handle("/", a.assets)
 	return mux
 }
@@ -174,4 +183,70 @@ func domainError(err error) (string, bool) {
 // Health is used by the launcher to wait for the local server.
 func (a *App) Health(w http.ResponseWriter, _ *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *App) sshFlowOrSystem() SSHFlow {
+	if a.sshFlow != nil {
+		return a.sshFlow
+	}
+	return &SystemSSHFlow{}
+}
+
+func (a *App) addMachineInitial(w http.ResponseWriter, r *http.Request) {
+	view, err := a.sshFlowOrSystem().Initial(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (a *App) addMachineTarget(w http.ResponseWriter, r *http.Request) {
+	var req SelectTargetRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+		return
+	}
+	if req.Alias == "" && req.Target == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+		return
+	}
+	view, err := a.sshFlowOrSystem().SelectTarget(r.Context(), req)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "internal"})
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (a *App) addMachineConfirm(w http.ResponseWriter, r *http.Request) {
+	var req ConfirmPlanRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_request"})
+		return
+	}
+	view, err := a.sshFlowOrSystem().ConfirmPlan(r.Context(), req)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "internal"})
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (a *App) addMachineCancel(w http.ResponseWriter, r *http.Request) {
+	view, err := a.sshFlowOrSystem().Cancel(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
+}
+
+func (a *App) addMachineDiagnostics(w http.ResponseWriter, r *http.Request) {
+	diag, err := a.sshFlowOrSystem().Diagnostics(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
+		return
+	}
+	writeJSON(w, http.StatusOK, diag)
 }

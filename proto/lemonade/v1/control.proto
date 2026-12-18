@@ -17,6 +17,9 @@ service ControlService {
   rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeResponse);
   rpc RevokeNode(RevokeNodeRequest) returns (RevokeNodeResponse);
   rpc UpdateNodeEndpoints(UpdateNodeEndpointsRequest) returns (UpdateNodeEndpointsResponse);
+  rpc IssueEnrollmentTicket(IssueEnrollmentTicketRequest) returns (IssueEnrollmentTicketResponse);
+  rpc HandoffEnrollmentTicket(HandoffEnrollmentTicketRequest) returns (HandoffEnrollmentTicketResponse);
+  rpc RevokeEnrollmentTicket(RevokeEnrollmentTicketRequest) returns (RevokeEnrollmentTicketResponse);
   rpc GetDirectorySnapshot(GetDirectorySnapshotRequest) returns (GetDirectorySnapshotResponse);
   rpc WatchDirectoryVersion(WatchDirectoryVersionRequest) returns (stream WatchDirectoryVersionResponse);
 }
@@ -163,6 +166,14 @@ message RegisterNodeRequest {
   int64 owner_issued_at = 12;
   int64 owner_expires_at = 13;
   bytes owner_signature = 14;
+  string ticket_id = 15;
+  string ticket_body = 16;
+  string ticket_bootstrap_id = 17;
+  string ticket_device_tag = 18;
+  string ticket_operator_tag = 19;
+  string ticket_target_region = 20;
+  string ticket_permission_ceiling = 21;
+  string ticket_requested_role = 22;
 }
 
 message RegisterNodeResponse {
@@ -173,6 +184,8 @@ message RegisterNodeResponse {
   uint64 auth_version = 5;
   uint64 directory_seq = 6;
   SignedDirectorySnapshot snapshot = 7;
+  bool replayed = 8;
+  string ticket_state = 9;
 }
 
 message RevokeNodeRequest {
@@ -237,4 +250,57 @@ message WatchDirectoryVersionResponse {
   bytes digest = 4;
   int64 issued_at = 5;
   int64 valid_until = 6;
+}
+
+message IssueEnrollmentTicketRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string bootstrap_id = 4;
+  string device_tag = 5;
+  string operator_tag = 6;
+  string target_region = 7;
+  string permission_ceiling = 8;
+  int64 issued_at = 9;
+  int64 expires_at = 10;
+  bytes signature = 11;
+}
+
+message IssueEnrollmentTicketResponse {
+  string ticket_id = 1;
+  string ticket_body = 2;
+  string state = 3;
+  int64 issued_at = 4;
+  int64 expires_at = 5;
+  bool reissued = 6;
+}
+
+message HandoffEnrollmentTicketRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string ticket_id = 4;
+  int64 issued_at = 5;
+  int64 expires_at = 6;
+  bytes signature = 7;
+}
+
+message HandoffEnrollmentTicketResponse {
+  string ticket_id = 1;
+  string state = 2;
+}
+
+message RevokeEnrollmentTicketRequest {
+  string space_id = 1;
+  string op_id = 2;
+  string device_id = 3;
+  string ticket_id = 4;
+  int64 issued_at = 5;
+  int64 expires_at = 6;
+  bytes signature = 7;
+}
+
+message RevokeEnrollmentTicketResponse {
+  string ticket_id = 1;
+  string state = 2;
 }

@@ -90,6 +90,27 @@ func EncodeRevokeNodePayload(nodeID string) []byte {
 	return b
 }
 
+func EncodeIssueEnrollmentTicketPayload(bootstrapID, deviceTag, operatorTag, targetRegion, permissionCeiling string) []byte {
+	b, _ := Encode(StructValue(
+		F(1, TextValue(bootstrapID)),
+		F(2, TextValue(deviceTag)),
+		F(3, TextValue(operatorTag)),
+		F(4, TextValue(targetRegion)),
+		F(5, TextValue(permissionCeiling)),
+	))
+	return b
+}
+
+func EncodeHandoffEnrollmentTicketPayload(ticketID string) []byte {
+	b, _ := Encode(StructValue(F(1, TextValue(ticketID))))
+	return b
+}
+
+func EncodeRevokeEnrollmentTicketPayload(ticketID string) []byte {
+	b, _ := Encode(StructValue(F(1, TextValue(ticketID))))
+	return b
+}
+
 func nodeRegistrationValue(spaceID, nodeID string, edPub, xPub []byte, name, nonce string, issuedAt, expiresAt int64) Value {
 	return StructValue(
 		F(1, TextValue(spaceID)),

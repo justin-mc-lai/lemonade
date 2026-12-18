@@ -47,6 +47,7 @@ func TestMain(m *testing.M) {
 	binDir = dir
 	for name, pkg := range map[string]string{
 		"lemonade-control": "./cmd/lemonade-control",
+		"lemonade-desktop": "./cmd/lemonade-desktop",
 		"lemonade-daemon":  "./cmd/lemonade-daemon",
 		"lemonade-relay":   "./cmd/lemonade-relay",
 		"lemonade":         "./cmd/lemonade",

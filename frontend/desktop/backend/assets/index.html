@@ -18,6 +18,23 @@
     </section>
     <section id="next-wrap" aria-label="下一步"><button id="next" class="primary" type="button">正在加载</button></section>
     <section id="nodes" aria-label="机器与会话"></section>
+    <section id="add-machine" aria-label="添加机器">
+      <h2>添加机器</h2>
+      <p id="add-progress" data-status="empty">正在加载</p>
+      <div id="add-target">
+        <label for="add-alias">选择本机已配置的机器</label>
+        <select id="add-alias"><option value="">手动输入</option></select>
+        <label for="add-manual">或输入 用户名@主机[:端口]</label>
+        <input id="add-manual" type="text" autocomplete="off" placeholder="用户名@主机[:端口]">
+      </div>
+      <div id="add-plan" hidden>
+        <h3>安装计划</h3>
+        <ul id="add-plan-list"></ul>
+      </div>
+      <div id="add-error" hidden></div>
+      <p id="add-risk" class="muted"></p>
+      <section id="add-next-wrap" aria-label="下一步"><button id="add-next" class="primary" type="button">正在加载</button></section>
+    </section>
     <section id="detail" aria-label="会话详情" hidden>
       <h2 id="detail-title">会话详情</h2>
       <button id="detail-close" type="button">返回工作台</button>
@@ -31,7 +48,7 @@
       <div id="session-controls"></div>
       <div id="approvals"></div>
     </section>
-    <details id="diagnostics"><summary>连接详情与诊断</summary><pre id="diag-body">暂无诊断信息</pre></details>
+    <details id="diagnostics"><summary>连接详情与诊断</summary><pre id="diag-body">暂无诊断信息</pre><div id="add-diag-wrap" hidden><h3>添加机器</h3><pre id="add-diag">暂无诊断信息</pre></div></details>
   </main>
   <script src="/app.js"></script>
 </body>

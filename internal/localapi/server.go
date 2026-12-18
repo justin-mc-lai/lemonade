@@ -31,6 +31,11 @@ func ToConnectError(err error) error {
 		domain.CodeRequestExpired, domain.CodeUnauthenticated, domain.CodeInvalidPayload,
 		domain.CodeCredentialExpired, domain.CodeSpaceMismatch, domain.CodeKeyMismatch:
 		code = connect.CodeUnauthenticated
+	case domain.CodeTicketReused, domain.CodeTicketExpired, domain.CodeTicketRevoked,
+		domain.CodeTicketSpaceMismatch, domain.CodeTicketDeviceMismatch, domain.CodeTicketOperatorMismatch,
+		domain.CodeTicketRegionMismatch, domain.CodePermissionCeilingExceeded, domain.CodeInsufficientRole,
+		domain.CodeNodeKeyMismatch:
+		code = connect.CodeFailedPrecondition
 	case domain.CodeMembershipNotActive, domain.CodeMembershipRevoked, domain.CodeRoleDenied,
 		domain.CodeNodeOutOfScope, domain.CodeForbidden:
 		code = connect.CodePermissionDenied

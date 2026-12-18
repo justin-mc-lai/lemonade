@@ -1,0 +1,32 @@
+ok  	github.com/lemonade-app/lemonade/adapters/claude	10.705s
+ok  	github.com/lemonade-app/lemonade/adapters/codex	11.372s
+ok  	github.com/lemonade-app/lemonade/adapters/opencode	11.927s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-control	[no test files]
+ok  	github.com/lemonade-app/lemonade/cmd/lemonade-daemon	5.021s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-desktop	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-relay	[no test files]
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	5.866s
+ok  	github.com/lemonade-app/lemonade/internal/adapter	6.270s
+ok  	github.com/lemonade-app/lemonade/internal/approval	7.467s
+ok  	github.com/lemonade-app/lemonade/internal/client	5.066s
+ok  	github.com/lemonade-app/lemonade/internal/command	7.472s
+ok  	github.com/lemonade-app/lemonade/internal/control	11.365s
+ok  	github.com/lemonade-app/lemonade/internal/discovery	6.392s
+ok  	github.com/lemonade-app/lemonade/internal/domain	6.263s
+ok  	github.com/lemonade-app/lemonade/internal/eventstore	6.541s
+ok  	github.com/lemonade-app/lemonade/internal/keystore	6.292s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	6.922s
+ok  	github.com/lemonade-app/lemonade/internal/localspace	6.553s
+ok  	github.com/lemonade-app/lemonade/internal/protocol	5.864s
+ok  	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1	5.659s
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/runtime	20.992s
+ok  	github.com/lemonade-app/lemonade/internal/sshbootstrap	5.890s
+ok  	github.com/lemonade-app/lemonade/internal/store	5.973s
+ok  	github.com/lemonade-app/lemonade/internal/transport	16.454s
+ok  	github.com/lemonade-app/lemonade/internal/workspace	11.850s
+ok  	github.com/lemonade-app/lemonade/tests/e2e	87.292s
+?   	github.com/lemonade-app/lemonade/tests/fakecli/claude	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/codex	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/opencode	[no test files]

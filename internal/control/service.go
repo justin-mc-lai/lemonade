@@ -24,14 +24,15 @@ const (
 )
 
 type Config struct {
-	DataDir        string
-	Clock          domain.Clock
-	Keys           keystore.KeyStore
-	InviteTTL      time.Duration
-	OfflineGrace   time.Duration
-	RenewalLead    time.Duration
-	ReadRequestTTL time.Duration
-	Logger         *slog.Logger
+	DataDir             string
+	Clock               domain.Clock
+	Keys                keystore.KeyStore
+	InviteTTL           time.Duration
+	EnrollmentTicketTTL time.Duration
+	OfflineGrace        time.Duration
+	RenewalLead         time.Duration
+	ReadRequestTTL      time.Duration
+	Logger              *slog.Logger
 }
 
 type Service struct {
@@ -53,6 +54,9 @@ func Open(cfg Config) (*Service, error) {
 	}
 	if cfg.InviteTTL <= 0 {
 		cfg.InviteTTL = 10 * time.Minute
+	}
+	if cfg.EnrollmentTicketTTL <= 0 {
+		cfg.EnrollmentTicketTTL = 10 * time.Minute
 	}
 	if cfg.OfflineGrace <= 0 {
 		cfg.OfflineGrace = 72 * time.Hour

@@ -95,3 +95,51 @@ export interface SessionDetailView {
   capabilities: string[];
   diagnostics?: Diagnostics;
 }
+
+// Add-machine flow view mirrors frontend/desktop/backend/ssh_bootstrap.go.
+export interface PlanView {
+  artifact_name: string;
+  artifact_version: string;
+  artifact_sha256: string;
+  artifact_platform: string;
+  artifact_arch: string;
+  signature_state: string;
+  existing_daemon_version: string;
+  os: string;
+  arch: string;
+  run_user: string;
+  sudo_required: boolean;
+  service_mode: string;
+  disk_ok: boolean;
+  network_paths: string[];
+  writes: string[];
+  service_changes: string[];
+  rollback: string;
+  uninstall: string;
+  plan_digest: string;
+}
+
+export interface ErrorView {
+  code: string;
+  title: string;
+  what_happened: string;
+  kept: string;
+  next_action: NextAction;
+}
+
+export interface AddMachineView {
+  step: string;
+  title: string;
+  machines: string[];
+  manual_input: boolean;
+  alias_list_error?: string;
+  plan?: PlanView;
+  status: StatusText;
+  progress: string;
+  risk: string;
+  next_action: NextAction;
+  error?: ErrorView;
+  decision_count: number;
+  new_concepts: number;
+  diagnostics?: Diagnostics;
+}

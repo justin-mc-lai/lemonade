@@ -2,11 +2,15 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -30,6 +34,7 @@ import (
 	"github.com/lemonade-app/lemonade/internal/localspace"
 	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
 	"github.com/lemonade-app/lemonade/internal/runtime"
+	"github.com/lemonade-app/lemonade/internal/sshbootstrap"
 	"github.com/lemonade-app/lemonade/internal/transport"
 )
 
@@ -51,7 +56,16 @@ type directListener struct {
 }
 
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "verify-manifest":
+			os.Exit(runVerifyManifest(os.Args[2:]))
+		case "node-proof":
+			os.Exit(runNodeProof(os.Args[2:]))
+		}
+	}
 	dataDir := flag.String("data-dir", "", "node data directory (created 0700)")
+	bootstrapConfig := flag.String("bootstrap-config", "", "optional bootstrap config JSON written by desktop provisioning")
 	socket := flag.String("socket", "", "local Unix socket path (default <data-dir>/node.sock)")
 	keysDir := flag.String("keys-dir", "", "node keys directory (default <data-dir>/keys)")
 	controlSocket := flag.String("control-socket", "", "control plane Unix socket path")
@@ -80,10 +94,64 @@ func main() {
 	flag.Var(&repoSourceList, "repo-source", "managed repo source as repo_id=/absolute/path (repeatable)")
 	flag.Var(&userCheckoutList, "user-checkout", "user main checkout path to reject (absolute, repeatable)")
 	flag.Parse()
+	if *bootstrapConfig != "" {
+		bc, err := loadBootstrapConfig(*bootstrapConfig)
+		if err != nil {
+			os.Exit(2)
+		}
+		if *dataDir == "" {
+			*dataDir = bc.DataDir
+		}
+		if *socket == "" {
+			*socket = bc.Socket
+		}
+		if *keysDir == "" {
+			*keysDir = bc.KeysDir
+		}
+		if *controlSocket == "" {
+			*controlSocket = bc.ControlSocket
+		}
+		if *spaceID == "" {
+			*spaceID = bc.SpaceID
+		}
+		if *nodeID == "" {
+			*nodeID = bc.NodeID
+		}
+		if *authorityKey == "" {
+			*authorityKey = bc.AuthorityPublicKey
+		}
+		if len(directList) == 0 {
+			directList = append(directList, bc.DirectListen...)
+		}
+		if len(tailscaleList) == 0 {
+			tailscaleList = append(tailscaleList, bc.TailscaleListen...)
+		}
+		if *relayURL == "" {
+			*relayURL = bc.RelayURL
+		}
+		if *relayCA == "" {
+			*relayCA = bc.RelayCA
+		}
+		if *relayTokenFile == "" {
+			*relayTokenFile = bc.RelayTokenFile
+		}
+		if *workspaceRoot == "" {
+			*workspaceRoot = bc.WorkspaceRoot
+		}
+	}
 	if *dataDir == "" || *controlSocket == "" || *spaceID == "" || *nodeID == "" || *authorityKey == "" {
 		os.Exit(2)
 	}
 	if len(directList)+len(tailscaleList) > domain.MaxEndpointHints {
+		os.Exit(2)
+	}
+	var err error
+	directList, err = resolveListenList(directList)
+	if err != nil {
+		os.Exit(2)
+	}
+	tailscaleList, err = resolveListenList(tailscaleList)
+	if err != nil {
 		os.Exit(2)
 	}
 	for _, addr := range append(append([]string(nil), directList...), tailscaleList...) {
@@ -158,6 +226,11 @@ func main() {
 	defer node.Close()
 	mux := http.NewServeMux()
 	mux.Handle(lemonadev1connect.NewNodeServiceHandler(localapi.NewNodeHandler(node)))
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	})
 
 	var listeners []directListener
 	var endpoints []domain.EndpointHint
@@ -362,4 +435,203 @@ func shouldPauseGlobal(err error) bool {
 		return false
 	}
 	return true
+}
+
+type bootstrapFileConfig struct {
+	DataDir            string   `json:"data_dir"`
+	Socket             string   `json:"socket"`
+	KeysDir            string   `json:"keys_dir"`
+	ControlSocket      string   `json:"control_socket"`
+	SpaceID            string   `json:"space_id"`
+	NodeID             string   `json:"node_id"`
+	AuthorityPublicKey string   `json:"authority_public_key"`
+	DirectListen       []string `json:"direct_listen"`
+	TailscaleListen    []string `json:"tailscale_listen"`
+	RelayURL           string   `json:"relay_url"`
+	RelayCA            string   `json:"relay_ca"`
+	RelayTokenFile     string   `json:"relay_token_file"`
+	WorkspaceRoot      string   `json:"workspace_root"`
+}
+
+func expandHomePath(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			if p == "~" {
+				return home
+			}
+			return filepath.Join(home, p[2:])
+		}
+	}
+	return p
+}
+
+func loadBootstrapConfig(path string) (bootstrapFileConfig, error) {
+	var cfg bootstrapFileConfig
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return cfg, err
+	}
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return cfg, err
+	}
+	cfg.DataDir = expandHomePath(cfg.DataDir)
+	cfg.Socket = expandHomePath(cfg.Socket)
+	cfg.KeysDir = expandHomePath(cfg.KeysDir)
+	cfg.ControlSocket = expandHomePath(cfg.ControlSocket)
+	cfg.RelayTokenFile = expandHomePath(cfg.RelayTokenFile)
+	cfg.RelayCA = expandHomePath(cfg.RelayCA)
+	cfg.WorkspaceRoot = expandHomePath(cfg.WorkspaceRoot)
+	return cfg, nil
+}
+
+// resolveListenList resolves port 0 on an explicit host to a concrete port so
+// the existing transport validation (which rejects port 0) remains intact.
+func resolveListenList(list []string) ([]string, error) {
+	out := make([]string, 0, len(list))
+	for _, addr := range list {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		if port == "0" {
+			ln, err := transport.ListenTCP(net.JoinHostPort(host, "0"))
+			if err != nil {
+				return nil, err
+			}
+			resolvedPort := ln.Addr().(*net.TCPAddr).Port
+			_ = ln.Close()
+			addr = net.JoinHostPort(host, strconv.Itoa(resolvedPort))
+		}
+		out = append(out, addr)
+	}
+	return out, nil
+}
+
+func runVerifyManifest(args []string) int {
+	fs := flag.NewFlagSet("verify-manifest", flag.ContinueOnError)
+	manifest := fs.String("manifest", "", "manifest JSON file")
+	signature := fs.String("signature-file", "", "raw Ed25519 signature file")
+	payload := fs.String("payload", "", "artifact payload file")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	if *manifest == "" || *signature == "" || *payload == "" {
+		return 1
+	}
+	if err := sshbootstrap.VerifySignedManifestFiles(*manifest, *signature, *payload); err != nil {
+		if ce, ok := err.(*sshbootstrap.CanonicalError); ok {
+			switch ce.Code {
+			case sshbootstrap.CodeArtifactChecksumMismatch:
+				fmt.Println(sshbootstrap.CodeArtifactChecksumMismatch)
+				return 11
+			default:
+				fmt.Println(sshbootstrap.CodeArtifactSignatureInvalid)
+				return 10
+			}
+		}
+		return 10
+	}
+	return 0
+}
+
+type nodeProofOutput struct {
+	NodeID        string `json:"node_id"`
+	Name          string `json:"name"`
+	Ed25519Public string `json:"ed25519_public"`
+	X25519Public  string `json:"x25519_public"`
+	Nonce         string `json:"nonce"`
+	IssuedAt      int64  `json:"issued_at"`
+	ExpiresAt     int64  `json:"expires_at"`
+	NodeSignature string `json:"node_signature"`
+}
+
+func existingNodeID(keysDir string) string {
+	entries, err := os.ReadDir(keysDir)
+	if err != nil {
+		return ""
+	}
+	found := ""
+	for _, e := range entries {
+		name := e.Name()
+		if !strings.HasSuffix(name, ".ed25519.key") {
+			continue
+		}
+		id := strings.TrimSuffix(name, ".ed25519.key")
+		if _, err := os.Stat(filepath.Join(keysDir, id+".x25519.key")); err != nil {
+			continue
+		}
+		if found != "" && found != id {
+			return ""
+		}
+		found = id
+	}
+	return found
+}
+
+func runNodeProof(args []string) int {
+	fs := flag.NewFlagSet("node-proof", flag.ContinueOnError)
+	keysDir := fs.String("keys-dir", "", "node keys directory")
+	spaceID := fs.String("space-id", "", "Space ID")
+	name := fs.String("name", "lemonade-node", "node display name")
+	ownerDeviceID := fs.String("owner-device-id", "", "owner device ID")
+	nodeID := fs.String("node-id", "", "existing node ID (optional)")
+	issuedAt := fs.Int64("issued-at", 0, "proof issued at unix ms (optional)")
+	expiresAt := fs.Int64("expires-at", 0, "proof expires at unix ms (optional)")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	if *keysDir == "" || *spaceID == "" || *ownerDeviceID == "" {
+		return 1
+	}
+	id := *nodeID
+	if id == "" {
+		id = existingNodeID(*keysDir)
+	}
+	if id == "" {
+		b := make([]byte, 12)
+		if _, err := rand.Read(b); err != nil {
+			return 1
+		}
+		id = "node_" + hex.EncodeToString(b)
+	}
+	ctx := context.Background()
+	ks, err := keystore.NewFileKeyStore(*keysDir)
+	if err != nil {
+		return 1
+	}
+	ident, err := client.LoadOrCreateIdentity(ctx, ks, id)
+	if err != nil {
+		return 1
+	}
+	now := time.Now()
+	issued := now.UnixMilli()
+	if *issuedAt > 0 {
+		issued = *issuedAt
+	}
+	expires := now.Add(10 * time.Minute).UnixMilli()
+	if *expiresAt > issued {
+		expires = *expiresAt
+	}
+	nonceBytes := make([]byte, 16)
+	if _, err := rand.Read(nonceBytes); err != nil {
+		return 1
+	}
+	nonce := hex.EncodeToString(nonceBytes)
+	sig, err := ident.SignNodeRegistration(*spaceID, id, ident.EdPub, ident.XPub, *name, nonce, issued, expires)
+	if err != nil {
+		return 1
+	}
+	out := nodeProofOutput{
+		NodeID: id, Name: *name,
+		Ed25519Public: base64.StdEncoding.EncodeToString(ident.EdPub),
+		X25519Public:  base64.StdEncoding.EncodeToString(ident.XPub),
+		Nonce:         nonce, IssuedAt: issued, ExpiresAt: expires,
+		NodeSignature: base64.StdEncoding.EncodeToString(sig),
+	}
+	enc, err := json.Marshal(out)
+	if err != nil {
+		return 1
+	}
+	fmt.Println(string(enc))
+	return 0
 }

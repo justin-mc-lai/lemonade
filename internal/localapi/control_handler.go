@@ -144,6 +144,10 @@ func (h *ControlHandler) RegisterNode(ctx context.Context, req *connect.Request[
 		NodeIssuedAt: m.GetNodeIssuedAt(), NodeExpiresAt: m.GetNodeExpiresAt(), NodeSignature: m.GetNodeSignature(),
 		OwnerOpID: m.GetOwnerOpId(), OwnerDeviceID: m.GetOwnerDeviceId(),
 		OwnerIssuedAt: m.GetOwnerIssuedAt(), OwnerExpiresAt: m.GetOwnerExpiresAt(), OwnerSignature: m.GetOwnerSignature(),
+		TicketID: m.GetTicketId(), TicketBody: m.GetTicketBody(), TicketBootstrapID: m.GetTicketBootstrapId(),
+		TicketDeviceTag: m.GetTicketDeviceTag(), TicketOperatorTag: m.GetTicketOperatorTag(),
+		TicketTargetRegion: m.GetTicketTargetRegion(), TicketPermissionCeiling: m.GetTicketPermissionCeiling(),
+		TicketRequestedRole: m.GetTicketRequestedRole(),
 	})
 	if err != nil {
 		return nil, ToConnectError(err)
@@ -152,6 +156,7 @@ func (h *ControlHandler) RegisterNode(ctx context.Context, req *connect.Request[
 		NodeId: res.NodeID, SpaceId: res.SpaceID, AuthorityPublicKey: res.AuthorityPublicKey,
 		AuthorityFingerprint: res.AuthorityFingerprint, AuthVersion: res.AuthVersion,
 		DirectorySeq: res.DirectorySeq, Snapshot: SignedSnapshotToProto(res.Snapshot),
+		Replayed: res.Replayed, TicketState: res.TicketState,
 	}), nil
 }
 
@@ -188,6 +193,47 @@ func (h *ControlHandler) UpdateNodeEndpoints(ctx context.Context, req *connect.R
 		DirectorySeq: res.DirectorySeq, AppliedDirectorySeq: res.AppliedDirectorySeq,
 		Replayed: res.Replayed, Snapshot: SignedSnapshotToProto(res.Snapshot),
 	}), nil
+}
+
+func (h *ControlHandler) IssueEnrollmentTicket(ctx context.Context, req *connect.Request[lemonadev1.IssueEnrollmentTicketRequest]) (*connect.Response[lemonadev1.IssueEnrollmentTicketResponse], error) {
+	m := req.Msg
+	res, err := h.svc.IssueEnrollmentTicket(ctx, control.IssueEnrollmentTicketRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(),
+		BootstrapID: m.GetBootstrapId(), DeviceTag: m.GetDeviceTag(), OperatorTag: m.GetOperatorTag(),
+		TargetRegion: m.GetTargetRegion(), PermissionCeiling: m.GetPermissionCeiling(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.IssueEnrollmentTicketResponse{
+		TicketId: res.TicketID, TicketBody: res.TicketBody, State: res.State,
+		IssuedAt: res.IssuedAt, ExpiresAt: res.ExpiresAt, Reissued: res.Reissued,
+	}), nil
+}
+
+func (h *ControlHandler) HandoffEnrollmentTicket(ctx context.Context, req *connect.Request[lemonadev1.HandoffEnrollmentTicketRequest]) (*connect.Response[lemonadev1.HandoffEnrollmentTicketResponse], error) {
+	m := req.Msg
+	res, err := h.svc.HandoffEnrollmentTicket(ctx, control.HandoffEnrollmentTicketRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(), TicketID: m.GetTicketId(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.HandoffEnrollmentTicketResponse{TicketId: res.TicketID, State: res.State}), nil
+}
+
+func (h *ControlHandler) RevokeEnrollmentTicket(ctx context.Context, req *connect.Request[lemonadev1.RevokeEnrollmentTicketRequest]) (*connect.Response[lemonadev1.RevokeEnrollmentTicketResponse], error) {
+	m := req.Msg
+	res, err := h.svc.RevokeEnrollmentTicket(ctx, control.RevokeEnrollmentTicketRequest{
+		SpaceID: m.GetSpaceId(), OpID: m.GetOpId(), DeviceID: m.GetDeviceId(), TicketID: m.GetTicketId(),
+		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(), Signature: m.GetSignature(),
+	})
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	return connect.NewResponse(&lemonadev1.RevokeEnrollmentTicketResponse{TicketId: res.TicketID, State: res.State}), nil
 }
 
 func (h *ControlHandler) GetDirectorySnapshot(ctx context.Context, req *connect.Request[lemonadev1.GetDirectorySnapshotRequest]) (*connect.Response[lemonadev1.GetDirectorySnapshotResponse], error) {

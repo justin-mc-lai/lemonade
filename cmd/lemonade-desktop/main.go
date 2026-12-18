@@ -18,6 +18,7 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,6 +31,7 @@ import (
 	"github.com/lemonade-app/lemonade/internal/localapi"
 	"github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect"
 	"github.com/lemonade-app/lemonade/internal/runtime"
+	"github.com/lemonade-app/lemonade/internal/sshbootstrap"
 	"net/http"
 )
 
@@ -46,6 +48,16 @@ type configFile struct {
 	RelayURL           string   `json:"relay_url,omitempty"`
 	RelayCAFile        string   `json:"relay_ca_file,omitempty"`
 	MDNS               bool     `json:"mdns,omitempty"`
+
+	ReleaseManifest   string   `json:"release_manifest,omitempty"`
+	RelayTokenFile    string   `json:"relay_token_file,omitempty"`
+	DirectListen      []string `json:"direct_listen,omitempty"`
+	NodeControlSocket string   `json:"node_control_socket,omitempty"`
+	TargetRegion      string   `json:"target_region,omitempty"`
+	OperatorTag       string   `json:"operator_tag,omitempty"`
+	PermissionCeiling string   `json:"permission_ceiling,omitempty"`
+	RequestedRole     string   `json:"requested_role,omitempty"`
+	NodeName          string   `json:"node_name,omitempty"`
 }
 
 func main() {
@@ -130,6 +142,13 @@ func runWorkbench(ctx context.Context, cfg configFile) {
 		Detail: adapter, Builder: builder, Signer: signer, NodeOf: commander.NodeForCommand,
 	})
 	app := backend.NewApp(builder, commander, cache, cfg.SpaceID, signer, backend.AssetHandler())
+	production, configErr := buildProductionFlow(cfg, identity, adapter.Control)
+	if production != nil {
+		defer production.Close()
+	}
+	app.SetSSHFlow(&backend.SystemSSHFlow{
+		Runner: sshbootstrap.ExecRunner{}, Production: production, ConfigErrCode: configErr,
+	})
 	log.Printf("desktop workbench ready")
 	addr := os.Getenv("LEMONADE_DESKTOP_ADDR")
 	if addr == "" {
@@ -138,6 +157,61 @@ func runWorkbench(ctx context.Context, cfg configFile) {
 	if err := backend.RunLocal(ctx, addr, app.Handler()); err != nil && ctx.Err() == nil {
 		log.Fatal(err)
 	}
+}
+
+func buildProductionFlow(cfg configFile, identity *client.Identity, ctrl *client.Control) (*sshbootstrap.ProductionFlow, string) {
+	if ctrl == nil || identity == nil {
+		return nil, sshbootstrap.CodeServiceNotStarted
+	}
+	releaseChannel := strings.TrimSpace(cfg.ReleaseManifest)
+	if releaseChannel == "" {
+		// Zero-config first launch still runs the real flow with the compiled-in
+		// trust anchor. The release channel is content, not a trust anchor.
+		releaseChannel = filepath.Join(cfg.DataDir, "release-channel.json")
+	}
+	authority := mustPub(cfg.AuthorityPublicKey)
+	if len(authority) != ed25519.PublicKeySize {
+		return nil, sshbootstrap.CodeNodeKeyMismatch
+	}
+	token := ""
+	if cfg.RelayTokenFile != "" {
+		raw, err := os.ReadFile(cfg.RelayTokenFile)
+		if err != nil {
+			return nil, sshbootstrap.CodeRuntimePathUnreachable
+		}
+		token = strings.TrimSpace(string(raw))
+	}
+	nodeControlSocket := cfg.NodeControlSocket
+	if nodeControlSocket == "" {
+		nodeControlSocket = cfg.ControlSocket
+	}
+	control := &sshbootstrap.ClientProductionControl{
+		Control: ctrl, Identity: identity, SpaceID: cfg.SpaceID, Clock: domain.RealClock{},
+	}
+	flow, err := sshbootstrap.NewProductionFlow(sshbootstrap.ProductionFlowConfig{
+		DataDir:            cfg.DataDir,
+		SpaceID:            cfg.SpaceID,
+		DeviceID:           cfg.DeviceID,
+		OperatorTag:        cfg.OperatorTag,
+		TargetRegion:       cfg.TargetRegion,
+		PermissionCeiling:  cfg.PermissionCeiling,
+		RequestedRole:      cfg.RequestedRole,
+		AuthorityPublicKey: authority,
+		DeviceIdentity:     identity,
+		Control:            control,
+		ReleaseSource:      &sshbootstrap.ChannelReleaseSource{ManifestPath: releaseChannel},
+		SSHConfigRunner:    sshbootstrap.ExecRunner{},
+		RelayURL:           cfg.RelayURL,
+		RelayToken:         token,
+		DirectListen:       cfg.DirectListen,
+		NodeControlSocket:  nodeControlSocket,
+		NodeName:           cfg.NodeName,
+		Clock:              domain.RealClock{},
+	})
+	if err != nil {
+		return nil, domain.CodeInvalidPayload
+	}
+	return flow, ""
 }
 
 func validateConfig(cfg *configFile, path string) error {

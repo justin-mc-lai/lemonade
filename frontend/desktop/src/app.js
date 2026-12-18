@@ -165,4 +165,118 @@
   $("detail-close").addEventListener("click",()=>{$("detail").hidden=true;activeSession=null;});
   $("next").addEventListener("click",()=>{load();});
   load();
+  loadAdd();
+  // ---- Add machine flow -------------------------------------------------
+  let addView=null;
+  let addBusy=false;
+  function planItems(p){
+    return [
+      ["安装版本",(p.artifact_name||"未知")+" "+(p.artifact_version||"")],
+      ["安装包校验值",p.artifact_sha256||"—"],
+      ["适用平台",(p.artifact_platform||"—")+" / "+(p.artifact_arch||"—")],
+      ["签名核验",p.signature_state||"—"],
+      ["已有版本",p.existing_daemon_version||"无"],
+      ["运行用户",p.run_user||"—"],
+      ["系统级服务",p.sudo_required?"需要单独确认":"不需要"],
+      ["服务方式",p.service_mode||"—"],
+      ["磁盘检查",p.disk_ok?"通过":"不足"],
+      ["将写入",(p.writes||[]).join("、")||"—"],
+      ["服务变更",(p.service_changes||[]).join("、")||"—"],
+      ["回滚方式",p.rollback||"—"],
+      ["卸载方式",p.uninstall||"—"]
+    ];
+  }
+  function renderAdd(v){
+    addView=v;
+    const progress=$("add-progress");
+    progress.dataset.status=v.status&&v.status.status?v.status.status:"empty";
+    progress.textContent=(v.status&&v.status.label?v.status.label+" · ":"")+(v.progress||"");
+    $("add-risk").textContent=v.risk||"";
+    const aliasErr=v.alias_list_error;
+    if(aliasErr){
+      $("add-progress").textContent="无法读取本机配置，可手工输入机器地址。";
+    }
+    const select=$("add-alias");
+    const current=select.value;
+    select.replaceChildren();
+    const manualOpt=document.createElement("option");manualOpt.value="";manualOpt.textContent="手动输入";select.appendChild(manualOpt);
+    (v.machines||[]).forEach(m=>{const o=document.createElement("option");o.value=m;o.textContent=m;select.appendChild(o);});
+    if(current)select.value=current;
+    const plan=$("add-plan");
+    if(v.plan){
+      plan.hidden=false;
+      const list=$("add-plan-list");list.replaceChildren();
+      planItems(v.plan).forEach(([k,val])=>{const li=document.createElement("li");li.textContent=k+"："+val;list.appendChild(li);});
+    }else{plan.hidden=true;}
+    const err=$("add-error");
+    if(v.error){
+      err.hidden=false;
+      err.replaceChildren();
+      const h=document.createElement("h3");h.textContent=v.error.title||"操作没有完成";err.appendChild(h);
+      const p=document.createElement("p");p.textContent=(v.error.what_happened||"")+" "+(v.error.kept||"");err.appendChild(p);
+    }else{err.hidden=true;err.replaceChildren();}
+    const next=$("add-next");
+    const action=v.next_action||{label:"下一步",enabled:false,kind:""};
+    next.textContent=action.label||"下一步";
+    next.disabled=!action.enabled||addBusy;
+    next.dataset.kind=action.kind||"";
+    if(v.step==="confirm_plan"){$("add-target").hidden=true;}else{$("add-target").hidden=false;}
+    if(v.step==="done"){$("add-target").hidden=true;}
+  }
+  async function loadAdd(){
+    try{
+      const r=await fetch("/api/add-machine",{cache:"no-store"});
+      if(!r.ok)throw new Error(String(r.status));
+      renderAdd(await r.json());
+    }catch(e){
+      renderAdd({step:"choose_target",machines:[],manual_input:true,status:{status:"offline",label:"连接中断"},progress:"暂时无法读取添加机器入口",risk:"没有写入任何机器",next_action:{label:"重试",kind:"retry",enabled:true}});
+    }
+  }
+  async function postAdd(path,payload){
+    addBusy=true;
+    const next=$("add-next");if(next)next.disabled=true;
+    try{
+      const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const data=await r.json();
+      addBusy=false;
+      renderAdd(data);
+      if(data.step==="confirm_plan"||data.error)loadAddDiagnostics();
+    }catch(e){
+      addBusy=false;
+      renderAdd({step:"choose_target",machines:[],manual_input:true,status:{status:"failure",label:"未完成"},progress:"操作没有完成",risk:"已保留原有机器",next_action:{label:"重试",kind:"retry",enabled:true}});
+    }
+  }
+  function addNext(){
+    if(!addView||addBusy)return;
+    const action=addView.next_action||{};
+    if(action.kind==="confirm_plan"){
+      postAdd("/api/add-machine/confirm",{plan_digest:(addView.plan||{}).plan_digest||""});
+      return;
+    }
+    if(action.kind==="choose_target"||action.kind==="retry"){
+      const alias=$("add-alias").value;
+      const manual=$("add-manual").value.trim();
+      if(alias){postAdd("/api/add-machine/target",{alias:alias});}
+      else if(manual){postAdd("/api/add-machine/target",{target:manual});}
+      else{const err=$("add-error");err.hidden=false;err.replaceChildren();const p=document.createElement("p");p.textContent="请选择一台机器，或输入机器地址。";err.appendChild(p);}
+      return;
+    }
+    if(action.kind==="view_diagnostics"){$("diagnostics").open=true;loadAddDiagnostics();return;}
+    if(action.kind==="open_terminal"){$("add-progress").textContent="请在本机终端按系统提示处理，然后重试。";return;}
+    if(action.kind==="adopt_existing"){$("add-progress").textContent="将采用已有机器继续。";return;}
+    if(action.kind==="retry_health"){postAdd("/api/add-machine/confirm",{plan_digest:(addView.plan||{}).plan_digest||""});return;}
+  }
+  async function loadAddDiagnostics(){
+    try{
+      const r=await fetch("/api/add-machine/diagnostics",{cache:"no-store"});
+      if(!r.ok)return;
+      const d=await r.json();
+      const parts=[d.connection_path,d.protocol_status,d.reason_code,d.key_fingerprint].filter(Boolean);
+      $("add-diag-wrap").hidden=false;
+      $("add-diag").textContent=parts.join(" · ")||"暂无诊断信息";
+    }catch(e){/* diagnostics stay collapsed and empty */}
+  }
+  $("add-next").addEventListener("click",addNext);
+  $("diagnostics").addEventListener("toggle",()=>{if($("diagnostics").open)loadAddDiagnostics();});
+
 })();
