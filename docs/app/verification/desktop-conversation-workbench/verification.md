@@ -148,6 +148,8 @@ GOPROXY=off go build -tags production -o /tmp/lemonade-desktop-dcw-prod ./cmd/le
 
 真实差异记录：`codex login status` 返回 `Not logged in`（EXIT=1），但桌面后端通过 `LEMONADE_DESKTOP_CODEX_BIN=$(command -v codex)` 探测到 codex `availability=available`、100 个模型，且真实 `start_session` 成功。验收同时保留 CLI 原文与真实 API 结果，不隐瞒该差异，也未绕过或修改本机 Codex 配置。
 
+对第 4 节阻塞判据的偏离说明：第 4 节原定 `codex login status` 非 0 即判定阻塞，但同一判据也要求 `/api/workbench` 中 `codex.availability=needs_auth` 或 `unavailable` 才触发阻塞。本次真实探测结果为 `availability=available`，且 `start_session` 权威结果为 `success`，因此按第 3 节“探测可用则继续”分支执行真实受管闭环，并在本节如实记录 CLI 原文与 API 结果的差异，未伪造登录状态或绕过 CLI。若需要严格按 `codex login status` 判定阻塞，请用户在本机 Codex CLI 完成登录后复核。
+
 ### 2. 真实本地 Space 与节点 daemon（`evidence/desktop-web.log`、`evidence/api-*.json`）
 
 - 启动方式：`/tmp/lemonade-desktop-dcw -web`，`LEMONADE_DESKTOP_HOME=/tmp/lemonade-dcw-accept`（零账号自举本地 Space、设备身份、内嵌控制面与节点 daemon），`LEMONADE_DESKTOP_ADDR=127.0.0.1:47840`，环境变量指向本机 `claude`/`opencode`/`codex`。
@@ -205,7 +207,7 @@ node scripts/desktop-workbench-browser-check.mjs --base http://127.0.0.1:47840 \
 | vet | `go vet ./...` | 无输出，`VET_EXIT=0`（`evidence/go-vet.txt`） | 0 |
 | 离线构建 | `GOPROXY=off go build ./...` | `GO_BUILD_EXIT=0`，19 条既有 ld warning（`evidence/go-build.txt`） | 0 |
 | 模块校验 | `go mod verify` | `all modules verified`，`MOD_VERIFY_EXIT=0`（`evidence/go-mod-verify.txt`） | 0 |
-| Wails 生产构建 | `GOPROXY=off go build -tags production -o /tmp/lemonade-desktop-dcw-prod ./cmd/lemonade-desktop` | `WAILS_PROD_BUILD_EXIT=0`，产物 35,981,586 bytes（`evidence/wails-production-build.txt`） | 0 |
+| Wails 生产构建 | `GOPROXY=off go build -tags production -o /tmp/lemonade-desktop-dcw-prod ./cmd/lemonade-desktop` | `WAILS_PROD_BUILD_EXIT=0`；`ls -l` 真实产物 35,981,586 bytes（`evidence/wails-production-build.txt`） | 0 |
 | 既有 e2e | `go test -count=1 ./tests/e2e/...` | `ok github.com/lemonade-app/lemonade/tests/e2e 198.265s`，`E2E_EXIT=0`（`evidence/e2e.txt`） | 0 |
 
 e2e 修复记录：首次全量 `go test ./...` 中 4 个 `tests/e2e` 用例失败（桌面添加机器诊断 `ProtocolStatus`/`ConnectionPath` 被映射为中文，而 e2e 断言原始 `sshbootstrap` 状态）。修复为 Go 后端保留原始 state/PathKind，中文映射放到 `app.js` 的 `connectionStatusText`/`connectionPathText`，且 UI 不显示原始 code。修复后 `go test ./tests/e2e/...` 真实通过（`ok github.com/lemonade-app/lemonade/tests/e2e 183.103s`，EXIT=0），最终工作树再次以 `-count=1` 复跑得到 `198.265s`、`E2E_EXIT=0`。
