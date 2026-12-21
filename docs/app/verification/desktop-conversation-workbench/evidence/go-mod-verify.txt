@@ -1,0 +1,2 @@
+all modules verified
+MOD_VERIFY_EXIT=0

@@ -1,0 +1,37 @@
+$ claude --version
+2.1.339 (Claude Code)
+EXIT=0
+$ claude agents --json --all
+[
+  {
+    "pid": 6905,
+    "cwd": "/Users/hainagou-laikunqi/Developer/personal/lemonade",
+    "kind": "interactive",
+    "startedAt": 1797818289755,
+    "sessionId": "d1215b92-0d65-4823-94fa-23b5479ebace",
+    "name": "lemonade-7d",
+    "status": "busy"
+  },
+  {
+    "pid": 45003,
+    "cwd": "/Users/hainagou-laikunqi/multica_workspaces_desktop-api.multica.ai/hainago-d5c049344283/task-c000f178b907/workdir",
+    "kind": "interactive",
+    "startedAt": 1797849006033,
+    "sessionId": "e89cddb1-31cf-47bc-8f7f-8e3e63ac95b9",
+    "name": "workdir-bc",
+    "status": "idle"
+  }
+]
+EXIT=0
+$ opencode --version
+opencode v2.4.3
+EXIT=0
+$ opencode --standalone session list --format json --max-count 100
+[]
+EXIT=0
+$ codex --version
+codex-cli 0.178.0
+EXIT=0
+$ codex login status
+Not logged in
+EXIT=1

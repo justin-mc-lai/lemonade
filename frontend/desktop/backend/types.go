@@ -75,19 +75,29 @@ type NextAction struct {
 	ReasonCode string `json:"reason_code,omitempty"`
 }
 
+// SessionNotice explains that one Agent's observed sessions could not be read.
+// It never carries a raw reason code.
+type SessionNotice struct {
+	Agent string `json:"agent"`
+	Text  string `json:"text"`
+}
+
 // WorkbenchView is the read-only first screen. Model keys and secrets never
 // enter this type.
 type WorkbenchView struct {
-	GeneratedAt    string      `json:"generated_at"`
-	Freshness      Status      `json:"freshness"`
-	LastObservedAt string      `json:"last_observed_at,omitempty"`
-	Goal           string      `json:"goal"`
-	Progress       string      `json:"progress"`
-	Risk           string      `json:"risk"`
-	NextAction     NextAction  `json:"next_action"`
-	Nodes          []NodeView  `json:"nodes"`
-	Status         StatusText  `json:"status"`
-	Diagnostics    Diagnostics `json:"diagnostics,omitempty"`
+	GeneratedAt    string          `json:"generated_at"`
+	Freshness      Status          `json:"freshness"`
+	LastObservedAt string          `json:"last_observed_at,omitempty"`
+	Goal           string          `json:"goal"`
+	Progress       string          `json:"progress"`
+	Risk           string          `json:"risk"`
+	NextAction     NextAction      `json:"next_action"`
+	Nodes          []NodeView      `json:"nodes"`
+	Status         StatusText      `json:"status"`
+	SessionNotices []SessionNotice `json:"session_notices"`
+	ScheduleState  Status          `json:"schedule_state,omitempty"`
+	ScheduleNote   string          `json:"schedule_note,omitempty"`
+	Diagnostics    Diagnostics     `json:"diagnostics,omitempty"`
 }
 
 // NodeView is a machine in the current Space.
@@ -98,43 +108,91 @@ type NodeView struct {
 	Reachable   bool          `json:"reachable"`
 	Agents      []AgentView   `json:"agents"`
 	Sessions    []SessionView `json:"sessions"`
+	NodeID      string        `json:"-"`
+}
+
+// ModelOption is one real model ID reported by the node probe. ID is the value
+// passed back to the adapter; DisplayName is display-only.
+type ModelOption struct {
+	ID          string `json:"id"`
+	DisplayName string `json:"display_name"`
+	IsDefault   bool   `json:"is_default"`
 }
 
 // AgentView lists what a machine reports. ModelLabels are labels only.
 type AgentView struct {
-	Name              string   `json:"name"`
-	Available         bool     `json:"available"`
-	Status            Status   `json:"status"`
-	ModelLabels       []string `json:"model_labels"`
-	Capabilities      []string `json:"capabilities"`
-	UnavailableReason string   `json:"unavailable_reason,omitempty"`
+	Name              string        `json:"name"`
+	Version           string        `json:"version,omitempty"`
+	Installed         bool          `json:"installed"`
+	Available         bool          `json:"available"`
+	Availability      string        `json:"availability,omitempty"`
+	Status            Status        `json:"status"`
+	ModelLabels       []string      `json:"model_labels"`
+	Models            []ModelOption `json:"models"`
+	ModelSelection    string        `json:"model_selection,omitempty"`
+	Capabilities      []string      `json:"capabilities"`
+	Restrictions      []string      `json:"restrictions,omitempty"`
+	UnavailableReason string        `json:"unavailable_reason,omitempty"`
 }
 
 // SessionView describes a session without raw paths or terminal content.
 type SessionView struct {
-	SessionID       string   `json:"session_id"`
-	Adapter         string   `json:"adapter"`
-	ModelLabel      string   `json:"model_label"`
-	State           string   `json:"state"`
-	Capabilities    []string `json:"capabilities"`
-	IsObserved      bool     `json:"is_observed"`
-	Summary         string   `json:"summary"`
-	NodeID          string   `json:"-"`
-	UpdatedAt       string   `json:"updated_at"`
-	CapabilityNotes []string `json:"capability_notes,omitempty"`
+	SessionID        string   `json:"session_id"`
+	DetailKey        string   `json:"detail_key,omitempty"`
+	Adapter          string   `json:"adapter"`
+	ModelLabel       string   `json:"model_label"`
+	State            string   `json:"state"`
+	Capabilities     []string `json:"capabilities"`
+	IsObserved       bool     `json:"is_observed"`
+	ReadOnly         bool     `json:"read_only"`
+	Title            string   `json:"title"`
+	Summary          string   `json:"summary"`
+	EventCount       int      `json:"event_count"`
+	RestoreSupported bool     `json:"restore_supported"`
+	NodeID           string   `json:"-"`
+	UpdatedAt        string   `json:"updated_at"`
+	CapabilityNotes  []string `json:"capability_notes,omitempty"`
 }
 
 // SessionDetailView is loaded on demand for one session.
 type SessionDetailView struct {
-	Session        SessionView    `json:"session"`
-	Terminal       TerminalView   `json:"terminal"`
-	FileTree       []FileEntry    `json:"file_tree"`
-	FileTreeStatus Status         `json:"file_tree_status,omitempty"`
-	FileTreeNote   string         `json:"file_tree_note,omitempty"`
-	DiffPreview    DiffPreview    `json:"diff_preview"`
-	Approvals      []ApprovalView `json:"approvals"`
-	Capabilities   []string       `json:"capabilities"`
-	Diagnostics    Diagnostics    `json:"diagnostics,omitempty"`
+	Session         SessionView          `json:"session"`
+	Terminal        TerminalView         `json:"terminal"`
+	FileTree        []FileEntry          `json:"file_tree"`
+	FileTreeStatus  Status               `json:"file_tree_status,omitempty"`
+	FileTreeNote    string               `json:"file_tree_note,omitempty"`
+	DiffPreview     DiffPreview          `json:"diff_preview"`
+	Approvals       []ApprovalView       `json:"approvals"`
+	Capabilities    []string             `json:"capabilities"`
+	ObservedSession *ObservedSessionMeta `json:"observed_session,omitempty"`
+	ObservedEvents  []ObservedEventView  `json:"observed_events"`
+	DetailStatus    Status               `json:"detail_status,omitempty"`
+	DetailNote      string               `json:"detail_note,omitempty"`
+	NextAction      *NextAction          `json:"next_action,omitempty"`
+	Diagnostics     Diagnostics          `json:"diagnostics,omitempty"`
+}
+
+// ObservedSessionMeta is the safe metadata of an observed native session.
+type ObservedSessionMeta struct {
+	Title            string `json:"title"`
+	Summary          string `json:"summary,omitempty"`
+	Model            string `json:"model"`
+	UpdatedAt        string `json:"updated_at"`
+	EventCount       int    `json:"event_count"`
+	ReadOnly         bool   `json:"read_only"`
+	RestoreSupported bool   `json:"restore_supported"`
+}
+
+// ObservedEventView is one normalized event from an observed native session.
+type ObservedEventView struct {
+	Seq            uint64 `json:"seq"`
+	Kind           string `json:"kind"`
+	Role           string `json:"role"`
+	Text           string `json:"text"`
+	ToolName       string `json:"tool_name,omitempty"`
+	ApprovalStatus string `json:"approval_status,omitempty"`
+	OccurredAt     string `json:"occurred_at,omitempty"`
+	Cursor         string `json:"cursor,omitempty"`
 }
 
 // TerminalView holds a bounded page of redacted terminal lines. Status is
@@ -180,12 +238,14 @@ type ApprovalView struct {
 // Diagnostics is collapsed by default and redacted. It carries internal
 // vocabulary by design and must never contain keys or raw credentials.
 type Diagnostics struct {
-	ConnectionPath  string `json:"connection_path,omitempty"`
-	EndpointHint    string `json:"endpoint_hint,omitempty"`
-	KeyFingerprint  string `json:"key_fingerprint,omitempty"`
-	ProtocolStatus  string `json:"protocol_status,omitempty"`
-	ReasonCode      string `json:"reason_code,omitempty"`
-	WorktreeSummary string `json:"worktree_summary,omitempty"`
+	ConnectionPath   string `json:"connection_path,omitempty"`
+	EndpointHint     string `json:"endpoint_hint,omitempty"`
+	KeyFingerprint   string `json:"key_fingerprint,omitempty"`
+	ProtocolStatus   string `json:"protocol_status,omitempty"`
+	ReasonCode       string `json:"reason_code,omitempty"`
+	ReasonNote       string `json:"reason_note,omitempty"`
+	WorkspaceSummary string `json:"workspace_summary,omitempty"`
+	WorktreeSummary  string `json:"worktree_summary,omitempty"`
 }
 
 func unixMilli(t time.Time) string {

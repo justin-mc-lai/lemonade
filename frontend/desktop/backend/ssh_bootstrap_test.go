@@ -39,7 +39,7 @@ func (s *stubSSHFlow) ConfirmPlan(_ context.Context, req ConfirmPlanRequest) (Ad
 	s.mu.Unlock()
 	return s.confirmed, nil
 }
-func (s *stubSSHFlow) Cancel(context.Context) (AddMachineView, error) { return s.initial, nil }
+func (s *stubSSHFlow) Cancel(context.Context) (AddMachineView, error)   { return s.initial, nil }
 func (s *stubSSHFlow) Diagnostics(context.Context) (Diagnostics, error) { return s.diag, nil }
 
 func newTestAppWithFlow(flow SSHFlow) *App {

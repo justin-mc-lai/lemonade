@@ -1,7 +1,8 @@
 // Command lemonade-desktop starts the local workbench UI and JSON API.
-// Wails 3.1 is unavailable offline in this environment; the launcher serves
-// the bounded local HTML fallback through the same view models and API that a
-// Wails/WebView shell would bind.
+// The default launch opens a native Wails 3.1 window backed by the system
+// WebView. Passing -web (or setting LEMONADE_DESKTOP_ADDR /
+// LEMONADE_DESKTOP_WEB=1) runs the same handler as a bounded local HTTP
+// fallback for headless development and automated tests.
 package main
 
 import (
@@ -81,6 +82,7 @@ type repoSourceConfig struct {
 
 func main() {
 	configPath := flag.String("config", "", "desktop config JSON (optional on first launch)")
+	webMode := flag.Bool("web", false, "serve the local HTTP fallback instead of opening the Wails WebView window")
 	flag.Parse()
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -110,10 +112,10 @@ func main() {
 		defer func() { _ = embeddedControl.Close() }()
 	}
 
-	runWorkbench(ctx, cfg, embeddedControl)
+	runWorkbench(ctx, cfg, embeddedControl, *webMode)
 }
 
-func runWorkbench(ctx context.Context, cfg configFile, embeddedControl *control.Service) {
+func runWorkbench(ctx context.Context, cfg configFile, embeddedControl *control.Service, forceWeb bool) {
 	keysDir := cfg.DeviceKeysDir
 	if keysDir == "" {
 		keysDir = filepath.Join(cfg.DataDir, "keys")
@@ -181,12 +183,20 @@ func runWorkbench(ctx context.Context, cfg configFile, embeddedControl *control.
 	app.SetSSHFlow(&backend.SystemSSHFlow{
 		Runner: sshbootstrap.ExecRunner{}, Production: production, ConfigErrCode: configErr,
 	})
-	log.Printf("desktop workbench ready")
-	addr := os.Getenv("LEMONADE_DESKTOP_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:0"
+	webMode := forceWeb || os.Getenv("LEMONADE_DESKTOP_WEB") == "1" || os.Getenv("LEMONADE_DESKTOP_ADDR") != ""
+	if webMode {
+		addr := os.Getenv("LEMONADE_DESKTOP_ADDR")
+		if addr == "" {
+			addr = "127.0.0.1:0"
+		}
+		log.Printf("desktop workbench ready (web fallback)")
+		if err := backend.RunLocal(ctx, addr, app.Handler()); err != nil && ctx.Err() == nil {
+			log.Fatal(err)
+		}
+		return
 	}
-	if err := backend.RunLocal(ctx, addr, app.Handler()); err != nil && ctx.Err() == nil {
+	log.Printf("desktop workbench ready (wails webview)")
+	if err := runWailsShell(app.Handler()); err != nil {
 		log.Fatal(err)
 	}
 }

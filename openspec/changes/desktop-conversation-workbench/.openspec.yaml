@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-21
+goal: 将已选定的方案 B（对话中心）桌面 UI 原型落成正式 OpenSpec 需求并完整实现：在 Wails 3.1 + 系统 WebView 壳内以真实桌面后端、节点 daemon 和本机 Agent CLI 数据驱动对话主线、工单摘要/详情、会话列表/详情、Agent 能力差异与模式/权限可视化、定时任务真实不可用状态、已有会话导入与审批/下一步；真实读取 Claude Code / OpenCode / Codex 已有会话并展示只读详情，真实以 Codex app-server 受管会话接入控制与审批闭环，只读适配器不得伪造可写或模式切换；不接 Provider、不读取密钥、不伪造成功或人工批准。

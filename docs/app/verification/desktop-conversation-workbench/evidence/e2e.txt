@@ -1,0 +1,2 @@
+ok  	github.com/lemonade-app/lemonade/tests/e2e	198.265s
+E2E_EXIT=0

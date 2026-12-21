@@ -19,30 +19,36 @@ func BuildSessionDetail(s SessionView, terminal []TerminalLine, files []FileEntr
 				controls = appendUnique(controls, "pause")
 			case "session.resume", "resume":
 				controls = appendUnique(controls, "resume")
+			case "session.stop", "stop":
+				controls = appendUnique(controls, "stop")
+			case "session.interrupt", "interrupt":
+				controls = appendUnique(controls, "interrupt")
 			case "approval.intercept", "approval.resolve", "resolve_approval":
 				controls = appendUnique(controls, "resolve_approval")
 			}
 		}
 	}
 	if s.IsObserved {
-		if diff.Status == "" {
-			diff.Status = StatusUnsupported
-			diff.Hunks = nil
-		}
+		diff.Status = StatusUnsupported
+		diff.Hunks = nil
+		controls = []string{}
 	}
 	if len(controls) == 0 && !s.IsObserved {
 		s.CapabilityNotes = append(s.CapabilityNotes, "当前会话没有可用操作")
 	}
-	tv := TerminalView{Lines: append([]TerminalLine(nil), terminal...)}
+	tv := TerminalView{Lines: append([]TerminalLine{}, terminal...)}
+	filesOut := append([]FileEntry{}, files...)
+	approvalsOut := append([]ApprovalView{}, approvals...)
 	return SessionDetailView{
 		Session:        s,
 		Terminal:       tv,
-		FileTree:       append([]FileEntry(nil), files...),
+		FileTree:       filesOut,
 		FileTreeStatus: StatusUnsupported,
 		FileTreeNote:   "暂不支持浏览文件树",
 		DiffPreview:    diff,
-		Approvals:      append([]ApprovalView(nil), approvals...),
+		Approvals:      approvalsOut,
 		Capabilities:   controls,
+		ObservedEvents: []ObservedEventView{},
 		Diagnostics:    diagnostics,
 	}
 }

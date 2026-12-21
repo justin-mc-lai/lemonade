@@ -35,6 +35,7 @@
 | 9 | mobile-companion | C9 | relay-and-path-fallback, agent-adapters-and-existing-sessions, local-space-and-lan-discovery, ticket-delivery | M2 交付闭环 | 移动端扫码一次配对后查看同一 Space 全部已授权节点与工单。同一局域网优先直连，受限或外网经 Tailscale/中继。审批未收到节点确认时不显示已批准。推送不含会话正文，不保存也不录入模型密钥。 | verified |
 | 10 | superbot-goal-intake | C7 | desktop-workbench, ticket-delivery, mobile-companion | M3 目标入口 | 用户可以说出目标，SuperBot 生成目标工单、完成标准、WorkspaceSpec 和里程碑草案。确认后可创建工单、启动或替换会话、汇报进度和发出提醒。SuperBot 只从节点已装 Agent 及其已配置模型中选择；不直接调用 Provider API，不提供密钥配置；无可用组合时暂停并提示下一步，不编造进度。所有动作带授权与审计。 | verified |
 | 11 | superbot-delegated-supervision | C7 | superbot-goal-intake | M4 项目负责人 | 在用户授予的仓库、节点、预算和期限内，SuperBot 可主动重试、更换 Agent、创建新 Attempt 和调整拆分。范围变化、超限和风险动作升级给用户。Case 记录持续保存，最终交付仍需人工或明确策略确认。 | planned |
+| 12 | desktop-conversation-workbench | C8 | desktop-workbench, agent-adapters-and-existing-sessions, ticket-delivery, superbot-goal-intake | M3 目标入口 | 方案 B 深色对话中心成为生产默认界面，真实展示 Claude Code、OpenCode、Codex 探测状态、能力差异、已有会话只读详情与工单目录/五类证据/待审批/下一步；Codex 受管会话经真实 app-server 启动、发送、审批、暂停/恢复/停止/中断，受管启动与导入由节点分配隔离目录，导入仅对 `restore_supported=true` 生效；Claude/OpenCode 只读模式与定时任务如实标注未接入；主界面不暴露协议、租约、worktree、内部 ID 或 Provider/密钥。UX 验收：主流程 ≤3 用户步骤（审批/暂停 ≤2 步）、新概念 ≤3 个且首屏一次性解释、异常路径一键下一步、0 账号、0 Provider/API Key 入口；高风险动作二次确认说明影响、后果与撤销性。 | approved |
 
 ## 极简体验与界面风格验收门槛（适用于所有 change）
 

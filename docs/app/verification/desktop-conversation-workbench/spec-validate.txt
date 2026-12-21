@@ -1,0 +1,2 @@
+Change 'desktop-conversation-workbench' is valid
+EXIT=0

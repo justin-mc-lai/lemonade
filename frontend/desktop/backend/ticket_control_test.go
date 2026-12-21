@@ -27,6 +27,9 @@ type fakeTicketControl struct {
 	// readTargets records the actual target ID for each signed read so tests can
 	// prove the reader used the bundle reference, not the ticket ID.
 	readTargets map[string][]string
+	attempts    []string
+	// attemptShapes overrides the default attempt read payload per attempt id.
+	attemptShapes map[string]domain.AttemptShape
 }
 
 func (f *fakeTicketControl) ReadTicket(_ context.Context, _ *client.Identity, _ string, kind, targetID string, _, _ int64) ([]byte, error) {
@@ -42,6 +45,24 @@ func (f *fakeTicketControl) ReadTicket(_ context.Context, _ *client.Identity, _ 
 		return json.Marshal(f.ticket)
 	case domain.ReadRequestKindEvidence:
 		return json.Marshal(f.bundle)
+	case domain.ReadRequestKindTicketList:
+		tickets := []map[string]any{}
+		if f.ticket.TicketID != "" {
+			attemptIDs := f.attempts
+			if attemptIDs == nil {
+				attemptIDs = []string{}
+			}
+			tickets = append(tickets, map[string]any{"ticket_id": f.ticket.TicketID, "attempt_ids": attemptIDs})
+		}
+		return json.Marshal(map[string]any{"tickets": tickets})
+	case domain.ReadRequestKindAttempt:
+		if shape, ok := f.attemptShapes[targetID]; ok {
+			return json.Marshal(shape)
+		}
+		if f.ticket.TicketID == "" {
+			return nil, domain.Err(domain.CodeTicketNotFound)
+		}
+		return json.Marshal(domain.AttemptShape{AttemptID: targetID, TicketID: f.ticket.TicketID})
 	default:
 		return nil, domain.Err(domain.CodeNotFound)
 	}
@@ -284,7 +305,7 @@ func (f *fakeTicketControl) SubmitEvidenceBundle(ctx context.Context, identity *
 	now := time.Now()
 	return f.SubmitTicketCommand(ctx, identity, client.TicketCommandInput{
 		CommandID: domain.NewID("cmd"), Type: domain.CommandTypeEvidenceIngest, SpaceID: spaceID,
-		Payload: domain.TicketCommandPayload{Bundle: &bundle},
+		Payload:  domain.TicketCommandPayload{Bundle: &bundle},
 		IssuedAt: now.UnixMilli(), ExpiresAt: now.Add(5 * time.Minute).UnixMilli(),
 		SignerKind: domain.SignerKindNode,
 	})
@@ -294,7 +315,7 @@ func (f *fakeTicketControl) SubmitDelivery(ctx context.Context, identity *client
 	now := time.Now()
 	return f.SubmitTicketCommand(ctx, identity, client.TicketCommandInput{
 		CommandID: domain.NewID("cmd"), Type: domain.CommandTypeDeliverySubmit, SpaceID: spaceID,
-		Payload: domain.TicketCommandPayload{TicketID: ticketID, BundleID: bundleID},
+		Payload:  domain.TicketCommandPayload{TicketID: ticketID, BundleID: bundleID},
 		IssuedAt: now.UnixMilli(), ExpiresAt: now.Add(5 * time.Minute).UnixMilli(),
 	})
 }

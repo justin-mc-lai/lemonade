@@ -1,0 +1,55 @@
+PASS  Plan B layout exists and defaults to dark — {"rail":true,"chat":true,"ctx":true,"dark":true,"bg":"rgb(16, 21, 19)","switcher":false,"samples":false,"view":"chat"}
+PASS  no prototype switcher or sample copy
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/01-chat-default.png
+PASS  session list shows real observed sessions (readonly) — {"count":205,"readonly":204,"managed":1,"firstKey":"dk_804165203681c70a","firstText":"X\nCodex · group/daily\n受管会话\n已结束"}
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/02-sessions-list.png
+PASS  session filter keeps only read-only observed sessions — {"count":204,"allReadonly":true,"pressed":"true"}
+PASS  real observed Claude session opens read-only detail — events=15 pill=只读已有会话
+PASS  observed session has no write controls — {"writeControls":0,"importDisabled":true}
+PASS  observed import disabled with explanation
+PASS  observed detail marks terminal/file/diff unsupported
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/03-session-observed-detail.png
+PASS  real managed Codex session detail shows controls from backend — [{"text":"恢复","disabled":false}]
+PASS  managed detail keeps unsupported terminal/file/diff honest
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/03b-session-managed-detail.png
+PASS  UI resume command reaches authoritative running state — detail shows 运行中
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/03c-session-managed-running.png
+PASS  UI stop command reaches authoritative exited state — detail shows 已结束
+PASS  agent capability panel shows real claude/opencode/codex probes
+PASS  agent panel distinguishes read-only adapters vs managed codex
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/04-agents-capabilities.png
+PASS  Claude modes disabled and marked not connected — {"count":5,"allDisabled":true,"allUnsupported":true}
+PASS  Claude popover explains read-only boundary
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/05-claude-modes-disabled.png
+PASS  Escape closes mode popover
+PASS  OpenCode Build/Plan modes disabled and marked not connected — {"count":2}
+PASS  OpenCode popover shows Build/Plan capability difference
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/06-opencode-modes-disabled.png
+PASS  Codex sandbox/approval/model options are selectable — {"enabled":105,"sandbox":["read-only","workspace-write","danger-full-access"],"approval":["on-request","never"],"models":100}
+PASS  Codex defaults to workspace-write + on-request
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/07-codex-modes.png
+PASS  high-risk sandbox opens confirmation modal
+PASS  risk modal shows impact, consequence and reversibility
+PASS  risk modal focuses cancel and does not change choice yet — focusIsCancel=true chip=工作区可写 · 按需询问
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/08-codex-risk-confirm.png
+PASS  Escape cancels risk modal and keeps previous choice — {"modalHidden":true,"chip":"工作区可写 · 按需询问"}
+PASS  confirming risky choice updates chip and selection without submitting command — {"modalHidden":true,"chip":"工作区可写 · 从不询问","danger":true,"selected":"true","toast":"已选择从不询问（仅对新建受管会话生效）"}
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/09-codex-risk-applied.png
+PASS  safe Codex choices apply directly — 工作区可写 · 按需询问
+PASS  managed start button state matches real probe — {"disabled":false,"note":"将启动 Codex 受管会话 · 工作区可写 · 按需询问 · 模型 free · routing group（仅对新建受管会话生效）"}
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/10-composer-start-state.png
+PASS  goal review comes from real API with empty state or real catalog — pill=暂无内容 catalog=0
+PASS  goal review has no sample ticket and no internal ids
+PASS  goal review next action button is operable — next=创建新目标 kind=new_ticket
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/11-goal-review.png
+PASS  new ticket form visible for empty review
+PASS  new goal requires non-empty description
+PASS  schedule shows not connected with no toggle — toggles=0
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/12-schedule.png
+PASS  diagnostics collapsed by default
+PASS  diagnostics expands with safe fields only — 连接状态 本机节点 读取状态 连接状态正常 最近刷新 2026-12-21 19:03 最近观测 2026-12-21 19:03 原因说明 无 设备指纹 14a87540ee03 工作区摘要 1 台设备，3 个 Agent，205 个会话
+SHOT  docs/app/verification/desktop-conversation-workbench/evidence/screenshots/13-diagnostics-expanded.png
+PASS  no horizontal overflow at 1440x980 — 1440px / 1440px
+PASS  zero uncaught JS exceptions
+PASS  zero console errors
+SUMMARY 39/39 checks passed

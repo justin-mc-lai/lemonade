@@ -37,26 +37,50 @@ export interface Diagnostics {
   key_fingerprint?: string;
   protocol_status?: string;
   reason_code?: string;
+  reason_note?: string;
+  workspace_summary?: string;
   worktree_summary?: string;
+}
+
+export interface ModelOption {
+  id: string;
+  display_name: string;
+  is_default: boolean;
 }
 
 export interface AgentView {
   name: string;
+  version?: string;
+  installed: boolean;
   available: boolean;
+  availability?: string;
   status: Status;
   model_labels: string[];
+  models: ModelOption[];
+  model_selection?: string;
   capabilities: string[];
+  restrictions?: string[];
   unavailable_reason?: string;
+}
+
+export interface SessionNotice {
+  agent: string;
+  text: string;
 }
 
 export interface SessionView {
   session_id: string;
+  detail_key?: string;
   adapter: string;
   model_label: string;
   state: string;
   capabilities: string[];
   is_observed: boolean;
+  read_only: boolean;
+  title: string;
   summary: string;
+  event_count: number;
+  restore_supported: boolean;
   node_id: string;
   updated_at: string;
   capability_notes?: string[];
@@ -81,7 +105,31 @@ export interface WorkbenchView {
   next_action: NextAction;
   nodes: NodeView[];
   status: StatusText;
+  session_notices?: SessionNotice[];
+  schedule_state?: Status;
+  schedule_note?: string;
   diagnostics?: Diagnostics;
+}
+
+export interface ObservedSessionMeta {
+  title: string;
+  summary?: string;
+  model: string;
+  updated_at: string;
+  event_count: number;
+  read_only: boolean;
+  restore_supported: boolean;
+}
+
+export interface ObservedEventView {
+  seq: number;
+  kind: string;
+  role: string;
+  text: string;
+  tool_name?: string;
+  approval_status?: string;
+  occurred_at?: string;
+  cursor?: string;
 }
 
 export interface SessionDetailView {
@@ -93,6 +141,11 @@ export interface SessionDetailView {
   diff_preview: { status: Status; hunks?: { path: string; summary: string; content?: string }[] };
   approvals: { approval_id: string; action_summary: string; status: string; allowed: string[]; expires_at?: string }[];
   capabilities: string[];
+  observed_session?: ObservedSessionMeta;
+  observed_events?: ObservedEventView[];
+  detail_status?: Status;
+  detail_note?: string;
+  next_action?: NextAction;
   diagnostics?: Diagnostics;
 }
 

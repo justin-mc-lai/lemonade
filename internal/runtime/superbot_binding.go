@@ -25,6 +25,36 @@ type sbAttemptBinding struct {
 	RepoID    string `json:"repo_id"`
 }
 
+type sbSessionBinding struct {
+	Mode           string `json:"mode"`
+	Sandbox        string `json:"sandbox"`
+	ApprovalPolicy string `json:"approval_policy"`
+}
+
+func validSessionSandbox(v string) bool {
+	switch v {
+	case "read-only", "workspace-write", "danger-full-access":
+		return true
+	}
+	return false
+}
+
+func validSessionApprovalPolicy(v string) bool {
+	switch v {
+	case "on-request", "never":
+		return true
+	}
+	return false
+}
+
+func rootNoSymlink(root string) error {
+	info, err := os.Lstat(root)
+	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return domain.Err(domain.CodeInvalidState)
+	}
+	return nil
+}
+
 func safePathSegment(s string) bool {
 	if s == "" || s == "." || s == ".." {
 		return false
@@ -114,7 +144,42 @@ func (n *Node) resolveSuperbotScenario(ctx context.Context, tx *sql.Tx, env doma
 	}
 	var effectiveCwd string
 	sandbox := "workspace-write"
+	approvalPolicy := "on-request"
 	switch modeProbe.Mode {
+	case "session", "observed":
+		if err := rootNoSymlink(root); err != nil {
+			return nil, "", err
+		}
+		var b sbSessionBinding
+		if err := strictBinding(bindRaw, &b); err != nil {
+			return nil, "", err
+		}
+		if b.Mode != modeProbe.Mode {
+			return nil, "", domain.Err(domain.CodeInvalidPayload)
+		}
+		if b.Sandbox == "" {
+			b.Sandbox = "workspace-write"
+		}
+		if b.ApprovalPolicy == "" {
+			b.ApprovalPolicy = "on-request"
+		}
+		if !validSessionSandbox(b.Sandbox) || !validSessionApprovalPolicy(b.ApprovalPolicy) {
+			return nil, "", domain.Err(domain.CodeInvalidPayload)
+		}
+		spaceShort := workspaceSpaceShort(env.SpaceID)
+		if !safePathSegment(spaceShort) || !safePathSegment(env.CommandID) {
+			return nil, "", domain.Err(domain.CodeInvalidPayload)
+		}
+		dir := filepath.Join(root, "sessions", spaceShort, env.CommandID)
+		if err := ensureDirNoSymlink(root, dir, 0o700); err != nil {
+			return nil, "", err
+		}
+		if err := os.Chmod(dir, 0o700); err != nil {
+			return nil, "", domain.Err(domain.CodeInvalidState)
+		}
+		effectiveCwd = dir
+		sandbox = b.Sandbox
+		approvalPolicy = b.ApprovalPolicy
 	case "draft":
 		var b sbDraftBinding
 		if err := strictBinding(bindRaw, &b); err != nil {
@@ -207,7 +272,7 @@ func (n *Node) resolveSuperbotScenario(ctx context.Context, tx *sql.Tx, env doma
 		eff[k] = v
 	}
 	cwdJSON, _ := json.Marshal(effectiveCwd)
-	apJSON, _ := json.Marshal("on-request")
+	apJSON, _ := json.Marshal(approvalPolicy)
 	sbJSON, _ := json.Marshal(sandbox)
 	eff["cwd"] = cwdJSON
 	eff["approval_policy"] = apJSON
@@ -268,14 +333,32 @@ func (n *Node) cleanupDraftSandbox(rawConfig []byte) {
 	var probe struct {
 		Mode string `json:"mode"`
 	}
-	if err := json.Unmarshal(cfg.LemonadeWorkspace, &probe); err != nil || probe.Mode != "draft" {
+	if err := json.Unmarshal(cfg.LemonadeWorkspace, &probe); err != nil {
 		return
 	}
-	root := filepath.Clean(filepath.Join(n.cfg.WorkspaceRoot, "drafts"))
+	var base string
+	switch probe.Mode {
+	case "draft":
+		base = "drafts"
+	case "session", "observed":
+		base = "sessions"
+	default:
+		return
+	}
+	root := filepath.Clean(filepath.Join(n.cfg.WorkspaceRoot, base))
 	dir := filepath.Clean(cfg.Cwd)
 	if !withinRoot(root, dir) || dir == root {
 		return
 	}
 	// Remove only an empty sandbox directory; non-empty directories are kept.
-	_ = os.Remove(dir)
+	if err := os.Remove(dir); err != nil {
+		return
+	}
+	if probe.Mode == "session" || probe.Mode == "observed" {
+		// Best-effort removal of the now-empty per-space parent.
+		parent := filepath.Dir(dir)
+		if withinRoot(root, parent) && parent != root {
+			_ = os.Remove(parent)
+		}
+	}
 }

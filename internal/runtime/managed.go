@@ -197,6 +197,7 @@ func (n *Node) executeManagedStart(env domain.CommandEnvelope, sessionID, incarn
 			return
 		}
 		n.failAsync(env, sessionID, "", "", sessionID, ad.Name(), "", managedErrorCode(err))
+		n.cleanupDraftSandbox(payload.Scenario)
 		return
 	}
 	caps := start.Capabilities.List()
@@ -251,6 +252,7 @@ func (n *Node) executeManagedStart(env domain.CommandEnvelope, sessionID, incarn
 		sctx, scancel := context.WithTimeout(context.Background(), managedLifecycleTimeout)
 		_ = ad.Stop(sctx, sessionID)
 		scancel()
+		n.cleanupDraftSandbox(payload.Scenario)
 	}
 }
 
@@ -284,6 +286,16 @@ func (n *Node) handleSessionRestoreTx(ctx context.Context, tx *sql.Tx, ap *event
 		res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeUnsupportedCapability, now)
 		return res, nil, rerr
 	}
+	if effScenario, _, berr := n.resolveSuperbotScenario(ctx, tx, env, payload.Scenario); berr != nil {
+		code := domain.CodeInvalidState
+		if de, ok := domain.AsError(berr); ok {
+			code = de.Code
+		}
+		res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, code, now)
+		return res, nil, rerr
+	} else {
+		payload.Scenario = effScenario
+	}
 	sessionID := domain.NewID("ses")
 	incarnationID := domain.NewID("inc")
 	if err := n.acceptManagedTx(ctx, tx, ap, env, sessionID, sessionID, "", "", ad.Name(), "", now); err != nil {
@@ -309,6 +321,7 @@ func (n *Node) executeManagedRestore(env domain.CommandEnvelope, sessionID, inca
 			code = de.Code
 		}
 		n.failAsync(env, sessionID, "", "", sessionID, ad.Name(), "", code)
+		n.cleanupDraftSandbox(payload.Scenario)
 		return
 	}
 	caps := start.Capabilities.List()
@@ -365,6 +378,7 @@ func (n *Node) executeManagedRestore(env domain.CommandEnvelope, sessionID, inca
 		sctx, scancel := context.WithTimeout(context.Background(), managedLifecycleTimeout)
 		_ = ad.Stop(sctx, sessionID)
 		scancel()
+		n.cleanupDraftSandbox(payload.Scenario)
 	}
 }
 

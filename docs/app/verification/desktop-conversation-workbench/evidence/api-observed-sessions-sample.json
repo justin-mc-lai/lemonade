@@ -1,0 +1,102 @@
+[
+  {
+    "detail_key": "dk_93f38c7abc582405",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T10:15:18.862Z",
+    "event_count": 21,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_2b20ddb7b17da32b",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T08:30:23.024Z",
+    "event_count": 24,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_0fac619791fe0e5a",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T07:00:21.22Z",
+    "event_count": 15,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_02bbab0ce38ac029",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T05:30:18.037Z",
+    "event_count": 12,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_69c2d3213ebdab52",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T04:02:05.333Z",
+    "event_count": 57,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_809a53a7c40fae6b",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T03:45:23.195Z",
+    "event_count": 10,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_ef727c409d4fcbe1",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T02:31:09.984Z",
+    "event_count": 49,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_432e0cd183b9baf7",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T01:50:02.134Z",
+    "event_count": 10,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_9c8bf1043348eb8a",
+    "adapter": "claude",
+    "title": "[Orca: your other chats active in the last 48 h, newest first. `\"${ORCA_CLI_COMMAND:-orca}\" bot chats` lists them; `\"${O",
+    "updated_at": "2026-12-21T01:29:11.815Z",
+    "event_count": 330,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  },
+  {
+    "detail_key": "dk_6500d320abf2d0ba",
+    "adapter": "claude",
+    "title": "You are running as a local coding agent for a Multica workspace.\n\nThis task was triggered by an Autopilot in run-only mo",
+    "updated_at": "2026-12-21T01:17:22.742Z",
+    "event_count": 22,
+    "is_observed": true,
+    "read_only": true,
+    "restore_supported": false
+  }
+]

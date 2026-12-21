@@ -211,11 +211,12 @@ func RedactedAddMachineDiagnostics(j *sshbootstrap.NodeBootstrap) Diagnostics {
 	raw := j.RedactedDiagnostics()
 	d := Diagnostics{ReasonCode: stringify(raw["error_code"])}
 	if state, ok := raw["state"].(string); ok {
-		d.ProtocolStatus = state // internal vocabulary stays in collapsed diagnostics
+		d.ProtocolStatus = state
 	}
 	if j.Result.RuntimeCheck.PathKind != "" {
 		d.ConnectionPath = j.Result.RuntimeCheck.PathKind
 	}
+	d.ReasonNote = reasonNote(d.ReasonCode)
 	d.KeyFingerprint = "[redacted]"
 	return d
 }
@@ -478,7 +479,7 @@ func errorViewForJob(code string, job *sshbootstrap.NodeBootstrap) AddMachineVie
 	ev := FriendlyErrorFor(code)
 	diag := RedactedAddMachineDiagnostics(job)
 	if job == nil {
-		diag = Diagnostics{ReasonCode: code, KeyFingerprint: "[redacted]"}
+		diag = Diagnostics{ReasonCode: code, ReasonNote: reasonNote(code), KeyFingerprint: "[redacted]"}
 	}
 	return AddMachineView{
 		Step: "choose_target", Title: "添加一台机器",

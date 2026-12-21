@@ -1,0 +1,30 @@
+{
+  "observed_send_prompt": [
+    400,
+    "{\"error\":\"unsupported_capability\"}\n"
+  ],
+  "observed_pause": [
+    400,
+    "{\"error\":\"unsupported_capability\"}\n"
+  ],
+  "observed_import": [
+    400,
+    "{\"error\":\"unsupported_capability\"}\n"
+  ],
+  "invalid_sandbox": [
+    400,
+    "{\"error\":\"invalid_payload\"}\n"
+  ],
+  "invalid_model": [
+    400,
+    "{\"error\":\"invalid_payload\"}\n"
+  ],
+  "goal_review_unknown_action": [
+    400,
+    "{\"error\":\"invalid_payload\"}\n"
+  ],
+  "goal_review_accept_without_ticket": [
+    404,
+    "{\"error\":\"not_found\"}\n"
+  ]
+}

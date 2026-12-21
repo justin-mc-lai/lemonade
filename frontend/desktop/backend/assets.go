@@ -8,9 +8,9 @@ import (
 //go:embed assets/*
 var embeddedAssets embed.FS
 
-// AssetHandler serves the local UI without a system WebView or Node runtime.
-// This is the bounded fallback when Wails/npm dependencies are unavailable
-// offline: the same view model and HTTP contract still drive the UI.
+// AssetHandler serves the embedded plain HTML/CSS/JS UI through the local HTTP
+// contract. Wails mounts it as the system WebView asset handler, and -web mode
+// serves the same handler directly for headless development and tests.
 func AssetHandler() *AssetServer {
 	return &AssetServer{}
 }
