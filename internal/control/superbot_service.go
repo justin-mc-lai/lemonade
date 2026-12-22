@@ -449,7 +449,28 @@ func (s *Service) buildConfirmPrepared(ctx context.Context, exec superbot.Execut
 	}
 	resolvePayload := domain.EncodeWorkspaceResolvePayload(domain.WorkspaceResolvePayload{Spec: specBytes, AttemptID: prep.AttemptID})
 	scenario := attemptScenario(prep.SpecID, prep.AttemptID, primaryRepo)
-	startPayload := domain.EncodeSessionStartPayload(domain.SessionStartPayload{Adapter: rec.Goal.SelectedAgent, Scenario: scenario})
+	sel := rec.Goal.ExecutorSelection
+	if sel == nil {
+		cand := &superbot.Candidate{
+			NodeID:       rec.Goal.SelectedNodeID,
+			MachineLabel: superbot.MachineLabelForNode(rec.Goal.ResolvedAllowedNodes, rec.Goal.SelectedNodeID),
+			Agent:        rec.Goal.SelectedAgent,
+			AgentLabel:   rec.Goal.SelectedAgent,
+			ModelLabel:   rec.Goal.SelectedModelLabel,
+			ModelName:    firstNonEmpty(rec.Goal.SelectedModelDisplayName, rec.Goal.SelectedModelLabel),
+		}
+		if row, driverID, ok := superbot.MatrixDriverForAgent(cand.Agent); ok {
+			cand.DriverID = driverID
+			cand.CapabilityReason = superbot.CapabilityReasonForDriver(row)
+		}
+		sel = newExecutorSelection(cand, rec.Goal.Version+1, superbot.SelectionSourceAuto, requestedWorkspaceRef(goalID, prep.SpecID, prep.AttemptID), 1, now)
+	}
+	scenario = superbotDispatchScenario(scenario, sel)
+	driverID := sel.DriverID
+	startPayload := domain.EncodeSessionStartPayload(domain.SessionStartPayload{
+		Adapter: rec.Goal.SelectedAgent, Scenario: scenario,
+		ExecutorAgent: rec.Goal.SelectedAgent, ExecutorModelLabel: rec.Goal.SelectedModelLabel, ExecutorDriverID: driverID,
+	})
 	resolveID := superbot.AttemptCommandID(goalID, prep.AttemptID, 1, "resolve")
 	startID := superbot.AttemptCommandID(goalID, prep.AttemptID, 1, "start")
 	resolveEnv, derr := s.prepareSignedEnvelope(ctx, exec, spaceID, goalID, resolveID, domain.CommandTypeWorkspaceResolve, rec.Goal.SelectedNodeID, "", resolvePayload, now, s.sbCmdTimeout+time.Minute)

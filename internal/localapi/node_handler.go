@@ -2,6 +2,7 @@ package localapi
 
 import (
 	"context"
+	"encoding/hex"
 
 	"connectrpc.com/connect"
 
@@ -36,7 +37,10 @@ func fromProtoCommandEnvelope(m *lemonadev1.CommandEnvelope) domain.CommandEnvel
 		env.Actor = domain.CommandActor{Kind: a.GetKind(), ID: a.GetId(), DeviceID: a.GetDeviceId()}
 	}
 	if p := m.GetPreconditions(); p != nil {
-		env.Preconditions = domain.CommandPreconditions{Epoch: p.GetEpoch(), State: p.GetState(), ExpectedSeq: p.GetExpectedSeq()}
+		env.Preconditions = domain.CommandPreconditions{
+			Epoch: p.GetEpoch(), State: p.GetState(), ExpectedSeq: p.GetExpectedSeq(),
+			WorkspaceGeneration: p.GetWorkspaceGeneration(), LeaseEpoch: p.GetLeaseEpoch(),
+		}
 	}
 	return env
 }
@@ -51,15 +55,65 @@ func commandResultToProto(r *runtime.CommandResult) *lemonadev1.SubmitCommandRes
 	}
 }
 
-func sessionToProto(s *runtime.SessionView) *lemonadev1.SessionView {
+func capabilitySourcesToProto(in []adapter.CapabilitySource) []*lemonadev1.CapabilitySourceView {
+	out := make([]*lemonadev1.CapabilitySourceView, 0, len(in))
+	for _, src := range in {
+		out = append(out, &lemonadev1.CapabilitySourceView{
+			Source: src.Source, Capabilities: append([]string(nil), src.Capabilities...),
+		})
+	}
+	return out
+}
+
+func workspaceRefSummaryToProto(s *runtime.WorkspaceRefSummary) *lemonadev1.WorkspaceRefSummary {
 	if s == nil {
 		return nil
+	}
+	out := &lemonadev1.WorkspaceRefSummary{
+		WorkspaceId: s.WorkspaceID, CwdHandle: s.CwdHandle,
+		IsolationPreference: s.IsolationPreference, VerifiedAt: s.VerifiedAt,
+	}
+	for _, wt := range s.Worktrees {
+		out.Worktrees = append(out.Worktrees, &lemonadev1.WorktreeRefSummary{
+			RepositoryId: wt.RepositoryID, BaseSha: wt.BaseSHA,
+		})
+	}
+	return out
+}
+
+// BindingSummaryToProto maps the node's safe binding summary to its proto
+// read view. It never emits a raw path, bare cwd, internal node id, or raw
+// error code.
+func BindingSummaryToProto(s *runtime.WorkspaceBindingSummary) *lemonadev1.WorkspaceBindingSummary {
+	if s == nil {
+		return nil
+	}
+	return &lemonadev1.WorkspaceBindingSummary{
+		Status: s.Status, Generation: s.Generation, LeaseEpoch: s.LeaseEpoch,
+		LastConfirmedAt: s.LastConfirmedAt, DriftReasons: append([]string(nil), s.DriftReasons...),
+		SelectedWorkspace: s.SelectedWorkspace, ActualExecutionLocation: s.ActualExecutionLocation,
+		WritePaused: s.WritePaused, Reason: s.Reason,
+		RequestedRef: workspaceRefSummaryToProto(s.RequestedRef),
+		ExecutionRef: workspaceRefSummaryToProto(s.ExecutionRef),
+	}
+}
+
+func (h *NodeHandler) sessionToProto(s *runtime.SessionView) *lemonadev1.SessionView {
+	if s == nil {
+		return nil
+	}
+	summary := s.BindingSummary
+	if summary == nil && h.node != nil {
+		summary = h.node.WorkspaceBindingSummary(s.SessionID)
 	}
 	return &lemonadev1.SessionView{
 		SessionId: s.SessionID, Adapter: s.Adapter, NativeSessionRef: s.NativeSessionRef,
 		IncarnationId: s.IncarnationID, State: s.State, Epoch: s.Epoch,
 		Capabilities: append([]string(nil), s.Capabilities...), CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 		ObservedSource: s.ObservedSource, ModelLabel: s.ModelLabel,
+		DriverId: s.DriverID, ControlMode: s.ControlMode, Degraded: s.Degraded,
+		Restrictions: append([]string(nil), s.Restrictions...), CapabilitySources: capabilitySourcesToProto(s.CapabilitySources),
+		BindingSummary: BindingSummaryToProto(summary),
 	}
 }
 
@@ -72,13 +126,13 @@ func approvalToProto(a runtime.ApprovalView) *lemonadev1.ApprovalView {
 	}
 }
 
-func snapshotToProto(s *runtime.Snapshot) *lemonadev1.SnapshotView {
+func (h *NodeHandler) snapshotToProto(s *runtime.Snapshot) *lemonadev1.SnapshotView {
 	if s == nil {
 		return nil
 	}
 	out := &lemonadev1.SnapshotView{
 		StreamId: s.StreamID, SnapshotSeq: s.SnapshotSeq, PrunedThroughSeq: s.PrunedThroughSeq,
-		Session: sessionToProto(s.Session), AdapterCapabilities: append([]string(nil), s.AdapterCapabilities...),
+		Session: h.sessionToProto(s.Session), AdapterCapabilities: append([]string(nil), s.AdapterCapabilities...),
 	}
 	for _, a := range s.PendingApprovals {
 		out.PendingApprovals = append(out.PendingApprovals, approvalToProto(a))
@@ -120,7 +174,7 @@ func (h *NodeHandler) GetSnapshot(ctx context.Context, req *connect.Request[lemo
 	if err != nil {
 		return nil, ToConnectError(err)
 	}
-	return connect.NewResponse(&lemonadev1.GetSnapshotResponse{Snapshot: snapshotToProto(snap)}), nil
+	return connect.NewResponse(&lemonadev1.GetSnapshotResponse{Snapshot: h.snapshotToProto(snap)}), nil
 }
 
 func (h *NodeHandler) SubscribeEvents(ctx context.Context, req *connect.Request[lemonadev1.SubscribeEventsRequest], stream *connect.ServerStream[lemonadev1.SubscribeEventsResponse]) error {
@@ -130,7 +184,7 @@ func (h *NodeHandler) SubscribeEvents(ctx context.Context, req *connect.Request[
 	}
 	for frame := range ch {
 		msg := &lemonadev1.SubscribeEventsResponse{
-			Reset_: frame.Reset, Snapshot: snapshotToProto(frame.Snapshot), Event: eventToProto(frame.Event), ErrorCode: frame.ErrorCode,
+			Reset_: frame.Reset, Snapshot: h.snapshotToProto(frame.Snapshot), Event: eventToProto(frame.Event), ErrorCode: frame.ErrorCode,
 		}
 		if err := stream.Send(msg); err != nil {
 			return err
@@ -144,7 +198,7 @@ func (h *NodeHandler) GetSession(ctx context.Context, req *connect.Request[lemon
 	if err != nil {
 		return nil, ToConnectError(err)
 	}
-	return connect.NewResponse(&lemonadev1.GetSessionResponse{Session: sessionToProto(s)}), nil
+	return connect.NewResponse(&lemonadev1.GetSessionResponse{Session: h.sessionToProto(s)}), nil
 }
 
 func (h *NodeHandler) ListApprovals(ctx context.Context, req *connect.Request[lemonadev1.ListApprovalsRequest]) (*connect.Response[lemonadev1.ListApprovalsResponse], error) {
@@ -163,19 +217,32 @@ func modelLabelToProto(m adapter.ModelLabel) *lemonadev1.ModelLabel {
 	return &lemonadev1.ModelLabel{Id: m.ID, DisplayName: m.DisplayName, IsDefault: m.IsDefault}
 }
 
-func observedSessionToProto(s adapter.ObservedSession) *lemonadev1.ObservedSessionView {
+func (h *NodeHandler) observedSessionToProto(s adapter.ObservedSession) *lemonadev1.ObservedSessionView {
+	cwdHandle := safeCwdHandle(s.Cwd)
 	return &lemonadev1.ObservedSessionView{
 		Adapter: s.Adapter, NativeSessionId: s.NativeSessionID, Title: s.Title, Summary: s.Summary,
-		Cwd: s.Cwd, Model: s.Model, UpdatedAt: s.UpdatedAt, EventCount: uint32(s.EventCount),
+		CwdHandle: cwdHandle, Model: s.Model, UpdatedAt: s.UpdatedAt, EventCount: uint32(s.EventCount),
 		Cursor: s.Cursor, ReadOnly: s.ReadOnly, Capabilities: append([]string(nil), s.Capabilities...),
-		RestoreSupported: s.RestoreSupported,
+		RestoreSupported: s.RestoreSupported, DriverId: s.DriverID, ControlMode: s.ControlMode,
+		Degraded: s.Degraded, Restrictions: append([]string(nil), s.Restrictions...),
+		BindingSummary: BindingSummaryToProto(runtime.ObservedWorkspaceBindingSummary(cwdHandle)),
 	}
+}
+
+// safeCwdHandle replaces a raw node-local path with an opaque digest before it
+// crosses the node boundary. An empty cwd stays empty.
+func safeCwdHandle(cwd string) string {
+	if cwd == "" {
+		return ""
+	}
+	return hex.EncodeToString(domain.SHA256([]byte(cwd)))
 }
 
 func observedEventToProto(e adapter.ObservedEvent) *lemonadev1.ObservedEventView {
 	return &lemonadev1.ObservedEventView{
 		Seq: e.Seq, Kind: e.Kind, Role: e.Role, Text: e.Text, ToolName: e.ToolName,
 		ApprovalStatus: e.ApprovalStatus, OccurredAt: e.OccurredAt, Cursor: e.Cursor,
+		TimeSource: e.TimeSource, OccurredAtUnknown: e.OccurredAtUnknown,
 	}
 }
 
@@ -190,6 +257,8 @@ func (h *NodeHandler) ListAgents(ctx context.Context, req *connect.Request[lemon
 			Agent: r.Agent, Version: r.Version, Installed: r.Installed, Available: r.Available,
 			Status: r.Status, ReasonCode: r.ReasonCode, Capabilities: append([]string(nil), r.Capabilities...),
 			ModelSelection: r.ModelSelection, Restrictions: append([]string(nil), r.Restrictions...),
+			DriverId: r.DriverID, ControlMode: r.ControlMode, Degraded: r.Degraded,
+			CapabilitySources: capabilitySourcesToProto(r.CapabilitySources),
 		}
 		for _, m := range r.Models {
 			view.Models = append(view.Models, modelLabelToProto(m))
@@ -206,7 +275,7 @@ func (h *NodeHandler) ListObservedSessions(ctx context.Context, req *connect.Req
 	}
 	out := &lemonadev1.ListObservedSessionsResponse{}
 	for _, s := range list.Sessions {
-		out.Sessions = append(out.Sessions, observedSessionToProto(s))
+		out.Sessions = append(out.Sessions, h.observedSessionToProto(s))
 	}
 	for _, e := range list.Errors {
 		out.Errors = append(out.Errors, &lemonadev1.ObservedSourceError{Agent: e.Agent, ReasonCode: e.ReasonCode})
@@ -221,7 +290,7 @@ func (h *NodeHandler) ListManagedSessions(ctx context.Context, req *connect.Requ
 	}
 	out := &lemonadev1.ListManagedSessionsResponse{}
 	for _, s := range list {
-		out.Sessions = append(out.Sessions, sessionToProto(&s))
+		out.Sessions = append(out.Sessions, h.sessionToProto(&s))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -231,8 +300,26 @@ func (h *NodeHandler) GetObservedSession(ctx context.Context, req *connect.Reque
 	if err != nil {
 		return nil, ToConnectError(err)
 	}
-	out := &lemonadev1.GetObservedSessionResponse{Session: observedSessionToProto(detail.Session)}
+	out := &lemonadev1.GetObservedSessionResponse{Session: h.observedSessionToProto(detail.Session)}
 	for _, e := range detail.Events {
+		out.Events = append(out.Events, observedEventToProto(e))
+	}
+	return connect.NewResponse(out), nil
+}
+
+func (h *NodeHandler) GetTranscriptPage(ctx context.Context, req *connect.Request[lemonadev1.GetTranscriptPageRequest]) (*connect.Response[lemonadev1.GetTranscriptPageResponse], error) {
+	limit := int(req.Msg.GetLimit())
+	page, err := h.node.GetTranscriptPage(ctx, FromProtoReadRequest(req.Msg.GetReadRequest()),
+		req.Msg.GetAdapter(), req.Msg.GetNativeSessionId(), req.Msg.GetDirection(), req.Msg.GetCursor(), limit)
+	if err != nil {
+		return nil, ToConnectError(err)
+	}
+	out := &lemonadev1.GetTranscriptPageResponse{
+		Generation: page.Generation, OlderCursor: page.OlderCursor, NewerCursor: page.NewerCursor,
+		HasOlder: page.HasOlder, HasNewer: page.HasNewer, Reset_: page.Reset,
+		SnapshotSeq: 0, PageBytes: uint32(page.PageBytes),
+	}
+	for _, e := range page.Entries {
 		out.Events = append(out.Events, observedEventToProto(e))
 	}
 	return connect.NewResponse(out), nil

@@ -185,16 +185,13 @@ func (a *ClientAdapter) Agents(ctx context.Context, rr domain.ReadRequest) ([]Ag
 	return out, nil
 }
 
-// Sessions merges each node's authoritative managed sessions with its
-// read-only observed sessions. Managed sessions are real sessions and keep
-// their capabilities, so the detail view and command controls stay reachable.
-// Dedupe is best effort: each managed session is read back with a signed
-// GetSession to learn its observed source and native reference. When that read
-// fails nothing is hidden; when it succeeds the matching read-only row is
-// hidden and the managed row stays.
+// Sessions merges each node's authoritative managed sessions with read-only
+// observed sessions. The node session list already carries the native
+// reference, so dedupe needs no per-session GetSession call.
 func (a *ClientAdapter) Sessions(ctx context.Context, rr domain.ReadRequest) ([]SessionObservation, error) {
 	out := []SessionObservation{}
 	seen := map[string]bool{}
+	hidden := map[string]bool{}
 	var notices []SessionNotice
 	for _, nodeID := range a.nodeIDs() {
 		n := a.Nodes[nodeID]
@@ -209,7 +206,6 @@ func (a *ClientAdapter) Sessions(ctx context.Context, rr domain.ReadRequest) ([]
 		if err != nil {
 			return nil, convertClientError(err)
 		}
-		var managedDetails []*lemonadev1.SessionView
 		for _, v := range managed {
 			sid := v.GetSessionId()
 			key := nodeID + ":" + sid
@@ -217,18 +213,10 @@ func (a *ClientAdapter) Sessions(ctx context.Context, rr domain.ReadRequest) ([]
 				continue
 			}
 			seen[key] = true
-			out = append(out, sessionFromProto(v, nodeID, false))
-
-			sessionRead, rerr := a.nodeReadTarget(rr, domain.RequestKindSession, nodeID, sid)
-			if rerr != nil {
-				continue
+			if native := nativeIDFromManagedSession(v); native != "" {
+				hidden[nodeID+"\x00"+v.GetAdapter()+"\x00"+native] = true
 			}
-			detail, gerr := n.GetSession(ctx, sessionRead, sid)
-			if gerr != nil || detail == nil {
-				// Conservative: a failed lookup never hides a read-only row.
-				continue
-			}
-			managedDetails = append(managedDetails, detail)
+			out = append(out, sessionFromProto(v, nodeID))
 		}
 
 		observedRead, err := a.nodeRead(rr, domain.RequestKindListObserved, nodeID)
@@ -242,21 +230,13 @@ func (a *ClientAdapter) Sessions(ctx context.Context, rr domain.ReadRequest) ([]
 		for _, e := range observed.GetErrors() {
 			notices = append(notices, SessionNotice{Agent: e.GetAgent(), Text: observedNoticeText(e.GetReasonCode())})
 		}
-		hidden := map[string]bool{}
 		for _, v := range observed.GetSessions() {
-			for _, detail := range managedDetails {
-				if managedReferencesNative(detail, v.GetAdapter(), v.GetNativeSessionId()) {
-					hidden[nodeID+"\x00"+v.GetAdapter()+"\x00"+v.GetNativeSessionId()] = true
-					break
-				}
-			}
-		}
-		for _, v := range observed.GetSessions() {
-			key := nodeID + ":" + v.GetNativeSessionId()
-			if seen[key] {
+			native := v.GetNativeSessionId()
+			if hidden[nodeID+"\x00"+v.GetAdapter()+"\x00"+native] {
 				continue
 			}
-			if hidden[nodeID+"\x00"+v.GetAdapter()+"\x00"+v.GetNativeSessionId()] {
+			key := nodeID + ":" + native
+			if seen[key] {
 				continue
 			}
 			seen[key] = true
@@ -269,8 +249,6 @@ func (a *ClientAdapter) Sessions(ctx context.Context, rr domain.ReadRequest) ([]
 	return out, nil
 }
 
-// managedReferencesNative reports whether a managed session's authoritative
-// GetSession view points at the same native session as a read-only row.
 func managedReferencesNative(detail *lemonadev1.SessionView, adapterName, nativeID string) bool {
 	if detail == nil || nativeID == "" {
 		return false
@@ -297,15 +275,25 @@ func observedNoticeText(code string) string {
 		return "本机尚未安装该 Agent CLI，已有会话暂时无法读取"
 	case "agent_probe_failed", "agent_unavailable":
 		return "本机 Agent CLI 暂不可用，已有会话暂时无法读取"
-	case domain.CodeUnsupportedCapability:
-		return "该 Agent 暂不支持读取已有会话"
 	default:
-		return "已有会话暂时无法读取"
+		return "本机 Agent CLI 状态暂不可用"
 	}
 }
 
-// SessionNotices returns the per-adapter read failures recorded by the last
-// Sessions read.
+func nativeIDFromManagedSession(v *lemonadev1.SessionView) string {
+	ref := v.GetNativeSessionRef()
+	if src := v.GetObservedSource(); src != "" {
+		ref = src
+	}
+	if ref == "" {
+		return ""
+	}
+	if i := strings.Index(ref, ":"); i >= 0 && i+1 < len(ref) {
+		return ref[i+1:]
+	}
+	return ref
+}
+
 func (a *ClientAdapter) SessionNotices() []SessionNotice {
 	a.noticeMu.Lock()
 	defer a.noticeMu.Unlock()
@@ -531,9 +519,33 @@ func (a *ClientAdapter) Snapshot(ctx context.Context, nodeID string, rr domain.R
 			SessionID: sv.GetSessionId(), Adapter: sv.GetAdapter(), ModelLabel: sv.GetModelLabel(),
 			State: sv.GetState(), Capabilities: filterSessionCapabilities(sv.GetCapabilities()),
 			IsObserved: false, ReadOnly: false, NodeID: nodeID, UpdatedAt: unixMilli(time.UnixMilli(sv.GetUpdatedAt())),
+			SessionKind: sessionKindCoding,
 		},
 		Capabilities: append([]string{}, view.GetAdapterCapabilities()...),
 	}
+	obs := sessionFromProto(sv, nodeID)
+	bindView := projectSessionView(obs, nodeID)
+	out.Session.WorkspaceBinding = bindView.WorkspaceBinding
+	out.Session.SelectedWorkspace = bindView.SelectedWorkspace
+	out.Session.ActualExecutionLocation = bindView.ActualExecutionLocation
+	out.Session.Reason = bindView.Reason
+	out.Session.LastConfirmedAt = bindView.LastConfirmedAt
+	out.Session.InternalVersion = bindView.InternalVersion
+	out.Session.OccupancyEpoch = bindView.OccupancyEpoch
+	out.Session.DriftReasons = bindView.DriftReasons
+	out.Session.ExecutionLocation = bindView.ExecutionLocation
+	out.Session.WritePaused = bindView.WritePaused || sv.GetBindingSummary().GetWritePaused()
+	out.Session.WritePausedReason = bindView.WritePausedReason
+	out.Session.CanTakeover = bindView.CanTakeover
+	if sv.GetBindingSummary().GetWritePaused() {
+		if out.Session.WritePausedReason == "" {
+			out.Session.WritePausedReason = "需先重新确认位置"
+		}
+		out.Session.CanTakeover = false
+	}
+	out.Session.CanRebind = bindView.CanRebind
+	out.Session.CanFork = bindView.CanFork
+	out.Session.Sticky = bindView.Sticky
 	out.Approvals = []ApprovalView{}
 	for _, ap := range view.GetPendingApprovals() {
 		out.Approvals = append(out.Approvals, ApprovalView{
@@ -635,23 +647,49 @@ func agentFromProto(v *lemonadev1.AgentView, nodeID string) AgentObservation {
 	}
 }
 
-func sessionFromProto(v *lemonadev1.SessionView, nodeID string, observed bool) SessionObservation {
-	return SessionObservation{
+func applyBindingSummary(obs *SessionObservation, summary *lemonadev1.WorkspaceBindingSummary) {
+	if obs == nil {
+		return
+	}
+	obs.Binding, obs.RequestedRef, obs.ExecutionRef = client.WorkspaceBindingFromProto(summary)
+	if summary == nil {
+		return
+	}
+	obs.SelectedWorkspace = safeBindingText(summary.GetSelectedWorkspace())
+	obs.ActualExecutionLocation = safeBindingText(summary.GetActualExecutionLocation())
+}
+
+func safeBindingText(value string) string {
+	if value == "" || len(value) > 128 || strings.ContainsAny(value, "/\\\t\r\n") ||
+		strings.Contains(value, "..") || strings.Contains(value, "://") {
+		return ""
+	}
+	return value
+}
+
+func sessionFromProto(v *lemonadev1.SessionView, nodeID string) SessionObservation {
+	obs := SessionObservation{
 		SessionID: v.GetSessionId(), Adapter: v.GetAdapter(), ModelLabel: v.GetModelLabel(),
-		State: v.GetState(), Capabilities: filterSessionCapabilities(v.GetCapabilities()),
-		IsObserved: observed, NodeID: nodeID,
+		NativeRef: v.GetNativeSessionRef(),
+		State:     v.GetState(), Capabilities: filterSessionCapabilities(v.GetCapabilities()),
+		IsObserved: false, NodeID: nodeID, SessionKind: sessionKindCoding,
 		UpdatedAt: time.UnixMilli(v.GetUpdatedAt()),
 	}
+	applyBindingSummary(&obs, v.GetBindingSummary())
+	return obs
 }
 
 func observedFromProto(v *lemonadev1.ObservedSessionView, nodeID string) SessionObservation {
-	return SessionObservation{
+	obs := SessionObservation{
 		SessionID: v.GetNativeSessionId(), Adapter: v.GetAdapter(), ModelLabel: v.GetModel(),
-		State: "observed", Capabilities: []string{},
+		NativeRef: v.GetNativeSessionId(),
+		State:     "observed", Capabilities: []string{},
 		IsObserved: true, Title: v.GetTitle(), Summary: v.GetSummary(),
 		EventCount: int(v.GetEventCount()), RestoreSupported: v.GetRestoreSupported(),
 		NodeID: nodeID, UpdatedAt: time.UnixMilli(v.GetUpdatedAt()),
 	}
+	applyBindingSummary(&obs, v.GetBindingSummary())
+	return obs
 }
 
 func observedEventFromProto(v *lemonadev1.ObservedEventView) ObservedEventView {
@@ -659,5 +697,6 @@ func observedEventFromProto(v *lemonadev1.ObservedEventView) ObservedEventView {
 		Seq: v.GetSeq(), Kind: v.GetKind(), Role: v.GetRole(), Text: v.GetText(),
 		ToolName: v.GetToolName(), ApprovalStatus: v.GetApprovalStatus(),
 		OccurredAt: unixMilli(time.UnixMilli(v.GetOccurredAt())), Cursor: v.GetCursor(),
+		TimeSource: v.GetTimeSource(), OccurredAtUnknown: v.GetOccurredAtUnknown(),
 	}
 }

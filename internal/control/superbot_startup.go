@@ -256,12 +256,23 @@ func (s *Service) runAttemptStartup(ctx context.Context, rec *superbotGoalRecord
 		return false, "", err
 	}
 	if startAct == nil {
+		workspaceRef := requestedWorkspaceRef(goalID, specID, attemptID)
+		sel := s.ensureExecutorSelection(ctx, goalID, superbot.SelectionSourceAuto, workspaceRef, uint64(generation))
 		scenario := attemptScenario(specID, attemptID, ticketPrimaryRepoID(ticket))
-		payload := domain.EncodeSessionStartPayload(domain.SessionStartPayload{Adapter: agent, Scenario: scenario})
+		driverID, modelLabel := "", rec.Goal.SelectedModelLabel
+		if sel != nil {
+			scenario = superbotDispatchScenario(scenario, sel)
+			driverID = sel.DriverID
+			modelLabel = sel.ModelLabel
+		}
+		payload := domain.EncodeSessionStartPayload(domain.SessionStartPayload{
+			Adapter: agent, Scenario: scenario,
+			ExecutorAgent: agent, ExecutorModelLabel: modelLabel, ExecutorDriverID: driverID,
+		})
 		_, err := s.ensureAction(ctx, goalID, superbotActionSpec{
 			CommandID: startID, CommandType: domain.CommandTypeSessionStart, NodeID: nodeID, Payload: payload,
 			Window: s.sbCmdTimeout + time.Minute,
-			Meta:   superbotActionMeta{Kind: "start", Generation: generation, TicketID: rec.Goal.TicketID, AttemptID: attemptID, SpecID: specID, Agent: agent, ModelLabel: rec.Goal.SelectedModelLabel},
+			Meta:   superbotActionMeta{Kind: "start", Generation: generation, TicketID: rec.Goal.TicketID, AttemptID: attemptID, SpecID: specID, Agent: agent, ModelLabel: modelLabel},
 		})
 		if err != nil {
 			return false, superbotExecCode(err), nil
@@ -416,6 +427,7 @@ func (s *Service) activateAttempt(ctx context.Context, rec *superbotGoalRecord, 
 		cur.Goal.SelectedAgent = agent
 		cur.Goal.AttemptID = attempt.AttemptID
 		cur.Generation = generation
+		confirmExecutorSelectionTX(cur, superbot.ConfirmStateActive, true, now)
 		cur.Goal.Version++
 		cur.ProcessedPromptID = ""
 		if err := saveGoalTX(ctx, tx, cur, now); err != nil {

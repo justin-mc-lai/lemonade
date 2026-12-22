@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -36,6 +37,7 @@ type Adapter struct {
 }
 
 var _ adapter.Adapter = (*Adapter)(nil)
+var _ adapter.Driver = (*Adapter)(nil)
 var _ adapter.AgentProber = (*Adapter)(nil)
 var _ adapter.ObservedSessionSource = (*Adapter)(nil)
 
@@ -76,11 +78,14 @@ func (a *Adapter) Stop(context.Context, string) error {
 }
 
 type limitedBuffer struct {
+	mu    sync.Mutex
 	buf   bytes.Buffer
 	limit int
 }
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if b.limit <= 0 {
 		return len(p), nil
 	}
@@ -95,7 +100,19 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (b *limitedBuffer) Bytes() []byte { return b.buf.Bytes() }
+// Bytes takes a locked snapshot. os/exec may still be copying stderr on a
+// background goroutine while the caller inspects it before Wait returns.
+func (b *limitedBuffer) Bytes() []byte {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]byte(nil), b.buf.Bytes()...)
+}
+
+func (b *limitedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 type cmdError struct {
 	msg string
@@ -114,7 +131,7 @@ func runBounded(ctx context.Context, bin string, timeout time.Duration, args ...
 	cmd.Stderr = &errBuf
 	err := cmd.Run()
 	if err != nil {
-		return nil, &cmdError{msg: errBuf.buf.String()}
+		return nil, &cmdError{msg: errBuf.String()}
 	}
 	return out.Bytes(), nil
 }
@@ -222,9 +239,13 @@ func probeVersion(ctx context.Context, bin string) (string, bool) {
 }
 
 func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
+	desc := a.Descriptor()
+	caps := opencodeCapabilities()
 	res := adapter.ProbeResult{
-		Agent: AgentName, Capabilities: opencodeCapabilities().List(),
-		ModelSelection: "cli_default", Restrictions: []string{"read_only_observation"},
+		Agent: AgentName, DriverID: desc.DriverID, ControlMode: string(desc.ControlMode),
+		Degraded: desc.Degraded, Capabilities: caps.List(),
+		ModelSelection: "cli_default", Restrictions: append([]string(nil), desc.Restrictions...),
+		CapabilitySources: []adapter.CapabilitySource{{Source: "manifest", Capabilities: caps.List()}},
 	}
 	pctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
@@ -236,6 +257,16 @@ func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
 	}
 	res.Version = version
 	res.Installed = true
+	if _, err := acpProbe(pctx, a.bin); err != nil {
+		if de, ok := domain.AsError(err); ok && de.Code == domain.CodeUnauthenticated {
+			res.Status = adapter.ProbeStatusNeedsAuth
+			res.ReasonCode = adapter.ReasonNotLoggedIn
+		} else {
+			res.Status = adapter.ProbeStatusUnavailable
+			res.ReasonCode = adapter.ReasonProbeFailed
+		}
+		return res, nil
+	}
 	out, err := runBounded(pctx, a.bin, commandTimeout, "models")
 	if err != nil {
 		msg := ""
@@ -272,6 +303,7 @@ func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
 	}
 	res.Available = true
 	res.Status = adapter.ProbeStatusAvailable
+	res.CapabilitySources = append(res.CapabilitySources, adapter.CapabilitySource{Source: "probe", Capabilities: caps.List()})
 	return res, nil
 }
 
@@ -406,15 +438,19 @@ func normalizeEvents(sessionID string, rawMessages []any, fallbackTime int64) []
 			return
 		}
 		seq := uint64(len(events) + 1)
-		occurred := ts
-		if occurred == 0 {
-			occurred = fallbackTime
-		}
-		events = append(events, adapter.ObservedEvent{
+		event := adapter.ObservedEvent{
 			Seq: seq, Kind: kind, Role: role, Text: truncateText(text, maxEventText),
-			ToolName: toolName, ApprovalStatus: approvalStatus, OccurredAt: occurred,
+			ToolName: toolName, ApprovalStatus: approvalStatus,
 			Cursor: AgentName + ":" + sessionID + ":" + strconv.FormatUint(seq, 10),
-		})
+		}
+		if ts > 0 {
+			event.OccurredAt = ts
+			event.TimeSource = "source_timestamp"
+		} else {
+			event.OccurredAtUnknown = true
+			event.TimeSource = "unknown"
+		}
+		events = append(events, event)
 	}
 	for _, raw := range rawMessages {
 		m, ok := raw.(map[string]any)

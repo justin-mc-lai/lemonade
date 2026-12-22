@@ -334,6 +334,8 @@ message CommandEnvelopeWire {
   bytes payload_hash = 17;
   string signer_id = 18;
   bytes signature = 19;
+  uint64 precondition_workspace_generation = 20;
+  uint64 precondition_lease_epoch = 21;
 }
 
 message ReadRequestWire {

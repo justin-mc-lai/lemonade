@@ -21,7 +21,7 @@ func (n *Node) ListManagedSessions(ctx context.Context, rr domain.ReadRequest) (
 	err := n.db.WithReadTx(ctx, func(tx *sql.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT s.session_id, s.adapter, s.current_incarnation_id,
 			s.control_epoch, s.model_label, s.created_at, s.updated_at,
-			i.state, i.capabilities
+			i.state, i.capabilities, s.workspace_binding, s.workspace_requested_ref, s.workspace_execution_ref
 			FROM sessions s
 			JOIN session_incarnations i ON i.incarnation_id = s.current_incarnation_id`)
 		if err != nil {
@@ -32,16 +32,40 @@ func (n *Node) ListManagedSessions(ctx context.Context, rr domain.ReadRequest) (
 			var sess sessionRecord
 			var inc incarnationRecord
 			var capsJSON string
+			var bindingRaw, requestedRaw, executionRaw []byte
 			if err := rows.Scan(&sess.SessionID, &sess.Adapter, &sess.CurrentIncarnationID,
 				&sess.ControlEpoch, &sess.ModelLabel, &sess.CreatedAt, &sess.UpdatedAt,
-				&inc.State, &capsJSON); err != nil {
+				&inc.State, &capsJSON, &bindingRaw, &requestedRaw, &executionRaw); err != nil {
 				return domain.Err(domain.CodeInternal)
+			}
+			if len(bindingRaw) > 0 {
+				binding, err := domain.DecodeWorkspaceBinding(bindingRaw)
+				if err != nil {
+					return err
+				}
+				sess.WorkspaceBinding = &binding
+			}
+			if len(requestedRaw) > 0 {
+				ref, err := domain.DecodeWorkspaceRef(requestedRaw)
+				if err != nil {
+					return err
+				}
+				sess.RequestedWorkspaceRef = &ref
+			}
+			if len(executionRaw) > 0 {
+				ref, err := domain.DecodeWorkspaceRef(executionRaw)
+				if err != nil {
+					return err
+				}
+				sess.ExecutionWorkspaceRef = &ref
 			}
 			inc.IncarnationID = sess.CurrentIncarnationID
 			if err := decodeCapabilities(capsJSON, &inc.Capabilities); err != nil {
 				return err
 			}
-			out = append(out, *sessionView(&sess, &inc))
+			view := n.sessionView(&sess, &inc)
+			view.BindingSummary = n.projectWorkspaceBindingSummary(sess.WorkspaceBinding, sess.RequestedWorkspaceRef, sess.ExecutionWorkspaceRef, false, "")
+			out = append(out, *view)
 		}
 		if err := rows.Err(); err != nil {
 			return domain.Err(domain.CodeInternal)

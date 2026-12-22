@@ -113,3 +113,20 @@ func (f *Fake) ExecuteTool(exec domain.ToolExecution) (domain.ToolResult, error)
 		Output:     "fake-effect:" + exec.ToolCallID + ":" + hex.EncodeToString(h),
 	}, nil
 }
+
+// Descriptor makes the built-in fake driver's test-only status explicit. It
+// must never appear in production discovery or replace a real Driver.
+func (f *Fake) Descriptor() DriverDescriptor {
+	caps := DefaultCapabilities()
+	return DriverDescriptor{
+		DriverID: DriverIDFake, AgentName: NameFake,
+		Protocol: "in-memory", ProtocolVersions: []string{"1"},
+		StaticCapabilities: caps, StaticCapabilityIDs: caps.List(),
+		SupportedEntryKinds: []string{
+			ObservedKindMessageUser, ObservedKindMessageAssistant,
+			ObservedKindToolCall, ObservedKindToolResult, ObservedKindApprovalSettled,
+		},
+		ProbeMethod: "test_only", ControlMode: ControlManaged, TestOnly: true,
+		Restrictions: []string{"test_only", "never_in_production"},
+	}
+}

@@ -23,19 +23,30 @@ const (
 	EventCommandAccepted           = "command.accepted"
 	EventCommandRejected           = "command.rejected"
 	EventCommandCompleted          = "command.completed"
+
+	EventWorkspaceBindingVerified        = "workspace.binding.verified"
+	EventWorkspaceBindingDriftDetected   = "workspace.binding.drift_detected"
+	EventWorkspaceBindingStaleMarked     = "workspace.binding.stale_marked"
+	EventWorkspaceBindingRebindAccepted  = "workspace.binding.rebind.accepted"
+	EventWorkspaceBindingRebindCompleted = "workspace.binding.rebind.completed"
+	EventWorkspaceBindingRebindFailed    = "workspace.binding.rebind.failed"
+	EventWorkspaceBindingForked          = "workspace.binding.forked"
 )
 
 type sessionRecord struct {
-	SessionID            string
-	Adapter              string
-	NativeSessionRef     string
-	CurrentIncarnationID string
-	ControlEpoch         uint64
-	AdapterConfig        []byte
-	ObservedSource       string
-	ModelLabel           string
-	CreatedAt            int64
-	UpdatedAt            int64
+	SessionID             string
+	Adapter               string
+	NativeSessionRef      string
+	CurrentIncarnationID  string
+	ControlEpoch          uint64
+	AdapterConfig         []byte
+	ObservedSource        string
+	ModelLabel            string
+	CreatedAt             int64
+	UpdatedAt             int64
+	WorkspaceBinding      *domain.WorkspaceBinding
+	RequestedWorkspaceRef *domain.WorkspaceRef
+	ExecutionWorkspaceRef *domain.WorkspaceRef
 }
 
 type incarnationRecord struct {
@@ -57,8 +68,9 @@ func loadSessionQ(ctx context.Context, q interface {
 }, sessionID string) (*sessionRecord, error) {
 	var s sessionRecord
 	var cfg []byte
-	err := q.QueryRowContext(ctx, `SELECT session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, observed_source, model_label, created_at, updated_at FROM sessions WHERE session_id = ?`, sessionID).
-		Scan(&s.SessionID, &s.Adapter, &s.NativeSessionRef, &s.CurrentIncarnationID, &s.ControlEpoch, &cfg, &s.ObservedSource, &s.ModelLabel, &s.CreatedAt, &s.UpdatedAt)
+	var bindingRaw, requestedRaw, executionRaw []byte
+	err := q.QueryRowContext(ctx, `SELECT session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, observed_source, model_label, created_at, updated_at, workspace_binding, workspace_requested_ref, workspace_execution_ref FROM sessions WHERE session_id = ?`, sessionID).
+		Scan(&s.SessionID, &s.Adapter, &s.NativeSessionRef, &s.CurrentIncarnationID, &s.ControlEpoch, &cfg, &s.ObservedSource, &s.ModelLabel, &s.CreatedAt, &s.UpdatedAt, &bindingRaw, &requestedRaw, &executionRaw)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -66,6 +78,27 @@ func loadSessionQ(ctx context.Context, q interface {
 		return nil, domain.Err(domain.CodeInternal)
 	}
 	s.AdapterConfig = cfg
+	if len(bindingRaw) > 0 {
+		binding, err := domain.DecodeWorkspaceBinding(bindingRaw)
+		if err != nil {
+			return nil, err
+		}
+		s.WorkspaceBinding = &binding
+	}
+	if len(requestedRaw) > 0 {
+		ref, err := domain.DecodeWorkspaceRef(requestedRaw)
+		if err != nil {
+			return nil, err
+		}
+		s.RequestedWorkspaceRef = &ref
+	}
+	if len(executionRaw) > 0 {
+		ref, err := domain.DecodeWorkspaceRef(executionRaw)
+		if err != nil {
+			return nil, err
+		}
+		s.ExecutionWorkspaceRef = &ref
+	}
 	return &s, nil
 }
 
@@ -112,7 +145,7 @@ func (n *Node) loadCurrentSession(ctx context.Context, q interface {
 	return sess, inc, nil
 }
 
-func sessionView(sess *sessionRecord, inc *incarnationRecord) *SessionView {
+func (n *Node) sessionView(sess *sessionRecord, inc *incarnationRecord) *SessionView {
 	if sess == nil {
 		return nil
 	}
@@ -132,7 +165,34 @@ func sessionView(sess *sessionRecord, inc *incarnationRecord) *SessionView {
 		v.State = inc.State
 		v.Capabilities = append([]string(nil), inc.Capabilities...)
 	}
+	n.applyDriverMetadata(v, sess.Adapter)
 	return v
+}
+
+func (n *Node) applyDriverMetadata(v *SessionView, adapterName string) {
+	if v == nil || n == nil {
+		return
+	}
+	drv, ok := n.adapterByName(adapterName).(adapter.Driver)
+	if !ok {
+		return
+	}
+	desc := drv.Descriptor()
+	v.DriverID = desc.DriverID
+	v.ControlMode = string(desc.ControlMode)
+	v.Degraded = desc.Degraded
+	v.Restrictions = append([]string(nil), desc.Restrictions...)
+	v.CapabilitySources = []adapter.CapabilitySource{{Source: "manifest", Capabilities: append([]string(nil), desc.StaticCapabilityIDs...)}}
+	if len(v.Capabilities) > 0 {
+		v.CapabilitySources = append(v.CapabilitySources, adapter.CapabilitySource{Source: "effective", Capabilities: append([]string(nil), v.Capabilities...)})
+	}
+}
+
+func effectiveDriverCapabilities(ad adapter.Adapter, caps adapter.Capabilities) adapter.Capabilities {
+	if drv, ok := ad.(adapter.Driver); ok {
+		return caps.Intersect(drv.Descriptor().StaticCapabilities)
+	}
+	return caps
 }
 
 func approvalView(r *approvalRow) ApprovalView {
@@ -153,35 +213,44 @@ func approvalView(r *approvalRow) ApprovalView {
 }
 
 type eventPayload struct {
-	SessionID        string   `json:"session_id,omitempty"`
-	IncarnationID    string   `json:"incarnation_id,omitempty"`
-	CommandID        string   `json:"command_id,omitempty"`
-	Type             string   `json:"type,omitempty"`
-	Outcome          string   `json:"outcome,omitempty"`
-	ReasonCode       string   `json:"reason_code,omitempty"`
-	ApprovalID       string   `json:"approval_id,omitempty"`
-	ExecutionID      string   `json:"execution_id,omitempty"`
-	From             string   `json:"from,omitempty"`
-	To               string   `json:"to,omitempty"`
-	State            string   `json:"state,omitempty"`
-	Epoch            uint64   `json:"epoch,omitempty"`
-	Adapter          string   `json:"adapter,omitempty"`
-	NativeSessionRef string   `json:"native_session_ref,omitempty"`
-	Capabilities     []string `json:"capabilities,omitempty"`
-	Text             string   `json:"text,omitempty"`
-	Assistant        string   `json:"assistant,omitempty"`
-	ToolCallID       string   `json:"tool_call_id,omitempty"`
-	ActionKind       string   `json:"action_kind,omitempty"`
-	ActionSummary    string   `json:"action_summary,omitempty"`
-	StreamID         string   `json:"stream_id,omitempty"`
-	Status           string   `json:"status,omitempty"`
-	ExecutionStatus  string   `json:"execution_status,omitempty"`
-	ResultCode       string   `json:"result_code,omitempty"`
-	Output           string   `json:"output,omitempty"`
-	Executed         *bool    `json:"executed,omitempty"`
-	ObservedSource   string   `json:"observed_source,omitempty"`
-	ModelLabel       string   `json:"model_label,omitempty"`
-	Model            string   `json:"model,omitempty"`
+	SessionID           string   `json:"session_id,omitempty"`
+	IncarnationID       string   `json:"incarnation_id,omitempty"`
+	CommandID           string   `json:"command_id,omitempty"`
+	Type                string   `json:"type,omitempty"`
+	Outcome             string   `json:"outcome,omitempty"`
+	ReasonCode          string   `json:"reason_code,omitempty"`
+	ApprovalID          string   `json:"approval_id,omitempty"`
+	ExecutionID         string   `json:"execution_id,omitempty"`
+	From                string   `json:"from,omitempty"`
+	To                  string   `json:"to,omitempty"`
+	State               string   `json:"state,omitempty"`
+	Epoch               uint64   `json:"epoch,omitempty"`
+	Adapter             string   `json:"adapter,omitempty"`
+	NativeSessionRef    string   `json:"native_session_ref,omitempty"`
+	Capabilities        []string `json:"capabilities,omitempty"`
+	Text                string   `json:"text,omitempty"`
+	Assistant           string   `json:"assistant,omitempty"`
+	ToolCallID          string   `json:"tool_call_id,omitempty"`
+	ActionKind          string   `json:"action_kind,omitempty"`
+	ActionSummary       string   `json:"action_summary,omitempty"`
+	StreamID            string   `json:"stream_id,omitempty"`
+	Status              string   `json:"status,omitempty"`
+	ExecutionStatus     string   `json:"execution_status,omitempty"`
+	ResultCode          string   `json:"result_code,omitempty"`
+	Output              string   `json:"output,omitempty"`
+	Executed            *bool    `json:"executed,omitempty"`
+	ObservedSource      string   `json:"observed_source,omitempty"`
+	ModelLabel          string   `json:"model_label,omitempty"`
+	Model               string   `json:"model,omitempty"`
+	WorkspaceBindingID  string   `json:"workspace_binding_id,omitempty"`
+	WorkspaceGeneration uint64   `json:"workspace_generation,omitempty"`
+	WorkspaceLeaseEpoch uint64   `json:"workspace_lease_epoch,omitempty"`
+	WorkspaceStatus     string   `json:"workspace_status,omitempty"`
+	LastConfirmedAt     string   `json:"last_confirmed_at,omitempty"`
+	DriftReasons        []string `json:"drift_reasons,omitempty"`
+	RebindCount         uint32   `json:"rebind_count,omitempty"`
+	Reason              string   `json:"reason,omitempty"`
+	TargetSessionID     string   `json:"target_session_id,omitempty"`
 }
 
 func appendEvent(ctx context.Context, ap *eventstore.Appender, streamID, eventType, visibility string, now int64,

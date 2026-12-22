@@ -264,7 +264,7 @@ func (h *ControlHandler) SubmitTicketCommand(ctx context.Context, req *connect.R
 		Target:   domain.CommandTarget{NodeID: m.GetTargetNodeId(), SessionID: m.GetTargetSessionId(), IncarnationID: m.GetTargetIncarnationId()},
 		Actor:    domain.CommandActor{Kind: m.GetActorKind(), ID: m.GetActorId(), DeviceID: m.GetActorDeviceId()},
 		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(),
-		Preconditions: domain.CommandPreconditions{Epoch: m.GetPreconditionEpoch(), State: m.GetPreconditionState(), ExpectedSeq: m.GetPreconditionExpectedSeq()},
+		Preconditions: domain.CommandPreconditions{Epoch: m.GetPreconditionEpoch(), State: m.GetPreconditionState(), ExpectedSeq: m.GetPreconditionExpectedSeq(), WorkspaceGeneration: m.GetPreconditionWorkspaceGeneration(), LeaseEpoch: m.GetPreconditionLeaseEpoch()},
 		Payload:       m.GetPayload(), PayloadHash: m.GetPayloadHash(), SignerID: m.GetSignerId(), Signature: m.GetSignature(),
 	}
 	res, err := h.svc.SubmitTicketCommand(ctx, control.TicketCommandRequest{Envelope: env})
@@ -305,7 +305,7 @@ func (h *ControlHandler) SubmitSuperBotCommand(ctx context.Context, req *connect
 		Target:   domain.CommandTarget{NodeID: m.GetTargetNodeId(), SessionID: m.GetTargetSessionId(), IncarnationID: m.GetTargetIncarnationId()},
 		Actor:    domain.CommandActor{Kind: m.GetActorKind(), ID: m.GetActorId(), DeviceID: m.GetActorDeviceId()},
 		IssuedAt: m.GetIssuedAt(), ExpiresAt: m.GetExpiresAt(),
-		Preconditions: domain.CommandPreconditions{Epoch: m.GetPreconditionEpoch(), State: m.GetPreconditionState(), ExpectedSeq: m.GetPreconditionExpectedSeq()},
+		Preconditions: domain.CommandPreconditions{Epoch: m.GetPreconditionEpoch(), State: m.GetPreconditionState(), ExpectedSeq: m.GetPreconditionExpectedSeq(), WorkspaceGeneration: m.GetPreconditionWorkspaceGeneration(), LeaseEpoch: m.GetPreconditionLeaseEpoch()},
 		Payload:       m.GetPayload(), PayloadHash: m.GetPayloadHash(), SignerID: m.GetSignerId(), Signature: m.GetSignature(),
 	}
 	res, err := h.svc.SubmitSuperBotCommand(ctx, control.SuperBotCommandRequest{Envelope: env})

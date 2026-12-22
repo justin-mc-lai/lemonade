@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "driver": "codex-app-server",
+  "cli": "codex",
+  "cwd": "<HOME>/Developer/personal/lemonade",
+  "collected_at": "2026-12-22T02:50:34Z",
+  "fixture": false,
+  "note": "Real local Codex app-server; no fake CLI or private storage access.",
+  "version": "codex-cli 0.178.0",
+  "old_incarnation": {
+    "thread_id": "01a29ba8-6781-76c2-8de7-e1f9e6b5af84",
+    "model": "group/daily",
+    "turn_id": "01a29ba8-685e-7bf1-bfd3-31fdc7a87bde",
+    "outcome": {
+      "completed": true,
+      "status": "completed",
+      "assistant": "TAKEOVER_BEFORE"
+    }
+  },
+  "new_incarnation": {
+    "thread_id": "01a29ba8-6781-76c2-8de7-e1f9e6b5af84",
+    "model": "group/daily",
+    "turn_id": "01a29ba8-90db-7df2-bc0d-0942575bbf7f",
+    "outcome": {
+      "completed": true,
+      "status": "completed",
+      "assistant": "TAKEOVER_AFTER"
+    },
+    "same_native_thread": true
+  },
+  "pass": true
+}

@@ -310,7 +310,7 @@ func (e *SuperBotExecutor) ListAgents(ctx context.Context, spaceID string, nodeI
 		}
 		for _, v := range views {
 			ap := superbot.AgentProbe{
-				Agent: v.GetAgent(), Version: v.GetVersion(), Installed: v.GetInstalled(), Available: v.GetAvailable(),
+				Agent: v.GetAgent(), DriverID: v.GetDriverId(), Version: v.GetVersion(), Installed: v.GetInstalled(), Available: v.GetAvailable(),
 				Status: v.GetStatus(), ReasonCode: v.GetReasonCode(), Capabilities: append([]string(nil), v.GetCapabilities()...),
 				ModelSelection: v.GetModelSelection(), Restrictions: append([]string(nil), v.GetRestrictions()...),
 			}

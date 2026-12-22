@@ -17,6 +17,7 @@ service NodeService {
   rpc ListObservedSessions(ListObservedSessionsRequest) returns (ListObservedSessionsResponse);
   rpc ListManagedSessions(ListManagedSessionsRequest) returns (ListManagedSessionsResponse);
   rpc GetObservedSession(GetObservedSessionRequest) returns (GetObservedSessionResponse);
+  rpc GetTranscriptPage(GetTranscriptPageRequest) returns (GetTranscriptPageResponse);
   rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
   rpc GetWorktree(GetWorktreeRequest) returns (GetWorktreeResponse);
   rpc GetLease(GetLeaseRequest) returns (GetLeaseResponse);
@@ -40,6 +41,8 @@ message CommandPreconditions {
   uint64 epoch = 1;
   string state = 2;
   uint64 expected_seq = 3;
+  uint64 workspace_generation = 4;
+  uint64 lease_epoch = 5;
 }
 
 message CommandEnvelope {
@@ -82,6 +85,46 @@ message GetCommandResultResponse {
   SubmitCommandResponse result = 1;
 }
 
+message CapabilitySourceView {
+  string source = 1;
+  repeated string capabilities = 2;
+}
+
+// WorktreeRefSummary carries only a safe repository label and short base
+// digest. No worktree path handle crosses the node boundary.
+message WorktreeRefSummary {
+  string repository_id = 1;
+  string base_sha = 2;
+}
+
+// WorkspaceRefSummary is the safe projection of a requested or execution
+// workspace reference. cwd_handle is an opaque node-local digest, never a raw
+// path.
+message WorkspaceRefSummary {
+  string workspace_id = 1;
+  string cwd_handle = 2;
+  string isolation_preference = 3;
+  string verified_at = 4;
+  repeated WorktreeRefSummary worktrees = 5;
+}
+
+// WorkspaceBindingSummary is the node's authoritative, user-safe projection of
+// a session's workspace binding. It carries no native absolute path, bare cwd,
+// internal node id, or raw error code.
+message WorkspaceBindingSummary {
+  string status = 1;
+  uint64 generation = 2;
+  uint64 lease_epoch = 3;
+  string last_confirmed_at = 4;
+  repeated string drift_reasons = 5;
+  string selected_workspace = 6;
+  string actual_execution_location = 7;
+  bool write_paused = 8;
+  string reason = 9;
+  WorkspaceRefSummary requested_ref = 10;
+  WorkspaceRefSummary execution_ref = 11;
+}
+
 message SessionView {
   string session_id = 1;
   string adapter = 2;
@@ -94,6 +137,12 @@ message SessionView {
   int64 updated_at = 9;
   string observed_source = 10;
   string model_label = 11;
+  string driver_id = 12;
+  string control_mode = 13;
+  bool degraded = 14;
+  repeated string restrictions = 15;
+  repeated CapabilitySourceView capability_sources = 16;
+  WorkspaceBindingSummary binding_summary = 17;
 }
 
 message ApprovalView {
@@ -202,6 +251,10 @@ message AgentView {
   repeated ModelLabel models = 8;
   string model_selection = 9;
   repeated string restrictions = 10;
+  string driver_id = 11;
+  string control_mode = 12;
+  bool degraded = 13;
+  repeated CapabilitySourceView capability_sources = 14;
 }
 
 message ListAgentsResponse {
@@ -234,7 +287,7 @@ message ObservedSessionView {
   string native_session_id = 2;
   string title = 3;
   string summary = 4;
-  string cwd = 5;
+  string cwd_handle = 5;
   string model = 6;
   int64 updated_at = 7;
   uint32 event_count = 8;
@@ -242,6 +295,11 @@ message ObservedSessionView {
   bool read_only = 10;
   repeated string capabilities = 11;
   bool restore_supported = 12;
+  string driver_id = 13;
+  string control_mode = 14;
+  bool degraded = 15;
+  repeated string restrictions = 16;
+  WorkspaceBindingSummary binding_summary = 17;
 }
 
 message ListObservedSessionsResponse {
@@ -264,6 +322,29 @@ message ObservedEventView {
   string approval_status = 6;
   int64 occurred_at = 7;
   string cursor = 8;
+  string time_source = 9;
+  bool occurred_at_unknown = 10;
+}
+
+message GetTranscriptPageRequest {
+  ReadRequest read_request = 1;
+  string adapter = 2;
+  string native_session_id = 3;
+  string direction = 4;
+  string cursor = 5;
+  uint32 limit = 6;
+}
+
+message GetTranscriptPageResponse {
+  string generation = 1;
+  repeated ObservedEventView events = 2;
+  string older_cursor = 3;
+  string newer_cursor = 4;
+  bool has_older = 5;
+  bool has_newer = 6;
+  bool reset = 7;
+  uint64 snapshot_seq = 8;
+  uint32 page_bytes = 9;
 }
 
 message GetObservedSessionResponse {

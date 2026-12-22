@@ -14,7 +14,13 @@ const (
 	CommandTypeSessionStop      = "session.stop"
 	CommandTypeSessionRestore   = "session.restore"
 	CommandTypeSessionInterrupt = "session.interrupt"
+	CommandTypeSessionTakeover  = "session.takeover"
+	CommandTypeSessionSetModel  = "session.set_model"
+	CommandTypeSessionSetPerm   = "session.set_permission_mode"
 	CommandTypeApprovalResolve  = "approval.resolve"
+	CommandTypeWorkspaceVerify  = "workspace.verify"
+	CommandTypeSessionRebind    = "session.rebind_workspace"
+	CommandTypeSessionFork      = "session.fork"
 
 	CommandTypeWorkspaceResolve      = "workspace.resolve"
 	CommandTypeWorkspaceLeaseAcquire = "workspace.lease.acquire"
@@ -41,9 +47,11 @@ type CommandActor struct {
 }
 
 type CommandPreconditions struct {
-	Epoch       uint64
-	State       string
-	ExpectedSeq uint64
+	Epoch               uint64
+	State               string
+	ExpectedSeq         uint64
+	WorkspaceGeneration uint64
+	LeaseEpoch          uint64
 }
 
 type CommandEnvelope struct {
@@ -69,7 +77,10 @@ func commandActorValue(a CommandActor) Value {
 	return StructValue(F(1, TextValue(a.Kind)), F(2, TextValue(a.ID)), F(3, TextValue(a.DeviceID)))
 }
 func commandPreconditionsValue(p CommandPreconditions) Value {
-	return StructValue(F(1, U64Value(p.Epoch)), F(2, TextValue(p.State)), F(3, U64Value(p.ExpectedSeq)))
+	return StructValue(
+		F(1, U64Value(p.Epoch)), F(2, TextValue(p.State)), F(3, U64Value(p.ExpectedSeq)),
+		F(4, U64Value(p.WorkspaceGeneration)), F(5, U64Value(p.LeaseEpoch)),
+	)
 }
 
 func commandEnvelopeValue(env CommandEnvelope) Value {
@@ -134,12 +145,25 @@ func CommandEnvelopeValueForControl(env CommandEnvelope) Value {
 // Payload codecs
 
 type SessionStartPayload struct {
-	Adapter  string
-	Scenario []byte
+	Adapter            string
+	Scenario           []byte
+	ExecutorAgent      string
+	ExecutorModelLabel string
+	ExecutorDriverID   string
 }
 
 func EncodeSessionStartPayload(p SessionStartPayload) []byte {
-	b, _ := Encode(StructValue(F(1, TextValue(p.Adapter)), F(2, BytesValue(p.Scenario))))
+	v := StructValue(F(1, TextValue(p.Adapter)), F(2, BytesValue(p.Scenario)))
+	if p.ExecutorAgent != "" {
+		v.Fields = append(v.Fields, F(3, TextValue(p.ExecutorAgent)))
+	}
+	if p.ExecutorModelLabel != "" {
+		v.Fields = append(v.Fields, F(4, TextValue(p.ExecutorModelLabel)))
+	}
+	if p.ExecutorDriverID != "" {
+		v.Fields = append(v.Fields, F(5, TextValue(p.ExecutorDriverID)))
+	}
+	b, _ := Encode(v)
 	return b
 }
 
@@ -156,7 +180,17 @@ func DecodeSessionStartPayload(b []byte) (SessionStartPayload, error) {
 	if err != nil {
 		return SessionStartPayload{}, Err(CodeInvalidPayload)
 	}
-	return SessionStartPayload{Adapter: adapter, Scenario: scenario}, nil
+	out := SessionStartPayload{Adapter: adapter, Scenario: scenario}
+	if v, err := fieldText(v, 3); err == nil {
+		out.ExecutorAgent = v
+	}
+	if v, err := fieldText(v, 4); err == nil {
+		out.ExecutorModelLabel = v
+	}
+	if v, err := fieldText(v, 5); err == nil {
+		out.ExecutorDriverID = v
+	}
+	return out, nil
 }
 
 type SessionSendPromptPayload struct{ Text string }
@@ -297,4 +331,76 @@ func DecodeSessionInterruptPayload(b []byte) error {
 		return Err(CodeInvalidPayload)
 	}
 	return nil
+}
+
+// SessionTakeoverPayload describes a verified handoff of an existing native
+// session into a new node-owned incarnation. The native session ID and model
+// label are validated against the latest probe before any process is touched.
+type SessionTakeoverPayload struct {
+	Adapter                     string
+	NativeSessionID             string
+	ModelLabel                  string
+	Scenario                    []byte
+	Reason                      string
+	ExpectedWorkspaceGeneration uint64
+}
+
+func EncodeSessionTakeoverPayload(p SessionTakeoverPayload) []byte {
+	b, _ := Encode(StructValue(
+		F(1, TextValue(p.Adapter)), F(2, TextValue(p.NativeSessionID)),
+		F(3, TextValue(p.ModelLabel)), F(4, BytesValue(p.Scenario)), F(5, TextValue(p.Reason)),
+		F(6, U64Value(p.ExpectedWorkspaceGeneration)),
+	))
+	return b
+}
+
+func DecodeSessionTakeoverPayload(b []byte) (SessionTakeoverPayload, error) {
+	v, err := Decode(b)
+	if err != nil {
+		return SessionTakeoverPayload{}, Err(CodeInvalidPayload)
+	}
+	adapterName, err := fieldText(v, 1)
+	if err != nil || adapterName == "" {
+		return SessionTakeoverPayload{}, Err(CodeInvalidPayload)
+	}
+	nativeID, err := fieldText(v, 2)
+	if err != nil || nativeID == "" {
+		return SessionTakeoverPayload{}, Err(CodeInvalidPayload)
+	}
+	modelLabel, _ := fieldText(v, 3)
+	scenario, err := fieldBytes(v, 4)
+	if err != nil {
+		return SessionTakeoverPayload{}, Err(CodeInvalidPayload)
+	}
+	reason, _ := fieldText(v, 5)
+	expectedGeneration, _ := fieldU64(v, 6)
+	return SessionTakeoverPayload{
+		Adapter: adapterName, NativeSessionID: nativeID, ModelLabel: modelLabel,
+		Scenario: scenario, Reason: reason, ExpectedWorkspaceGeneration: expectedGeneration,
+	}, nil
+}
+
+// SessionControlValuePayload is the shared codec for runtime model and
+// permission-mode selection commands.
+type SessionControlValuePayload struct {
+	Value  string
+	Reason string
+}
+
+func EncodeSessionControlValuePayload(p SessionControlValuePayload) []byte {
+	b, _ := Encode(StructValue(F(1, TextValue(p.Value)), F(2, TextValue(p.Reason))))
+	return b
+}
+
+func DecodeSessionControlValuePayload(b []byte) (SessionControlValuePayload, error) {
+	v, err := Decode(b)
+	if err != nil {
+		return SessionControlValuePayload{}, Err(CodeInvalidPayload)
+	}
+	value, err := fieldText(v, 1)
+	if err != nil || value == "" {
+		return SessionControlValuePayload{}, Err(CodeInvalidPayload)
+	}
+	reason, _ := fieldText(v, 2)
+	return SessionControlValuePayload{Value: value, Reason: reason}, nil
 }

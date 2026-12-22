@@ -195,6 +195,15 @@ func (s *server) handleRequest(idRaw json.RawMessage, method string, paramsRaw j
 		_ = json.Unmarshal(paramsRaw, &params)
 	}
 	switch method {
+	case "account/read":
+		if custom := os.Getenv("FAKE_CODEX_ACCOUNT_JSON"); custom != "" {
+			var res map[string]any
+			if json.Unmarshal([]byte(custom), &res) == nil {
+				s.respond(id, res)
+				return
+			}
+		}
+		s.respond(id, map[string]any{"account": nil, "requiresOpenaiAuth": false})
 	case "initialize":
 		res := map[string]any{"serverInfo": map[string]any{"name": "fake-codex", "version": "0.178.0"}}
 		if s.secret != "" {

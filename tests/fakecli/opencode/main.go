@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,6 +26,49 @@ func main() {
 	logInvocation(args)
 	if secret := os.Getenv("FAKE_OPENCODE_SECRET"); secret != "" {
 		fmt.Fprintln(os.Stderr, "secret "+secret)
+	}
+	if len(args) == 1 && args[0] == "acp" {
+		if os.Getenv("FAKE_OPENCODE_ACP_FAIL") == "1" {
+			fmt.Fprintln(os.Stderr, "protocol failed")
+			os.Exit(1)
+		}
+		sc := bufio.NewScanner(os.Stdin)
+		for sc.Scan() {
+			var msg struct {
+				ID     *int   `json:"id"`
+				Method string `json:"method"`
+			}
+			if json.Unmarshal(sc.Bytes(), &msg) != nil {
+				continue
+			}
+			switch msg.Method {
+			case "initialize":
+				if os.Getenv("FAKE_OPENCODE_ACP_AUTH_FAIL") == "1" {
+					fmt.Println(`{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"not logged in"}}`)
+					continue
+				}
+				resp := map[string]any{
+					"jsonrpc": "2.0", "id": 1,
+					"result": map[string]any{
+						"protocolVersion": 1,
+						"agentCapabilities": map[string]any{
+							"loadSession":         true,
+							"promptCapabilities":  map[string]any{"embeddedContext": true},
+							"sessionCapabilities": map[string]any{"list": map[string]any{}, "resume": map[string]any{}, "fork": map[string]any{}, "close": map[string]any{}},
+						},
+						"authMethods": []map[string]any{{"id": "opencode-login", "name": "Login"}},
+						"agentInfo":   map[string]any{"name": "OpenCode", "version": "2.4.3-fake"},
+					},
+				}
+				b, _ := json.Marshal(resp)
+				fmt.Println(string(b))
+			case "session/list":
+				resp := map[string]any{"jsonrpc": "2.0", "id": 2, "result": map[string]any{"sessions": []any{}, "nextCursor": ""}}
+				b, _ := json.Marshal(resp)
+				fmt.Println(string(b))
+			}
+		}
+		return
 	}
 	if len(args) == 1 && args[0] == "--version" {
 		fmt.Println("2.4.3-fake")

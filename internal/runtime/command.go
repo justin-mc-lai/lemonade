@@ -37,28 +37,36 @@ func resultFromInbox(e *command.InboxEntry) *CommandResult {
 }
 
 type resultPayload struct {
-	CommandID        string   `json:"command_id,omitempty"`
-	Status           string   `json:"status,omitempty"`
-	ReasonCode       string   `json:"reason_code,omitempty"`
-	SessionID        string   `json:"session_id,omitempty"`
-	IncarnationID    string   `json:"incarnation_id,omitempty"`
-	State            string   `json:"state,omitempty"`
-	Epoch            uint64   `json:"epoch,omitempty"`
-	Capabilities     []string `json:"capabilities,omitempty"`
-	StreamID         string   `json:"stream_id,omitempty"`
-	NativeSessionRef string   `json:"native_session_ref,omitempty"`
-	ApprovalID       string   `json:"approval_id,omitempty"`
-	ExecutionID      string   `json:"execution_id,omitempty"`
-	ExecutionStatus  string   `json:"execution_status,omitempty"`
-	Idempotent       bool     `json:"idempotent,omitempty"`
-	Assistant        string   `json:"assistant,omitempty"`
-	ToolCallID       string   `json:"tool_call_id,omitempty"`
-	ResultCode       string   `json:"result_code,omitempty"`
-	Output           string   `json:"output,omitempty"`
-	ObservedSource   string   `json:"observed_source,omitempty"`
-	ModelLabel       string   `json:"model_label,omitempty"`
-	Adapter          string   `json:"adapter,omitempty"`
-	Decision         string   `json:"decision,omitempty"`
+	CommandID           string   `json:"command_id,omitempty"`
+	Status              string   `json:"status,omitempty"`
+	ReasonCode          string   `json:"reason_code,omitempty"`
+	SessionID           string   `json:"session_id,omitempty"`
+	IncarnationID       string   `json:"incarnation_id,omitempty"`
+	State               string   `json:"state,omitempty"`
+	Epoch               uint64   `json:"epoch,omitempty"`
+	Capabilities        []string `json:"capabilities,omitempty"`
+	StreamID            string   `json:"stream_id,omitempty"`
+	NativeSessionRef    string   `json:"native_session_ref,omitempty"`
+	ApprovalID          string   `json:"approval_id,omitempty"`
+	ExecutionID         string   `json:"execution_id,omitempty"`
+	ExecutionStatus     string   `json:"execution_status,omitempty"`
+	Idempotent          bool     `json:"idempotent,omitempty"`
+	Assistant           string   `json:"assistant,omitempty"`
+	ToolCallID          string   `json:"tool_call_id,omitempty"`
+	ResultCode          string   `json:"result_code,omitempty"`
+	Output              string   `json:"output,omitempty"`
+	ObservedSource      string   `json:"observed_source,omitempty"`
+	ModelLabel          string   `json:"model_label,omitempty"`
+	Model               string   `json:"model,omitempty"`
+	Adapter             string   `json:"adapter,omitempty"`
+	Decision            string   `json:"decision,omitempty"`
+	TargetSessionID     string   `json:"target_session_id,omitempty"`
+	WorkspaceBindingID  string   `json:"workspace_binding_id,omitempty"`
+	WorkspaceGeneration uint64   `json:"workspace_generation,omitempty"`
+	WorkspaceStatus     string   `json:"workspace_status,omitempty"`
+	LastConfirmedAt     string   `json:"last_confirmed_at,omitempty"`
+	DriftReasons        []string `json:"drift_reasons,omitempty"`
+	Drifted             bool     `json:"drifted,omitempty"`
 }
 
 func (n *Node) SubmitCommand(ctx context.Context, env domain.CommandEnvelope) (*CommandResult, error) {
@@ -160,8 +168,18 @@ func (n *Node) processNewCommandTx(ctx context.Context, tx *sql.Tx, ap *eventsto
 		return n.handleInterruptTx(ctx, tx, ap, env, now)
 	case domain.CommandTypeSessionRestore:
 		return n.handleSessionRestoreTx(ctx, tx, ap, env, now)
+	case domain.CommandTypeSessionTakeover:
+		return n.handleSessionTakeoverTx(ctx, tx, ap, env, now)
 	case domain.CommandTypeApprovalResolve:
 		return n.handleApprovalResolveTx(ctx, tx, ap, env, now)
+	case domain.CommandTypeWorkspaceVerify:
+		return n.handleWorkspaceVerifyTx(ctx, tx, ap, env, now)
+	case domain.CommandTypeSessionRebind:
+		return n.handleSessionRebindTx(ctx, tx, ap, env, now)
+	case domain.CommandTypeSessionFork:
+		return n.handleSessionForkTx(ctx, tx, ap, env, now)
+	case domain.CommandTypeSessionSetModel, domain.CommandTypeSessionSetPerm:
+		return n.handleSessionControlTx(ctx, tx, ap, env, now)
 	case domain.CommandTypeWorkspaceResolve, domain.CommandTypeWorkspaceLeaseAcquire,
 		domain.CommandTypeWorkspaceLeaseRenew, domain.CommandTypeWorkspaceLeaseRelease,
 		domain.CommandTypeWorkspaceCheckpoint, domain.CommandTypeWorkspaceCleanup:
@@ -243,6 +261,10 @@ func (n *Node) loadCommandSessionTx(ctx context.Context, tx *sql.Tx, ap *eventst
 		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeInvalidState, now)
 		return nil, nil, res, err
 	}
+	if code := workspaceWriteGuard(env, sess); code != "" {
+		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, code, now)
+		return nil, nil, res, err
+	}
 	return sess, inc, nil, nil
 }
 
@@ -264,8 +286,12 @@ func (n *Node) handleSessionStartTx(ctx context.Context, tx *sql.Tx, ap *eventst
 	}
 	if payload.Adapter != adapter.NameFake {
 		ad := n.adapterByName(payload.Adapter)
-		if ad == nil || !ad.Capabilities().Supports(domain.CommandTypeSessionStart) {
+		if ad == nil || !effectiveDriverCapabilities(ad, ad.Capabilities()).Supports(domain.CommandTypeSessionStart) {
 			res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeUnsupportedCapability, now)
+			return res, nil, rerr
+		}
+		if code := n.validateExecutorSelection(ctx, ad, payload); code != "" {
+			res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, code, now)
 			return res, nil, rerr
 		}
 		return n.handleManagedStartTx(ctx, tx, ap, env, payload, ad, now)
@@ -311,8 +337,9 @@ func (n *Node) handleSessionStartTx(ctx context.Context, tx *sql.Tx, ap *eventst
 		CreatedAt:            now,
 		UpdatedAt:            now,
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO sessions(session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, created_at, updated_at)
-		VALUES(?,?,?,?,?,?,?,?)`, sess.SessionID, sess.Adapter, sess.NativeSessionRef, sess.CurrentIncarnationID, sess.ControlEpoch, sess.AdapterConfig, now, now); err != nil {
+	bindingRaw, requestedRaw, executionRaw := n.initSessionWorkspaceBinding(sess, now)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO sessions(session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, created_at, updated_at, workspace_binding, workspace_requested_ref, workspace_execution_ref)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?)`, sess.SessionID, sess.Adapter, sess.NativeSessionRef, sess.CurrentIncarnationID, sess.ControlEpoch, sess.AdapterConfig, now, now, bindingRaw, requestedRaw, executionRaw); err != nil {
 		return nil, nil, domain.Err(domain.CodeInternal)
 	}
 	caps := start.Capabilities.List()
@@ -907,4 +934,52 @@ func (n *Node) executeApprovalCommand(env domain.CommandEnvelope, sessionID, inc
 		_ = err
 	}
 	n.publishLocked(events)
+}
+
+// handleSessionControlTx dispatches model and permission-mode selection. It is
+// a capability gate only: when the official Driver does not declare the
+// capability, the command is rejected with unsupported_capability and no
+// Driver method is invoked.
+func (n *Node) handleSessionControlTx(ctx context.Context, tx *sql.Tx, ap *eventstore.Appender, env domain.CommandEnvelope, now int64) (*CommandResult, func(), error) {
+	payload, err := domain.DecodeSessionControlValuePayload(env.Payload)
+	if err != nil {
+		res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeInvalidPayload, now)
+		return res, nil, rerr
+	}
+	sess, inc, rejected, err := n.loadCommandSessionTx(ctx, tx, ap, env, now)
+	if err != nil || rejected != nil {
+		return rejected, nil, err
+	}
+	if !adapter.CapabilitiesFromList(inc.Capabilities).Supports(env.Type) {
+		res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeUnsupportedCapability, now)
+		return res, nil, err
+	}
+	if sess.Adapter != adapter.NameFake {
+		ad := n.adapterForSession(sess)
+		drv, ok := ad.(adapter.Driver)
+		if !ok || !drv.Descriptor().StaticCapabilities.Supports(env.Type) {
+			res, _, err := n.rejectInTx(ctx, tx, ap, env, sess.SessionID, sess.SessionID, inc.IncarnationID, domain.CodeUnsupportedCapability, now)
+			return res, nil, err
+		}
+	}
+	actorKind, actorID := commandActor(env)
+	resJSON := encodeResult(resultPayload{
+		CommandID: env.CommandID, Status: domain.CommandCompleted, SessionID: sess.SessionID,
+		IncarnationID: inc.IncarnationID, State: inc.State, Epoch: sess.ControlEpoch,
+		Adapter: sess.Adapter, Model: payload.Value,
+	})
+	if err := command.InsertTerminalTx(ctx, tx, env, domain.CommandCompleted, domain.OutcomeCompleted, "", resJSON,
+		sess.SessionID, inc.IncarnationID, "", now); err != nil {
+		return nil, nil, err
+	}
+	if _, err := appendEvent(ctx, ap, sess.SessionID, EventCommandCompleted, eventstore.VisibilityMetadata, now,
+		actorKind, actorID, env.CommandID, sess.Adapter, n.adapterVersion(sess.Adapter), sess.NativeSessionRef,
+		eventPayload{CommandID: env.CommandID, Type: env.Type, Outcome: domain.OutcomeCompleted,
+			SessionID: sess.SessionID, IncarnationID: inc.IncarnationID, Model: payload.Value}); err != nil {
+		return nil, nil, err
+	}
+	return &CommandResult{
+		CommandID: env.CommandID, Status: domain.CommandCompleted, Outcome: domain.OutcomeCompleted,
+		ResultJSON: resJSON, SessionID: sess.SessionID, IncarnationID: inc.IncarnationID,
+	}, nil, nil
 }

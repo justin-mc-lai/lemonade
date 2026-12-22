@@ -1,0 +1,744 @@
+{
+  "schema_version": 1,
+  "drivers": [
+    {
+      "driver_id": "codex-app-server",
+      "agent_name": "codex",
+      "protocol": "codex-app-server",
+      "protocol_versions": [
+        "experimentalApi"
+      ],
+      "control_mode": "managed",
+      "degraded": false,
+      "test_only": false,
+      "probe_method": "version+app-server.initialize+account/read+model/list",
+      "degradation": "read-only observed threads when app-server unavailable",
+      "capabilities": [
+        {
+          "id": "history.discover",
+          "status": "verified",
+          "source": "app-server thread/list, thread/read; read-only observed source",
+          "probe_sources": [
+            "thread/list",
+            "thread/read"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestProbeAvailableNeedsAuthNotInstalledAndSecret",
+            "internal/runtime.TestManagedStartViewAndCapabilities"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "fallback to read-only observed list when app-server unavailable",
+          "conditional": false
+        },
+        {
+          "id": "transcript.read",
+          "status": "verified",
+          "source": "app-server thread/read through observed read model",
+          "probe_sources": [
+            "thread/read"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestObservedDiscoveryAndRead",
+            "internal/runtime.TestObservedSessionListAndDetail"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "unavailable when thread/read fails; error not empty list",
+          "conditional": false
+        },
+        {
+          "id": "session.start",
+          "status": "verified",
+          "source": "app-server initialize + thread/start",
+          "probe_sources": [
+            "initialize",
+            "thread/start"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestManagedLifecycle",
+            "internal/runtime.TestManagedStartViewAndCapabilities"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "unsupported_capability when capability absent",
+          "conditional": false
+        },
+        {
+          "id": "session.send_prompt",
+          "status": "verified",
+          "source": "app-server thread/start + turn/start",
+          "probe_sources": [
+            "turn/start"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestManagedLifecycle",
+            "internal/runtime.TestManagedPromptApprovalFlows"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "unsupported_capability when turn/start unavailable",
+          "conditional": false
+        },
+        {
+          "id": "session.pause",
+          "status": "verified",
+          "source": "node-managed pause semantics over app-server session",
+          "probe_sources": [
+            "runtime pause + approval supersede"
+          ],
+          "consistency_tests": [
+            "internal/runtime.TestManagedLifecycle",
+            "internal/runtime.TestRecoveryDoesNotReplayOldApproval"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "read-only fallback when no active incarnation",
+          "conditional": false
+        },
+        {
+          "id": "session.resume",
+          "status": "verified",
+          "source": "app-server thread/resume or node-managed resume",
+          "probe_sources": [
+            "thread/resume"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestManagedLifecycle",
+            "internal/runtime.TestManagedLifecycle"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "invalid_state / unsupported_capability on mismatch",
+          "conditional": false
+        },
+        {
+          "id": "session.stop",
+          "status": "verified",
+          "source": "app-server process stop and terminal state update",
+          "probe_sources": [
+            "runtime stop + process close"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestManagedLifecycle",
+            "internal/runtime.TestManagedLifecycle"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "terminal state remains; cleanup reported honestly",
+          "conditional": false
+        },
+        {
+          "id": "session.interrupt",
+          "status": "verified",
+          "source": "app-server turn/interrupt",
+          "probe_sources": [
+            "turn/interrupt"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestManagedLifecycle",
+            "internal/runtime.TestManagedLifecycle"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "unsupported_capability if turn cannot be interrupted",
+          "conditional": false
+        },
+        {
+          "id": "approval.intercept",
+          "status": "verified",
+          "source": "app-server approval request methods bound to incarnation/epoch",
+          "probe_sources": [
+            "item/commandExecution/requestApproval",
+            "item/fileChange/requestApproval",
+            "item/permissions/requestApproval"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestManagedLifecycle",
+            "internal/runtime.TestManagedPromptApprovalFlows"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "no pending approval fabricated from private logs",
+          "conditional": false
+        },
+        {
+          "id": "probe",
+          "status": "verified",
+          "source": "version + app-server initialize + account/read boolean only + model/list",
+          "probe_sources": [
+            "codex --version",
+            "app-server initialize",
+            "account/read",
+            "model/list"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestProbeAvailableNeedsAuthNotInstalledAndSecret",
+            "docs/app/verification/ade-agent-hosting/cli-baseline.json"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "not_installed / needs_auth / unavailable with stable reason codes",
+          "conditional": false
+        },
+        {
+          "id": "session.takeover",
+          "status": "verified",
+          "source": "official app-server thread/resume after node-owned instance stop; single-writer epoch fence",
+          "probe_sources": [
+            "app-server initialize",
+            "thread/resume"
+          ],
+          "consistency_tests": [
+            "adapters/codex.TestManagedLifecycle",
+            "internal/runtime.TestSessionTakeoverLifecycle"
+          ],
+          "versions": "codex-cli 0.178.0 experimentalApi",
+          "degradation": "unsupported_capability when no active node-owned incarnation or resume fails; never kills external processes",
+          "conditional": false
+        }
+      ],
+      "unverified_capabilities": [
+        {
+          "id": "stream.live",
+          "reason": "current adapter aggregates turn completion; no verified incremental live stream event path yet"
+        },
+        {
+          "id": "session.model.select",
+          "reason": "app-server exposes model/list; runtime hot-switch path not yet verified"
+        },
+        {
+          "id": "session.permission.select",
+          "reason": "approval policy is a startup thread option in existing adapter; runtime hot-switch not verified"
+        },
+        {
+          "id": "fork",
+          "reason": "no verified official fork path in current runtime integration"
+        },
+        {
+          "id": "checkpoint",
+          "reason": "no verified official checkpoint path"
+        }
+      ]
+    },
+    {
+      "driver_id": "claude-stream-json",
+      "agent_name": "claude",
+      "protocol": "claude-stream-json",
+      "protocol_versions": [
+        "2.x"
+      ],
+      "control_mode": "read_only",
+      "degraded": false,
+      "test_only": false,
+      "probe_method": "version+control.initialize+agents+auth.status",
+      "degradation": "read_only_history until managed bridge verification",
+      "capabilities": [
+        {
+          "id": "history.discover",
+          "status": "verified",
+          "source": "claude agents --json --all + bounded read-only JSONL observation",
+          "probe_sources": [
+            "claude agents --json --all",
+            " read-only JSONL"
+          ],
+          "consistency_tests": [
+            "adapters/claude.TestProbeStatesAndSecret",
+            "adapters/claude.TestObservedDiscoveryAndRead"
+          ],
+          "versions": "claude 2.1.339",
+          "degradation": "read_only fallback when control handshake or full bridge fails",
+          "conditional": true
+        },
+        {
+          "id": "probe",
+          "status": "verified",
+          "source": "version + control initialize handshake + auth status boolean + agents list",
+          "probe_sources": [
+            "claude --version",
+            "stream-json control initialize",
+            "claude agents --json --all",
+            "claude auth status"
+          ],
+          "consistency_tests": [
+            "adapters/claude.TestProbeStatesAndSecret",
+            "docs/app/verification/ade-agent-hosting/cli-baseline.json"
+          ],
+          "versions": "claude 2.1.339",
+          "degradation": "not_installed / needs_auth / unavailable; never reads auth or settings files",
+          "conditional": true
+        }
+      ],
+      "unverified_capabilities": [
+        {
+          "id": "transcript.read",
+          "reason": "control handshake verified; managed transcript bridge lands in P3.2"
+        },
+        {
+          "id": "session.start",
+          "reason": "stream-json control handshake verified but managed start bridge not yet implemented"
+        },
+        {
+          "id": "session.send_prompt",
+          "reason": "managed send bridge not yet implemented"
+        },
+        {
+          "id": "stream.live",
+          "reason": "partial streaming protocol not yet verified end to end"
+        },
+        {
+          "id": "approval.intercept",
+          "reason": "host/stdio permission request-response round trip not yet verified"
+        },
+        {
+          "id": "session.interrupt",
+          "reason": "control interrupt not yet implemented"
+        },
+        {
+          "id": "session.resume",
+          "reason": "--resume path not yet verified in managed runtime"
+        },
+        {
+          "id": "session.stop",
+          "reason": "managed stop bridge not yet implemented"
+        },
+        {
+          "id": "session.pause",
+          "reason": "official pause semantics not verified"
+        },
+        {
+          "id": "session.model.select",
+          "reason": "handshake lists models; runtime switch not yet verified"
+        },
+        {
+          "id": "session.permission.select",
+          "reason": "handshake reports permission mode; runtime switch not yet verified"
+        },
+        {
+          "id": "fork",
+          "reason": "--fork-session option exists but managed path not yet verified"
+        },
+        {
+          "id": "session.takeover",
+          "reason": "official external-session handoff not yet verified"
+        }
+      ]
+    },
+    {
+      "driver_id": "opencode-acp",
+      "agent_name": "opencode",
+      "protocol": "opencode-acp",
+      "protocol_versions": [
+        "1"
+      ],
+      "control_mode": "read_only",
+      "degraded": false,
+      "test_only": false,
+      "probe_method": "version+acp.initialize+acp.session/list+models",
+      "degradation": "read-only CLI fallback when ACP unavailable",
+      "capabilities": [
+        {
+          "id": "history.discover",
+          "status": "verified",
+          "source": "ACP initialize + session/list; CLI session list/export only as fallback scope",
+          "probe_sources": [
+            "opencode acp initialize",
+            "session/list; opencode session list/export fallback"
+          ],
+          "consistency_tests": [
+            "adapters/opencode.TestProbeStatesAndSecret",
+            "adapters/opencode.TestObservedDiscoveryAndRead"
+          ],
+          "versions": "opencode 2.4.3 ACP protocolVersion 1",
+          "degradation": "ACP failure falls back to read-only CLI only when version/models probe succeeds",
+          "conditional": true
+        },
+        {
+          "id": "probe",
+          "status": "verified",
+          "source": "version + ACP initialize/session/list + official models list",
+          "probe_sources": [
+            "opencode --version",
+            "opencode acp initialize",
+            "session/list",
+            "opencode models"
+          ],
+          "consistency_tests": [
+            "adapters/opencode.TestProbeStatesAndSecret",
+            "docs/app/verification/ade-agent-hosting/cli-baseline.json"
+          ],
+          "versions": "opencode 2.4.3 ACP protocolVersion 1",
+          "degradation": "not_installed / needs_auth / unavailable; no unauthenticated v2 API calls",
+          "conditional": true
+        }
+      ],
+      "unverified_capabilities": [
+        {
+          "id": "transcript.read",
+          "reason": "ACP session/load replay not yet wired into node transcript read model (P3.3)"
+        },
+        {
+          "id": "session.start",
+          "reason": "ACP session/new lifecycle not yet implemented in adapter"
+        },
+        {
+          "id": "session.send_prompt",
+          "reason": "ACP session/prompt lifecycle not yet implemented"
+        },
+        {
+          "id": "stream.live",
+          "reason": "ACP session/update streaming not yet wired to runtime"
+        },
+        {
+          "id": "approval.intercept",
+          "reason": "ACP session/request_permission path not yet verified"
+        },
+        {
+          "id": "session.interrupt",
+          "reason": "ACP session/cancel not yet implemented"
+        },
+        {
+          "id": "session.resume",
+          "reason": "ACP session/load/resume lifecycle not yet implemented"
+        },
+        {
+          "id": "session.stop",
+          "reason": "ACP session/close and process cleanup not yet implemented"
+        },
+        {
+          "id": "fork",
+          "reason": "ACP advertises sessionCapabilities.fork; runtime path not yet verified"
+        },
+        {
+          "id": "session.model.select",
+          "reason": "ACP mode/model methods not yet verified"
+        },
+        {
+          "id": "session.permission.select",
+          "reason": "ACP permission mode selection not yet verified"
+        },
+        {
+          "id": "session.takeover",
+          "reason": "external session takeover not yet verified"
+        }
+      ]
+    },
+    {
+      "driver_id": "acp",
+      "agent_name": "acp",
+      "protocol": "acp",
+      "protocol_versions": [
+        "1"
+      ],
+      "control_mode": "bridge",
+      "degraded": false,
+      "test_only": false,
+      "probe_method": "acp.initialize",
+      "degradation": "unavailable when initialize unsupported",
+      "capabilities": [
+        {
+          "id": "history.discover",
+          "status": "verified",
+          "source": "generic ACP initialize negotiation advertising sessionCapabilities.list",
+          "probe_sources": [
+            "initialize (protocolVersion=1)",
+            "session/list"
+          ],
+          "consistency_tests": [
+            "adapters/acp.TestProbeNegotiationAndUnnegotiatedExtensions"
+          ],
+          "versions": "ACP protocolVersion 1",
+          "degradation": "omitted when list is not negotiated; no inference from unknown extensions",
+          "conditional": true
+        },
+        {
+          "id": "probe",
+          "status": "verified",
+          "source": "generic ACP initialize handshake only; no private storage access",
+          "probe_sources": [
+            "initialize"
+          ],
+          "consistency_tests": [
+            "adapters/acp.TestProbeNegotiationAndUnnegotiatedExtensions"
+          ],
+          "versions": "ACP protocolVersion 1",
+          "degradation": "not_installed / needs_auth / unavailable protocol error",
+          "conditional": true
+        }
+      ],
+      "unverified_capabilities": [
+        {
+          "id": "transcript.read",
+          "reason": "generic ACP session/load replay lands in P3.5"
+        },
+        {
+          "id": "session.start",
+          "reason": "generic ACP session/new lifecycle lands in P3.5"
+        },
+        {
+          "id": "session.send_prompt",
+          "reason": "generic ACP session/prompt lifecycle lands in P3.5"
+        },
+        {
+          "id": "stream.live",
+          "reason": "generic ACP session/update streaming lands in P3.5"
+        },
+        {
+          "id": "approval.intercept",
+          "reason": "generic ACP request_permission path lands in P3.5"
+        },
+        {
+          "id": "session.interrupt",
+          "reason": "generic ACP session/cancel lands in P3.5"
+        },
+        {
+          "id": "session.resume",
+          "reason": "generic ACP resume negotiation lands in P3.5"
+        },
+        {
+          "id": "session.stop",
+          "reason": "generic ACP close lifecycle lands in P3.5"
+        },
+        {
+          "id": "fork",
+          "reason": "only negotiated when ACP advertises sessionCapabilities.fork and runtime implements it"
+        },
+        {
+          "id": "checkpoint",
+          "reason": "checkpoint is not an ACP protocol capability"
+        },
+        {
+          "id": "session.takeover",
+          "reason": "generic ACP takeover not verified"
+        }
+      ]
+    },
+    {
+      "driver_id": "cli-pty",
+      "agent_name": "pty",
+      "protocol": "cli-pty",
+      "protocol_versions": [
+        "1"
+      ],
+      "control_mode": "pty_degraded",
+      "degraded": true,
+      "test_only": false,
+      "probe_method": "binary+version+terminal.executable",
+      "degradation": "terminal_only",
+      "capabilities": [
+        {
+          "id": "session.start",
+          "status": "verified",
+          "source": "explicit terminal process start with bounded output buffer",
+          "probe_sources": [
+            "cli process start (terminal mode)"
+          ],
+          "consistency_tests": [
+            "adapters/clipty.TestDegradedCapabilityBoundaryAndLifecycle"
+          ],
+          "versions": "any installed CLI binary",
+          "degradation": "degraded terminal mode; structured capabilities refused",
+          "conditional": true
+        },
+        {
+          "id": "session.stop",
+          "status": "verified",
+          "source": "explicit terminal process stop and reaping",
+          "probe_sources": [
+            "cli process kill/wait (terminal mode)"
+          ],
+          "consistency_tests": [
+            "adapters/clipty.TestDegradedCapabilityBoundaryAndLifecycle"
+          ],
+          "versions": "any installed CLI binary",
+          "degradation": "process cleanup; errors reported directly",
+          "conditional": true
+        },
+        {
+          "id": "terminal.output",
+          "status": "verified",
+          "source": "bounded terminal stdout/stderr output, never structured tool events",
+          "probe_sources": [
+            "process stdout/stderr (terminal mode)"
+          ],
+          "consistency_tests": [
+            "adapters/clipty.TestDegradedCapabilityBoundaryAndLifecycle"
+          ],
+          "versions": "any installed CLI binary",
+          "degradation": "terminal_output only; no transcript/tool/diff/usage fabrication",
+          "conditional": true
+        },
+        {
+          "id": "terminal.input",
+          "status": "verified",
+          "source": "terminal stdin input only",
+          "probe_sources": [
+            "process stdin (terminal mode)"
+          ],
+          "consistency_tests": [
+            "adapters/clipty.TestDegradedCapabilityBoundaryAndLifecycle"
+          ],
+          "versions": "any installed CLI binary",
+          "degradation": "unsupported_capability for structured prompt/approval/takeover commands",
+          "conditional": true
+        },
+        {
+          "id": "probe",
+          "status": "verified",
+          "source": "binary/version/terminal executable availability",
+          "probe_sources": [
+            "exec.LookPath",
+            "bin --version"
+          ],
+          "consistency_tests": [
+            "adapters/clipty.TestDegradedCapabilityBoundaryAndLifecycle"
+          ],
+          "versions": "any installed CLI binary",
+          "degradation": "not_installed when binary missing; unknown version allowed",
+          "conditional": true
+        }
+      ],
+      "unverified_capabilities": [
+        {
+          "id": "transcript.read",
+          "reason": "explicitly refused in terminal mode"
+        },
+        {
+          "id": "history.discover",
+          "reason": "explicitly refused in terminal mode"
+        },
+        {
+          "id": "approval.intercept",
+          "reason": "explicitly refused in terminal mode"
+        },
+        {
+          "id": "session.interrupt",
+          "reason": "explicitly refused; terminal stop only"
+        },
+        {
+          "id": "session.pause",
+          "reason": "explicitly refused in terminal mode"
+        },
+        {
+          "id": "session.resume",
+          "reason": "explicitly refused in terminal mode"
+        },
+        {
+          "id": "session.takeover",
+          "reason": "explicitly refused in terminal mode"
+        },
+        {
+          "id": "fork",
+          "reason": "explicitly refused in terminal mode"
+        },
+        {
+          "id": "checkpoint",
+          "reason": "explicitly refused in terminal mode"
+        }
+      ]
+    },
+    {
+      "driver_id": "fake",
+      "agent_name": "fake",
+      "protocol": "in-memory",
+      "protocol_versions": [
+        "1"
+      ],
+      "control_mode": "managed",
+      "degraded": false,
+      "test_only": true,
+      "probe_method": "test_only",
+      "degradation": "test_only",
+      "capabilities": [
+        {
+          "id": "session.start",
+          "status": "verified",
+          "source": "in-memory deterministic test only",
+          "probe_sources": [
+            "test adapter"
+          ],
+          "consistency_tests": [
+            "internal/adapter.TestCapabilityMatrixConsistencyAndDrift"
+          ],
+          "versions": "test-only",
+          "degradation": "never in production manifest",
+          "conditional": false
+        },
+        {
+          "id": "session.send_prompt",
+          "status": "verified",
+          "source": "in-memory deterministic test only",
+          "probe_sources": [
+            "test adapter"
+          ],
+          "consistency_tests": [
+            "internal/adapter.TestCapabilityMatrixConsistencyAndDrift"
+          ],
+          "versions": "test-only",
+          "degradation": "never in production manifest",
+          "conditional": false
+        },
+        {
+          "id": "session.pause",
+          "status": "verified",
+          "source": "in-memory deterministic test only",
+          "probe_sources": [
+            "test adapter"
+          ],
+          "consistency_tests": [
+            "internal/adapter.TestCapabilityMatrixConsistencyAndDrift"
+          ],
+          "versions": "test-only",
+          "degradation": "never in production manifest",
+          "conditional": false
+        },
+        {
+          "id": "session.resume",
+          "status": "verified",
+          "source": "in-memory deterministic test only",
+          "probe_sources": [
+            "test adapter"
+          ],
+          "consistency_tests": [
+            "internal/adapter.TestCapabilityMatrixConsistencyAndDrift"
+          ],
+          "versions": "test-only",
+          "degradation": "never in production manifest",
+          "conditional": false
+        },
+        {
+          "id": "session.stop",
+          "status": "verified",
+          "source": "in-memory deterministic test only",
+          "probe_sources": [
+            "test adapter"
+          ],
+          "consistency_tests": [
+            "internal/adapter.TestCapabilityMatrixConsistencyAndDrift"
+          ],
+          "versions": "test-only",
+          "degradation": "never in production manifest",
+          "conditional": false
+        },
+        {
+          "id": "approval.intercept",
+          "status": "verified",
+          "source": "in-memory deterministic test only",
+          "probe_sources": [
+            "test adapter"
+          ],
+          "consistency_tests": [
+            "internal/adapter.TestCapabilityMatrixConsistencyAndDrift"
+          ],
+          "versions": "test-only",
+          "degradation": "never in production manifest",
+          "conditional": false
+        }
+      ],
+      "unverified_capabilities": [
+        {
+          "id": "history.discover",
+          "reason": "test-only adapter has no real discovery"
+        },
+        {
+          "id": "transcript.read",
+          "reason": "test-only adapter has no real transcript"
+        },
+        {
+          "id": "stream.live",
+          "reason": "test-only adapter has no real live stream"
+        }
+      ]
+    }
+  ]
+}

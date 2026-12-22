@@ -116,7 +116,7 @@ func (n *Node) GetSession(ctx context.Context, rr domain.ReadRequest, sessionID 
 		if sess == nil {
 			return domain.Err(domain.CodeNotFound)
 		}
-		view = sessionView(sess, inc)
+		view = n.sessionView(sess, inc)
 		return nil
 	})
 	if err != nil {
@@ -198,7 +198,7 @@ func (n *Node) buildSnapshotTx(ctx context.Context, tx *sql.Tx, streamID, sessio
 		if sess == nil {
 			return nil, domain.Err(domain.CodeNotFound)
 		}
-		snap.Session = sessionView(sess, inc)
+		snap.Session = n.sessionView(sess, inc)
 		if inc != nil {
 			snap.AdapterCapabilities = append([]string(nil), inc.Capabilities...)
 		}

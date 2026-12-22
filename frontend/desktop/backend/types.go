@@ -72,7 +72,7 @@ type NextAction struct {
 	Label      string `json:"label"`
 	Target     string `json:"target"`
 	Enabled    bool   `json:"enabled"`
-	ReasonCode string `json:"reason_code,omitempty"`
+	ReasonCode string `json:"-"`
 }
 
 // SessionNotice explains that one Agent's observed sessions could not be read.
@@ -85,19 +85,26 @@ type SessionNotice struct {
 // WorkbenchView is the read-only first screen. Model keys and secrets never
 // enter this type.
 type WorkbenchView struct {
-	GeneratedAt    string          `json:"generated_at"`
-	Freshness      Status          `json:"freshness"`
-	LastObservedAt string          `json:"last_observed_at,omitempty"`
-	Goal           string          `json:"goal"`
-	Progress       string          `json:"progress"`
-	Risk           string          `json:"risk"`
-	NextAction     NextAction      `json:"next_action"`
-	Nodes          []NodeView      `json:"nodes"`
-	Status         StatusText      `json:"status"`
-	SessionNotices []SessionNotice `json:"session_notices"`
-	ScheduleState  Status          `json:"schedule_state,omitempty"`
-	ScheduleNote   string          `json:"schedule_note,omitempty"`
-	Diagnostics    Diagnostics     `json:"diagnostics,omitempty"`
+	GeneratedAt    string               `json:"generated_at"`
+	Freshness      Status               `json:"freshness"`
+	LastObservedAt string               `json:"last_observed_at,omitempty"`
+	Goal           string               `json:"goal"`
+	Progress       string               `json:"progress"`
+	Risk           string               `json:"risk"`
+	NextAction     NextAction           `json:"next_action"`
+	Nodes          []NodeView           `json:"nodes"`
+	Status         StatusText           `json:"status"`
+	SessionNotices []SessionNotice      `json:"session_notices"`
+	ScheduleState  Status               `json:"schedule_state,omitempty"`
+	ScheduleNote   string               `json:"schedule_note,omitempty"`
+	Diagnostics    Diagnostics          `json:"diagnostics,omitempty"`
+	NextCursor     string               `json:"next_cursor,omitempty"`
+	HasMore        bool                 `json:"has_more"`
+	PageLimit      int                  `json:"page_limit,omitempty"`
+	SnapshotSeq    string               `json:"snapshot_seq,omitempty"`
+	Bots           []BotView            `json:"bots"`
+	WorkspaceViews []WorkspaceGroupView `json:"workspace_views"`
+	Schedule       ScheduleView         `json:"schedule"`
 }
 
 // NodeView is a machine in the current Space.
@@ -136,22 +143,136 @@ type AgentView struct {
 }
 
 // SessionView describes a session without raw paths or terminal content.
+// Location fields are safe summaries projected from the node's authoritative
+// workspace binding; no native path or internal identifier is carried here.
 type SessionView struct {
-	SessionID        string   `json:"session_id"`
-	DetailKey        string   `json:"detail_key,omitempty"`
-	Adapter          string   `json:"adapter"`
-	ModelLabel       string   `json:"model_label"`
-	State            string   `json:"state"`
-	Capabilities     []string `json:"capabilities"`
-	IsObserved       bool     `json:"is_observed"`
-	ReadOnly         bool     `json:"read_only"`
-	Title            string   `json:"title"`
-	Summary          string   `json:"summary"`
-	EventCount       int      `json:"event_count"`
-	RestoreSupported bool     `json:"restore_supported"`
-	NodeID           string   `json:"-"`
-	UpdatedAt        string   `json:"updated_at"`
-	CapabilityNotes  []string `json:"capability_notes,omitempty"`
+	SessionID               string                `json:"session_id"`
+	DetailKey               string                `json:"detail_key,omitempty"`
+	Adapter                 string                `json:"adapter"`
+	ModelLabel              string                `json:"model_label"`
+	State                   string                `json:"state"`
+	Capabilities            []string              `json:"capabilities"`
+	IsObserved              bool                  `json:"is_observed"`
+	ReadOnly                bool                  `json:"read_only"`
+	Title                   string                `json:"title"`
+	Summary                 string                `json:"summary"`
+	EventCount              int                   `json:"event_count"`
+	RestoreSupported        bool                  `json:"restore_supported"`
+	NodeID                  string                `json:"-"`
+	UpdatedAt               string                `json:"updated_at"`
+	CapabilityNotes         []string              `json:"capability_notes,omitempty"`
+	SessionKind             string                `json:"session_kind"`
+	SelectedWorkspace       string                `json:"selected_workspace,omitempty"`
+	ActualExecutionLocation string                `json:"actual_execution_location,omitempty"`
+	WorkspaceBinding        WorkspaceBindingView  `json:"workspace_binding"`
+	Reason                  string                `json:"reason,omitempty"`
+	LastConfirmedAt         string                `json:"last_confirmed_at,omitempty"`
+	InternalVersion         uint64                `json:"internal_version,omitempty"`
+	OccupancyEpoch          uint64                `json:"occupancy_epoch,omitempty"`
+	DriftReasons            []string              `json:"drift_reasons,omitempty"`
+	ExecutionLocation       ExecutionLocationView `json:"execution_location"`
+	WritePaused             bool                  `json:"write_paused"`
+	WritePausedReason       string                `json:"write_paused_reason,omitempty"`
+	CanTakeover             bool                  `json:"can_takeover"`
+	CanRebind               bool                  `json:"can_rebind"`
+	CanFork                 bool                  `json:"can_fork"`
+	Sticky                  bool                  `json:"sticky"`
+	Effort                  string                `json:"effort,omitempty"`
+	PermissionMode          string                `json:"permission_mode,omitempty"`
+	Skills                  []string              `json:"skills,omitempty"`
+	BotWorkspaces           []string              `json:"workspaces,omitempty"`
+	SessionScope            []string              `json:"session_scope,omitempty"`
+	FollowedTickets         []string              `json:"followed_tickets,omitempty"`
+	BotName                 string                `json:"bot_name,omitempty"`
+}
+
+// WorkspaceBindingView is the user-readable three-state projection of the
+// node's binding. Status is one of aligned, isolated or stale.
+type WorkspaceBindingView struct {
+	Status          string   `json:"status"`
+	StatusLabel     string   `json:"status_label,omitempty"`
+	Reason          string   `json:"reason,omitempty"`
+	LastConfirmedAt string   `json:"last_confirmed_at,omitempty"`
+	InternalVersion uint64   `json:"internal_version,omitempty"`
+	OccupancyEpoch  uint64   `json:"occupancy_epoch,omitempty"`
+	DriftReasons    []string `json:"drift_reasons,omitempty"`
+}
+
+// ExecutionLocationView carries only safe, redacted location summaries.
+type ExecutionLocationView struct {
+	Repo             string `json:"repo,omitempty"`
+	Branch           string `json:"branch,omitempty"`
+	Base             string `json:"base,omitempty"`
+	DiffSummary      string `json:"diff_summary,omitempty"`
+	RedactedLocation string `json:"redacted_location,omitempty"`
+}
+
+// BotView is the right-hand context for a bot conversation. It is built from
+// authoritative bot sessions and never invents a model or agent.
+type BotView struct {
+	Name            string   `json:"name"`
+	Kind            string   `json:"kind"`
+	Agent           string   `json:"agent,omitempty"`
+	Model           string   `json:"model,omitempty"`
+	Effort          string   `json:"effort,omitempty"`
+	Skills          []string `json:"skills"`
+	Workspaces      []string `json:"workspaces"`
+	SessionScope    []string `json:"session_scope"`
+	FollowedTickets []string `json:"followed_tickets"`
+	ReadOnly        bool     `json:"read_only"`
+	Status          Status   `json:"status"`
+	Note            string   `json:"note,omitempty"`
+}
+
+// WorkspaceGroupView groups sessions by effective execution location. Sticky
+// and bot sessions are listed in their own groups, never under a location.
+type WorkspaceGroupView struct {
+	ID          string        `json:"id"`
+	Label       string        `json:"label"`
+	Kind        string        `json:"kind"`
+	Repo        string        `json:"repo,omitempty"`
+	Branch      string        `json:"branch,omitempty"`
+	Status      string        `json:"status,omitempty"`
+	StatusLabel string        `json:"status_label,omitempty"`
+	Sessions    []SessionView `json:"sessions"`
+}
+
+// ScheduleView is a read-only list. No create, trigger or scheduling control
+// is declared until a signed Schedule/Run backend exists.
+type ScheduleView struct {
+	Available bool               `json:"available"`
+	Items     []ScheduleItemView `json:"items"`
+	Note      string             `json:"note,omitempty"`
+	Status    Status             `json:"status,omitempty"`
+}
+
+type ScheduleItemView struct {
+	Label string `json:"label"`
+	Mode  string `json:"mode,omitempty"`
+	State string `json:"state,omitempty"`
+}
+
+// RiskActionView is the confirmation contract for one dangerous action.
+type RiskActionView struct {
+	ID                   string `json:"id"`
+	Kind                 string `json:"kind"`
+	Label                string `json:"label"`
+	Impact               string `json:"impact"`
+	Consequence          string `json:"consequence"`
+	Reversible           bool   `json:"reversible"`
+	ConfirmTokenRequired bool   `json:"confirm_token_required"`
+	Enabled              bool   `json:"enabled"`
+	Reason               string `json:"reason,omitempty"`
+}
+
+// ExecutorCandidateView is one safe choice from the authoritative executor
+// object. Internal node, driver and protocol fields are never present.
+type ExecutorCandidateView struct {
+	Label   string `json:"label"`
+	Agent   string `json:"agent"`
+	Model   string `json:"model"`
+	Machine string `json:"machine"`
+	Current bool   `json:"current"`
 }
 
 // SessionDetailView is loaded on demand for one session.
@@ -170,6 +291,8 @@ type SessionDetailView struct {
 	DetailNote      string               `json:"detail_note,omitempty"`
 	NextAction      *NextAction          `json:"next_action,omitempty"`
 	Diagnostics     Diagnostics          `json:"diagnostics,omitempty"`
+	RiskActions     []RiskActionView     `json:"risk_actions"`
+	Bot             *BotView             `json:"bot,omitempty"`
 }
 
 // ObservedSessionMeta is the safe metadata of an observed native session.
@@ -185,14 +308,16 @@ type ObservedSessionMeta struct {
 
 // ObservedEventView is one normalized event from an observed native session.
 type ObservedEventView struct {
-	Seq            uint64 `json:"seq"`
-	Kind           string `json:"kind"`
-	Role           string `json:"role"`
-	Text           string `json:"text"`
-	ToolName       string `json:"tool_name,omitempty"`
-	ApprovalStatus string `json:"approval_status,omitempty"`
-	OccurredAt     string `json:"occurred_at,omitempty"`
-	Cursor         string `json:"cursor,omitempty"`
+	Seq               uint64 `json:"seq"`
+	Kind              string `json:"kind"`
+	Role              string `json:"role"`
+	Text              string `json:"text"`
+	ToolName          string `json:"tool_name,omitempty"`
+	ApprovalStatus    string `json:"approval_status,omitempty"`
+	OccurredAt        string `json:"occurred_at,omitempty"`
+	TimeSource        string `json:"time_source,omitempty"`
+	OccurredAtUnknown bool   `json:"occurred_at_unknown,omitempty"`
+	Cursor            string `json:"cursor,omitempty"`
 }
 
 // TerminalView holds a bounded page of redacted terminal lines. Status is
@@ -239,13 +364,13 @@ type ApprovalView struct {
 // vocabulary by design and must never contain keys or raw credentials.
 type Diagnostics struct {
 	ConnectionPath   string `json:"connection_path,omitempty"`
-	EndpointHint     string `json:"endpoint_hint,omitempty"`
-	KeyFingerprint   string `json:"key_fingerprint,omitempty"`
-	ProtocolStatus   string `json:"protocol_status,omitempty"`
-	ReasonCode       string `json:"reason_code,omitempty"`
+	EndpointHint     string `json:"-"`
+	KeyFingerprint   string `json:"device_fingerprint,omitempty"`
+	ProtocolStatus   string `json:"connection_status,omitempty"`
+	ReasonCode       string `json:"-"`
 	ReasonNote       string `json:"reason_note,omitempty"`
 	WorkspaceSummary string `json:"workspace_summary,omitempty"`
-	WorktreeSummary  string `json:"worktree_summary,omitempty"`
+	LocationSummary  string `json:"location_summary,omitempty"`
 }
 
 func unixMilli(t time.Time) string {

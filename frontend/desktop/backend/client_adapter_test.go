@@ -17,21 +17,22 @@ import (
 
 type fakeNodeService struct {
 	lemonadev1connect.UnimplementedNodeServiceHandler
-	managed       []*lemonadev1.SessionView
-	observed      []*lemonadev1.ObservedSessionView
-	observedErrs  []*lemonadev1.ObservedSourceError
-	observedListE error
-	sessions      map[string]*lemonadev1.SessionView
-	sessionErr    map[string]error
-	agents        []*lemonadev1.AgentView
-	agentErr      error
-	observedOne   *lemonadev1.GetObservedSessionResponse
-	observedOneEr error
-	submitResp    *lemonadev1.SubmitCommandResponse
-	submitErr     error
-	lastSubmit    *lemonadev1.CommandEnvelope
-	snapshot      *lemonadev1.SnapshotView
-	observedReads []string
+	managed         []*lemonadev1.SessionView
+	observed        []*lemonadev1.ObservedSessionView
+	observedErrs    []*lemonadev1.ObservedSourceError
+	observedListE   error
+	sessions        map[string]*lemonadev1.SessionView
+	sessionErr      map[string]error
+	agents          []*lemonadev1.AgentView
+	agentErr        error
+	observedOne     *lemonadev1.GetObservedSessionResponse
+	observedOneEr   error
+	submitResp      *lemonadev1.SubmitCommandResponse
+	submitErr       error
+	lastSubmit      *lemonadev1.CommandEnvelope
+	snapshot        *lemonadev1.SnapshotView
+	observedReads   []string
+	getSessionCalls int
 }
 
 func (f *fakeNodeService) SubmitCommand(_ context.Context, req *connect.Request[lemonadev1.SubmitCommandRequest]) (*connect.Response[lemonadev1.SubmitCommandResponse], error) {
@@ -43,6 +44,7 @@ func (f *fakeNodeService) SubmitCommand(_ context.Context, req *connect.Request[
 }
 
 func (f *fakeNodeService) GetSession(_ context.Context, req *connect.Request[lemonadev1.GetSessionRequest]) (*connect.Response[lemonadev1.GetSessionResponse], error) {
+	f.getSessionCalls++
 	sid := req.Msg.GetSessionId()
 	if err, ok := f.sessionErr[sid]; ok {
 		return nil, err
@@ -119,9 +121,9 @@ func testReadRequest() domain.ReadRequest {
 	return domain.ReadRequest{SpaceID: "sp", IssuedAt: now, ExpiresAt: now + 60000}
 }
 
-func TestClientAdapterSessionsDedupesBySignedGetSession(t *testing.T) {
+func TestClientAdapterSessionsDedupesWithoutNPlusOne(t *testing.T) {
 	svc := &fakeNodeService{
-		managed: []*lemonadev1.SessionView{{SessionId: "ses_m", Adapter: "codex", State: "running"}},
+		managed: []*lemonadev1.SessionView{{SessionId: "ses_m", Adapter: "codex", State: "running", NativeSessionRef: "codex:native-1"}},
 		observed: []*lemonadev1.ObservedSessionView{
 			{Adapter: "codex", NativeSessionId: "native-1", Title: "native one", ReadOnly: true, RestoreSupported: true},
 			{Adapter: "claude", NativeSessionId: "native-2", Title: "native two", ReadOnly: true},
@@ -144,6 +146,9 @@ func TestClientAdapterSessionsDedupesBySignedGetSession(t *testing.T) {
 	}
 	if !ids["ses_m"] || !ids["native-2"] {
 		t.Fatalf("sessions missing: %+v", out)
+	}
+	if svc.getSessionCalls != 0 {
+		t.Fatalf("workbench session list must not call GetSession per row: calls=%d", svc.getSessionCalls)
 	}
 	for _, s := range out {
 		if s.SessionID == "native-2" && (!s.IsObserved || s.Title != "native two") {

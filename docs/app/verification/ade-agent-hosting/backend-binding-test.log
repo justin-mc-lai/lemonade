@@ -1,0 +1,4 @@
+ok  	github.com/lemonade-app/lemonade/internal/domain	3.162s
+ok  	github.com/lemonade-app/lemonade/internal/runtime	8.691s
+ok  	github.com/lemonade-app/lemonade/internal/client	2.159s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	2.223s

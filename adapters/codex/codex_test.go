@@ -51,12 +51,12 @@ func TestCapabilitiesAndSupports(t *testing.T) {
 	want := []string{
 		adapter.CapSessionStart, adapter.CapSessionSendPrompt, adapter.CapSessionPause,
 		adapter.CapSessionResume, adapter.CapSessionStop, adapter.CapSessionInterrupt,
-		adapter.CapApprovalInterception, adapter.CapHistoryDiscovery, adapter.CapProbe,
+		adapter.CapApprovalInterception, adapter.CapHistoryDiscovery, adapter.CapTranscriptRead, adapter.CapTakeover, adapter.CapProbe,
 	}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("caps=%v want %v", got, want)
 	}
-	if caps.LiveStream || caps.Fork || caps.Checkpoint {
+	if caps.LiveStream || caps.Fork || caps.Checkpoint || caps.ModelSelect || caps.PermissionSelect {
 		t.Fatalf("unexpected caps %+v", caps)
 	}
 	if !caps.Supports(domain.CommandTypeSessionRestore) || !caps.Supports(domain.CommandTypeApprovalResolve) {

@@ -45,6 +45,16 @@ const (
 	ReminderApprovalRequired = "approval_required"
 	ReminderSessionReplaced  = "session_replaced"
 	ReminderReplaceFailed    = "replace_failed"
+
+	ConfirmStatePending     = "start_pending"
+	ConfirmStateConfirmed   = "confirmed"
+	ConfirmStateActive      = "active"
+	ConfirmStateUnavailable = "unavailable"
+	ConfirmStatePaused      = "paused"
+
+	SelectionSourceAuto     = "auto_probe"
+	SelectionSourceUser     = "user_selected"
+	SelectionSourceFallback = "authorized_fallback"
 )
 
 const (
@@ -230,32 +240,110 @@ type Clarification struct {
 	Answer   string `json:"answer,omitempty"`
 }
 
+// ExecutorSelection is the single authoritative executor choice for a goal.
+// It records why the candidate was chosen and whether the node has confirmed
+// it; silent fallback is never implied by this type.
+type ExecutorSelection struct {
+	Version                     uint64 `json:"version"`
+	NodeID                      string `json:"node_id,omitempty"`
+	MachineLabel                string `json:"machine_label,omitempty"`
+	Agent                       string `json:"agent"`
+	AgentLabel                  string `json:"agent_label,omitempty"`
+	DriverID                    string `json:"driver_id,omitempty"`
+	ModelLabel                  string `json:"model_label"`
+	ModelDisplayName            string `json:"model_display_name,omitempty"`
+	ConfirmState                string `json:"confirm_state"`
+	ConfirmedByNode             bool   `json:"confirmed_by_node"`
+	ConfirmedAt                 int64  `json:"confirmed_at,omitempty"`
+	Reason                      string `json:"reason,omitempty"`
+	Source                      string `json:"source,omitempty"`
+	ConfirmFailureReason        string `json:"confirm_failure_reason,omitempty"`
+	ConfirmFailureCode          string `json:"confirm_failure_code,omitempty"`
+	RequestedWorkspaceRef       string `json:"requested_workspace_ref,omitempty"`
+	ExpectedWorkspaceGeneration uint64 `json:"expected_workspace_generation,omitempty"`
+	ReasonCode                  string `json:"reason_code,omitempty"`
+	SelectionKey                string `json:"selection_key,omitempty"`
+	FallbackCount               int    `json:"fallback_count"`
+	MaxFallbacks                int    `json:"max_fallbacks"`
+	PolicyRef                   string `json:"policy_ref,omitempty"`
+	CreatedAt                   int64  `json:"created_at,omitempty"`
+}
+
+// CanChange reports whether the user is allowed to reselect the executor.
+// It is derived from the authoritative selection state: a dispatch awaiting
+// node confirmation or a workspace-drift pause locks the current choice so no
+// implicit fallback or reselection can race with it.
+func (s *ExecutorSelection) CanChange() bool {
+	if s == nil {
+		return false
+	}
+	switch s.ConfirmState {
+	case ConfirmStatePending, ConfirmStatePaused:
+		return false
+	}
+	return !IsWorkspaceDriftCode(s.ConfirmFailureCode)
+}
+
+// ConfirmFailureLabel returns the stable user text for a node confirmation
+// failure, never the raw protocol code.
+func (s *ExecutorSelection) ConfirmFailureLabel() string {
+	if s == nil {
+		return ""
+	}
+	return ConfirmFailureLabel(s.ConfirmFailureCode)
+}
+
+// SafeView returns a read-only projection without internal node, driver,
+// selection or protocol fields.
+func (s ExecutorSelection) SafeView() ExecutorSelection {
+	s.NodeID = ""
+	s.DriverID = ""
+	s.SelectionKey = ""
+	s.ReasonCode = ""
+	s.ConfirmFailureCode = ""
+	s.RequestedWorkspaceRef = ""
+	s.ExpectedWorkspaceGeneration = 0
+	return s
+}
+
+// IsWorkspaceDriftCode identifies position-drift rejection codes. They must
+// pause the goal and never trigger executor fallback.
+func IsWorkspaceDriftCode(code string) bool {
+	switch code {
+	case "workspace_drift_detected", "workspace_stale":
+		return true
+	}
+	return false
+}
+
 type Goal struct {
-	GoalID                   string          `json:"goal_id"`
-	State                    string          `json:"state"`
-	RawGoal                  string          `json:"raw_goal"`
-	Request                  GoalRequest     `json:"request"`
-	ResolvedAllowedNodes     []string        `json:"resolved_allowed_nodes"`
-	Draft                    *Draft          `json:"draft,omitempty"`
-	DraftDigest              string          `json:"draft_digest,omitempty"`
-	ReasonCode               string          `json:"reason_code,omitempty"`
-	Clarifications           []Clarification `json:"clarifications"`
-	SelectedNodeID           string          `json:"selected_node_id,omitempty"`
-	SelectedAgent            string          `json:"selected_agent,omitempty"`
-	SelectedModelLabel       string          `json:"selected_model_label,omitempty"`
-	SelectedModelDisplayName string          `json:"selected_model_display_name,omitempty"`
-	SelectedModelID          string          `json:"-"` // same as label; kept for clarity internally
-	TicketID                 string          `json:"ticket_id,omitempty"`
-	AttemptID                string          `json:"attempt_id,omitempty"`
-	SessionID                string          `json:"session_id,omitempty"`
-	CreatedByDeviceID        string          `json:"created_by_device_id"`
-	DraftRunSeq              int             `json:"draft_run_seq"`
-	ReplaceSeq               int             `json:"replace_seq"`
-	MessageSeq               int64           `json:"message_seq"`
-	Generation               int             `json:"-"`
-	CreatedAt                int64           `json:"created_at"`
-	UpdatedAt                int64           `json:"updated_at"`
-	Version                  uint64          `json:"version"`
+	GoalID                   string              `json:"goal_id"`
+	State                    string              `json:"state"`
+	RawGoal                  string              `json:"raw_goal"`
+	Request                  GoalRequest         `json:"request"`
+	ResolvedAllowedNodes     []string            `json:"resolved_allowed_nodes"`
+	Draft                    *Draft              `json:"draft,omitempty"`
+	DraftDigest              string              `json:"draft_digest,omitempty"`
+	ReasonCode               string              `json:"reason_code,omitempty"`
+	Clarifications           []Clarification     `json:"clarifications"`
+	SelectedNodeID           string              `json:"selected_node_id,omitempty"`
+	SelectedAgent            string              `json:"selected_agent,omitempty"`
+	SelectedModelLabel       string              `json:"selected_model_label,omitempty"`
+	SelectedModelDisplayName string              `json:"selected_model_display_name,omitempty"`
+	SelectedModelID          string              `json:"-"` // same as label; kept for clarity internally
+	ExecutorSelection        *ExecutorSelection  `json:"executor_selection,omitempty"`
+	ExecutorSelectionHistory []ExecutorSelection `json:"executor_selection_history,omitempty"`
+	TicketID                 string              `json:"ticket_id,omitempty"`
+	AttemptID                string              `json:"attempt_id,omitempty"`
+	SessionID                string              `json:"session_id,omitempty"`
+	CreatedByDeviceID        string              `json:"created_by_device_id"`
+	DraftRunSeq              int                 `json:"draft_run_seq"`
+	ReplaceSeq               int                 `json:"replace_seq"`
+	MessageSeq               int64               `json:"message_seq"`
+	Generation               int                 `json:"-"`
+	CreatedAt                int64               `json:"created_at"`
+	UpdatedAt                int64               `json:"updated_at"`
+	Version                  uint64              `json:"version"`
 
 	// Internal bookkeeping kept out of public JSON views; control persists
 	// these in its own record envelope.
@@ -434,6 +522,7 @@ type ModelLabel struct {
 
 type AgentProbe struct {
 	Agent          string
+	DriverID       string
 	Version        string
 	Installed      bool
 	Available      bool
@@ -452,10 +541,14 @@ type NodeAgentProbe struct {
 }
 
 type Candidate struct {
-	NodeID     string
-	Agent      string
-	ModelLabel string
-	ModelName  string
+	NodeID           string
+	MachineLabel     string
+	Agent            string
+	AgentLabel       string
+	DriverID         string
+	ModelLabel       string
+	ModelName        string
+	CapabilityReason string
 }
 
 type Executor interface {

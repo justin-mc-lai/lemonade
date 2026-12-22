@@ -83,6 +83,7 @@ type turnResult struct {
 }
 
 var _ adapter.Adapter = (*Adapter)(nil)
+var _ adapter.Driver = (*Adapter)(nil)
 var _ adapter.AgentProber = (*Adapter)(nil)
 var _ adapter.ObservedSessionSource = (*Adapter)(nil)
 var _ adapter.SessionRestorer = (*Adapter)(nil)
@@ -103,11 +104,42 @@ func (a *Adapter) Version() string { return AgentVersion }
 func codexCapabilities() adapter.Capabilities {
 	return adapter.Capabilities{
 		SessionStart: true, SendPrompt: true, Pause: true, Resume: true, Stop: true,
-		Interrupt: true, ApprovalInterception: true, HistoryDiscovery: true, Probe: true,
+		Interrupt: true, ApprovalInterception: true, HistoryDiscovery: true, TranscriptRead: true, Takeover: true, Probe: true,
 	}
 }
 
 func (a *Adapter) Capabilities() adapter.Capabilities { return codexCapabilities() }
+
+func (a *Adapter) Descriptor() adapter.DriverDescriptor {
+	caps := codexCapabilities()
+	return adapter.DriverDescriptor{
+		DriverID: adapter.DriverIDCodex, AgentName: AgentName,
+		Protocol: "codex-app-server", ProtocolVersions: []string{"experimentalApi"},
+		StaticCapabilities: caps, StaticCapabilityIDs: caps.List(),
+		SupportedEntryKinds: []string{
+			adapter.ObservedKindMessageUser, adapter.ObservedKindMessageAssistant,
+			adapter.ObservedKindToolCall, adapter.ObservedKindToolResult,
+			adapter.ObservedKindApprovalSettled,
+		},
+		ProbeMethod:  "version+app-server.initialize+account/read+model/list",
+		ControlMode:  adapter.ControlManaged,
+		Restrictions: []string{"app_server_experimental"},
+	}
+}
+
+func (a *Adapter) NegotiateCapabilities() (adapter.Capabilities, error) {
+	pctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
+	defer cancel()
+	proc, err := startRPC(pctx, a.bin, nil, nil, nil)
+	if err != nil {
+		return adapter.Capabilities{}, domain.Err(domain.CodeAgentUnavailable)
+	}
+	defer proc.Close()
+	if err := initRPC(pctx, proc); err != nil {
+		return adapter.Capabilities{}, mapRPCError(err)
+	}
+	return codexCapabilities(), nil
+}
 
 func parseConfig(raw []byte) (config, error) {
 	var cfg config
@@ -772,9 +804,12 @@ func (a *Adapter) Close() error {
 
 // Probe implements adapter.AgentProber.
 func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
+	desc := a.Descriptor()
 	res := adapter.ProbeResult{
-		Agent: AgentName, Capabilities: codexCapabilities().List(),
-		ModelSelection: "cli_default", Restrictions: []string{"app_server_experimental"},
+		Agent: AgentName, DriverID: desc.DriverID, ControlMode: string(desc.ControlMode),
+		Capabilities: codexCapabilities().List(), ModelSelection: "cli_default",
+		Restrictions:      append([]string(nil), desc.Restrictions...),
+		CapabilitySources: []adapter.CapabilitySource{{Source: "manifest", Capabilities: codexCapabilities().List()}},
 	}
 	version, installed, err := probeVersion(ctx, a.bin)
 	if err != nil {
@@ -810,6 +845,36 @@ func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
 		return res, nil
 	}
 	_ = proc.Notify("initialized", map[string]any{})
+	acctRaw, acctErr := proc.Call(pctx, "account/read", map[string]any{})
+	if acctErr != nil {
+		if isAuthRPC(acctErr) {
+			res.Status = adapter.ProbeStatusNeedsAuth
+			res.ReasonCode = adapter.ReasonNotLoggedIn
+			return res, nil
+		}
+		var re *rpcError
+		if !errors.As(acctErr, &re) || !strings.Contains(strings.ToLower(re.Message), "method not found") {
+			res.Status = adapter.ProbeStatusUnavailable
+			res.ReasonCode = adapter.ReasonProbeFailed
+			return res, nil
+		}
+	} else {
+		var acct struct {
+			Account            json.RawMessage `json:"account"`
+			RequiresOpenaiAuth bool            `json:"requiresOpenaiAuth"`
+		}
+		if json.Unmarshal(acctRaw, &acct) != nil {
+			res.Status = adapter.ProbeStatusUnavailable
+			res.ReasonCode = adapter.ReasonProbeFailed
+			return res, nil
+		}
+		hasAccount := len(acct.Account) > 0 && string(acct.Account) != "null" && string(acct.Account) != "{}"
+		if acct.RequiresOpenaiAuth && !hasAccount {
+			res.Status = adapter.ProbeStatusNeedsAuth
+			res.ReasonCode = adapter.ReasonNotLoggedIn
+			return res, nil
+		}
+	}
 	raw, err := proc.Call(pctx, "model/list", map[string]any{"limit": maxModels})
 	if err != nil {
 		if isAuthRPC(err) {
@@ -847,6 +912,7 @@ func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
 	sort.SliceStable(res.Models, func(i, j int) bool { return res.Models[i].ID < res.Models[j].ID })
 	res.Available = true
 	res.Status = adapter.ProbeStatusAvailable
+	res.CapabilitySources = append(res.CapabilitySources, adapter.CapabilitySource{Source: "probe", Capabilities: codexCapabilities().List()})
 	return res, nil
 }
 
@@ -1024,15 +1090,23 @@ func threadDetail(raw json.RawMessage, fallbackID string) (adapter.ObservedSessi
 
 func normalizeTurns(threadID string, turns []json.RawMessage, occurredAt int64) []adapter.ObservedEvent {
 	var events []adapter.ObservedEvent
-	add := func(kind, role, text, toolName string) {
+	add := func(kind, role, text, toolName string, itemTS int64) {
 		if len(events) >= maxObservedEvent {
 			return
 		}
 		seq := uint64(len(events) + 1)
-		events = append(events, adapter.ObservedEvent{
+		event := adapter.ObservedEvent{
 			Seq: seq, Kind: kind, Role: role, Text: truncateText(text, maxEventText),
-			ToolName: toolName, OccurredAt: occurredAt, Cursor: "codex:" + threadID + ":" + itoa(seq),
-		})
+			ToolName: toolName, Cursor: "codex:" + threadID + ":" + itoa(seq),
+		}
+		if itemTS > 0 {
+			event.OccurredAt = itemTS
+			event.TimeSource = "source_timestamp"
+		} else {
+			event.OccurredAtUnknown = true
+			event.TimeSource = "unknown"
+		}
+		events = append(events, event)
 	}
 	for _, rawTurn := range turns {
 		var turn struct {
@@ -1043,32 +1117,34 @@ func normalizeTurns(threadID string, turns []json.RawMessage, occurredAt int64) 
 		}
 		for _, rawItem := range turn.Items {
 			var item struct {
-				Type    string          `json:"type"`
-				Text    string          `json:"text"`
-				Content json.RawMessage `json:"content"`
-				Command json.RawMessage `json:"command"`
-				Name    string          `json:"name"`
-				Tool    string          `json:"tool"`
-				Path    string          `json:"path"`
+				Type      string          `json:"type"`
+				Timestamp json.RawMessage `json:"timestamp"`
+				Text      string          `json:"text"`
+				Content   json.RawMessage `json:"content"`
+				Command   json.RawMessage `json:"command"`
+				Name      string          `json:"name"`
+				Tool      string          `json:"tool"`
+				Path      string          `json:"path"`
 			}
 			if json.Unmarshal(rawItem, &item) != nil {
 				continue
 			}
+			itemTS := observedItemTimestamp(item.Timestamp)
 			switch item.Type {
 			case "userMessage":
-				add(adapter.ObservedKindMessageUser, "user", extractUserInput(item.Content), "")
+				add(adapter.ObservedKindMessageUser, "user", extractUserInput(item.Content), "", itemTS)
 			case "agentMessage":
-				add(adapter.ObservedKindMessageAssistant, "assistant", item.Text, "")
+				add(adapter.ObservedKindMessageAssistant, "assistant", item.Text, "", itemTS)
 			case "commandExecution":
-				add(adapter.ObservedKindToolCall, "tool", extractCommand(item.Command), "command_execution")
+				add(adapter.ObservedKindToolCall, "tool", extractCommand(item.Command), "command_execution", itemTS)
 			case "fileChange":
-				add(adapter.ObservedKindToolCall, "tool", "file_change", "file_change")
+				add(adapter.ObservedKindToolCall, "tool", "file_change", "file_change", itemTS)
 			case "mcpToolCall":
 				name := item.Tool
 				if name == "" {
 					name = item.Name
 				}
-				add(adapter.ObservedKindToolCall, "tool", name, name)
+				add(adapter.ObservedKindToolCall, "tool", name, name, itemTS)
 			}
 		}
 	}
@@ -1261,4 +1337,28 @@ func approvalResponse(method, decision string, params json.RawMessage) (any, err
 		}
 	}
 	return nil, domain.Err(domain.CodeInvalidPayload)
+}
+
+func observedItemTimestamp(raw json.RawMessage) int64 {
+	if len(raw) == 0 {
+		return 0
+	}
+	var number int64
+	if json.Unmarshal(raw, &number) == nil {
+		if number > 1_000_000_000_000 {
+			return number
+		}
+		if number > 1_000_000_000 {
+			return number * 1000
+		}
+		return 0
+	}
+	var text string
+	if json.Unmarshal(raw, &text) != nil {
+		return 0
+	}
+	if t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(text)); err == nil {
+		return t.UnixMilli()
+	}
+	return 0
 }

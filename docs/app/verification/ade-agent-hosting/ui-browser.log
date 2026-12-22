@@ -1,0 +1,9 @@
+PASS primary navigation has exactly three entries :: [{"target":"chat","label":"对话"},{"target":"sessions","label":"工作区"},{"target":"diagnostics","label":"连接详情与诊断"}]
+PASS navigation converges to chat/workspace/diagnostics :: [{"target":"chat","label":"对话"},{"target":"sessions","label":"工作区"},{"target":"diagnostics","label":"连接详情与诊断"}]
+PASS no schedule or Agent primary entry
+PASS at most one dynamic executor chip :: count=1
+PASS three hardcoded mode chips removed :: count=0
+PASS no horizontal overflow at 1440x980
+PASS no banned terms in visible shell
+PASS no uncaught JS exceptions
+DONE 2026-12-22T02:48:55.138Z

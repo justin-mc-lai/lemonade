@@ -60,6 +60,8 @@ type Node struct {
 	nodeXPub  []byte
 
 	mu              sync.Mutex
+	takeoverMu      sync.Mutex
+	takeoverBusy    map[string]string
 	meta            nodeMeta
 	revokedKnown    bool
 	closed          bool
@@ -157,19 +159,20 @@ func Open(ctx context.Context, cfg Config) (*Node, error) {
 	priv := ed25519.PrivateKey(append([]byte(nil), privBytes...))
 	pub := append([]byte(nil), priv[32:]...)
 	n := &Node{
-		cfg:       cfg,
-		clock:     cfg.Clock,
-		db:        db,
-		keys:      keys,
-		fake:      adapter.NewFake(),
-		adapters:  map[string]adapter.Adapter{},
-		hub:       eventstore.NewHub(cfg.SubscriptionBuffer),
-		log:       cfg.Logger,
-		nodePriv:  priv,
-		nodePub:   pub,
-		nodeXPriv: append([]byte(nil), xPrivBytes...),
-		nodeXPub:  append([]byte(nil), xPub...),
-		subs:      map[*subscription]struct{}{},
+		cfg:          cfg,
+		clock:        cfg.Clock,
+		db:           db,
+		keys:         keys,
+		fake:         adapter.NewFake(),
+		adapters:     map[string]adapter.Adapter{},
+		hub:          eventstore.NewHub(cfg.SubscriptionBuffer),
+		log:          cfg.Logger,
+		nodePriv:     priv,
+		nodePub:      pub,
+		nodeXPriv:    append([]byte(nil), xPrivBytes...),
+		nodeXPub:     append([]byte(nil), xPub...),
+		subs:         map[*subscription]struct{}{},
+		takeoverBusy: map[string]string{},
 	}
 	for name, ad := range cfg.Adapters {
 		if name == "" || name == adapter.NameFake || ad == nil {

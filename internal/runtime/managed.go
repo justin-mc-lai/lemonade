@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/lemonade-app/lemonade/internal/adapter"
@@ -200,9 +201,9 @@ func (n *Node) executeManagedStart(env domain.CommandEnvelope, sessionID, incarn
 		n.cleanupDraftSandbox(payload.Scenario)
 		return
 	}
-	caps := start.Capabilities.List()
+	caps := effectiveDriverCapabilities(ad, start.Capabilities).List()
 	if len(caps) == 0 {
-		caps = ad.Capabilities().List()
+		caps = effectiveDriverCapabilities(ad, ad.Capabilities()).List()
 	}
 	now := domain.NowMillis(n.clock)
 	txErr := n.applyManagedTx(func(ctx context.Context, tx *sql.Tx, ap *eventstore.Appender) error {
@@ -220,8 +221,9 @@ func (n *Node) executeManagedStart(env domain.CommandEnvelope, sessionID, incarn
 			AdapterConfig: nonNilBytes(payload.Scenario), ModelLabel: start.ModelLabel,
 			CreatedAt: now, UpdatedAt: now,
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO sessions(session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, observed_source, model_label, created_at, updated_at)
-			VALUES(?,?,?,?,?,?,?,?,?,?)`, sess.SessionID, sess.Adapter, sess.NativeSessionRef, sess.CurrentIncarnationID, sess.ControlEpoch, sess.AdapterConfig, sess.ObservedSource, sess.ModelLabel, now, now); err != nil {
+		bindingRaw, requestedRaw, executionRaw := n.initSessionWorkspaceBinding(sess, now)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sessions(session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, observed_source, model_label, created_at, updated_at, workspace_binding, workspace_requested_ref, workspace_execution_ref)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, sess.SessionID, sess.Adapter, sess.NativeSessionRef, sess.CurrentIncarnationID, sess.ControlEpoch, sess.AdapterConfig, sess.ObservedSource, sess.ModelLabel, now, now, bindingRaw, requestedRaw, executionRaw); err != nil {
 			return domain.Err(domain.CodeInternal)
 		}
 		inc, err := n.insertIncarnationTx(ctx, tx, sess, incarnationID, epoch, now, caps)
@@ -282,7 +284,7 @@ func (n *Node) handleSessionRestoreTx(ctx context.Context, tx *sql.Tx, ap *event
 		return res, nil, rerr
 	}
 	restorer, ok := ad.(adapter.SessionRestorer)
-	if !ok || !ad.Capabilities().Supports(domain.CommandTypeSessionRestore) {
+	if !ok || !effectiveDriverCapabilities(ad, ad.Capabilities()).Supports(domain.CommandTypeSessionRestore) {
 		res, _, rerr := n.rejectNewCommandTx(ctx, tx, ap, env, domain.CodeUnsupportedCapability, now)
 		return res, nil, rerr
 	}
@@ -324,9 +326,9 @@ func (n *Node) executeManagedRestore(env domain.CommandEnvelope, sessionID, inca
 		n.cleanupDraftSandbox(payload.Scenario)
 		return
 	}
-	caps := start.Capabilities.List()
+	caps := effectiveDriverCapabilities(ad, start.Capabilities).List()
 	if len(caps) == 0 {
-		caps = ad.Capabilities().List()
+		caps = effectiveDriverCapabilities(ad, ad.Capabilities()).List()
 	}
 	observedSource := ad.Name() + ":" + payload.NativeSessionID
 	now := domain.NowMillis(n.clock)
@@ -345,8 +347,9 @@ func (n *Node) executeManagedRestore(env domain.CommandEnvelope, sessionID, inca
 			AdapterConfig: nonNilBytes(payload.Scenario), ObservedSource: observedSource,
 			ModelLabel: start.ModelLabel, CreatedAt: now, UpdatedAt: now,
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO sessions(session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, observed_source, model_label, created_at, updated_at)
-			VALUES(?,?,?,?,?,?,?,?,?,?)`, sess.SessionID, sess.Adapter, sess.NativeSessionRef, sess.CurrentIncarnationID, sess.ControlEpoch, sess.AdapterConfig, sess.ObservedSource, sess.ModelLabel, now, now); err != nil {
+		bindingRaw, requestedRaw, executionRaw := n.initSessionWorkspaceBinding(sess, now)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO sessions(session_id, adapter, native_session_ref, current_incarnation_id, control_epoch, adapter_config, observed_source, model_label, created_at, updated_at, workspace_binding, workspace_requested_ref, workspace_execution_ref)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, sess.SessionID, sess.Adapter, sess.NativeSessionRef, sess.CurrentIncarnationID, sess.ControlEpoch, sess.AdapterConfig, sess.ObservedSource, sess.ModelLabel, now, now, bindingRaw, requestedRaw, executionRaw); err != nil {
 			return domain.Err(domain.CodeInternal)
 		}
 		inc, err := n.insertIncarnationTx(ctx, tx, sess, incarnationID, epoch, now, caps)
@@ -876,7 +879,7 @@ func (n *Node) executeManagedResume(env domain.CommandEnvelope, adapterName, ses
 			newIncID := domain.NewID("inc")
 			caps := inc.Capabilities
 			if ad != nil {
-				caps = ad.Capabilities().List()
+				caps = effectiveDriverCapabilities(ad, ad.Capabilities()).List()
 			}
 			if _, uerr := tx.ExecContext(ctx, `UPDATE sessions SET current_incarnation_id = ?, control_epoch = ?, updated_at = ? WHERE session_id = ?`, newIncID, newEpoch, now, sess.SessionID); uerr != nil {
 				return domain.Err(domain.CodeInternal)
@@ -1072,4 +1075,223 @@ func nonNilBytes(b []byte) []byte {
 		return []byte{}
 	}
 	return append([]byte{}, b...)
+}
+
+const (
+	bindingReasonAligned       = "选定范围与执行位置一致"
+	bindingReasonIsolated      = "执行时自动隔离到独立位置，属正常行为"
+	bindingReasonObserved      = "已有会话只能查看"
+	bindingReasonReconfirm     = "执行位置需要重新确认"
+	bindingReasonRebindPending = "重新确认位置尚未完成"
+	bindingDefaultSelected     = "选定工作区"
+	bindingDefaultActual       = "当前执行位置"
+)
+
+var driftReasonLabels = map[string]string{
+	driftReasonMissing:          "原执行位置已不可用",
+	driftReasonMoved:            "执行位置已变更",
+	driftReasonBase:             "基线已发生变化",
+	"workspace_drift_detected":  "执行位置发生变化",
+	"workspace_rebind_conflict": "重新确认位置时出现冲突",
+	"workspace_stale":           "位置信息已过期",
+	"unsupported_rebind":        "当前会话无法重新确认位置",
+	driftReasonGeneration:       bindingReasonReconfirm,
+	driftReasonStale:            bindingReasonReconfirm,
+}
+
+// WorkspaceBindingSummary is the authoritative safe projection for a managed
+// session. It loads the persisted binding and requested/execution references
+// on demand for read paths that did not already carry them.
+func (n *Node) WorkspaceBindingSummary(sessionID string) *WorkspaceBindingSummary {
+	if n == nil || n.db == nil || sessionID == "" {
+		return nil
+	}
+	var out *WorkspaceBindingSummary
+	_ = n.db.WithReadTx(n.ctx, func(tx *sql.Tx) error {
+		sess, err := loadSessionQ(n.ctx, tx, sessionID)
+		if err != nil || sess == nil {
+			return err
+		}
+		out = n.projectWorkspaceBindingSummary(sess.WorkspaceBinding, sess.RequestedWorkspaceRef, sess.ExecutionWorkspaceRef, false, "")
+		return nil
+	})
+	return out
+}
+
+// ObservedWorkspaceBindingSummary projects the safe read-only summary for an
+// observed native session. cwdHandle must already be an opaque digest.
+func ObservedWorkspaceBindingSummary(cwdHandle string) *WorkspaceBindingSummary {
+	return projectWorkspaceBindingSummary(nil, nil, nil, true, cwdHandle)
+}
+
+func (n *Node) projectWorkspaceBindingSummary(b *domain.WorkspaceBinding, requested, execution *domain.WorkspaceRef, observed bool, cwdHandle string) *WorkspaceBindingSummary {
+	return projectWorkspaceBindingSummary(b, requested, execution, observed, cwdHandle)
+}
+
+func projectWorkspaceBindingSummary(b *domain.WorkspaceBinding, requested, execution *domain.WorkspaceRef, observed bool, cwdHandle string) *WorkspaceBindingSummary {
+	if b == nil && !observed {
+		return nil
+	}
+	s := &WorkspaceBindingSummary{
+		RequestedRef: safeWorkspaceRefSummary(requested),
+		ExecutionRef: safeWorkspaceRefSummary(execution),
+	}
+	if b != nil {
+		s.Status = b.Status
+		s.Generation = b.Generation
+		s.LeaseEpoch = b.LeaseEpoch
+		s.LastConfirmedAt = b.LastConfirmedAt
+		s.DriftReasons = safeDriftReasons(b.DriftReasons)
+	}
+	if observed {
+		if s.ExecutionRef == nil {
+			s.ExecutionRef = &WorkspaceRefSummary{}
+		}
+		if handle := safeCwdDigest(cwdHandle); handle != "" {
+			s.ExecutionRef.CwdHandle = handle
+		}
+		s.WritePaused = true
+		s.Reason = bindingReasonObserved
+		return s
+	}
+	status := s.Status
+	if status == domain.WorkspaceBindingStale || status == domain.WorkspaceBindingRebind || domain.WorkspaceBindingTerminal(status) {
+		s.WritePaused = true
+		s.Reason = bindingReasonReconfirm
+		if len(s.DriftReasons) > 0 {
+			s.Reason = "原因：" + s.DriftReasons[0]
+		} else if status == domain.WorkspaceBindingRebind {
+			s.Reason = bindingReasonRebindPending
+		}
+		return s
+	}
+	selected := firstNonEmpty(s.SelectedWorkspace, bindingDefaultSelected)
+	actual := firstNonEmpty(s.ActualExecutionLocation, bindingDefaultActual)
+	if s.isolated(selected, actual) {
+		s.Reason = bindingReasonIsolated
+		if s.ActualExecutionLocation == "" {
+			s.ActualExecutionLocation = "独立执行位置"
+		}
+	} else {
+		s.Reason = bindingReasonAligned
+	}
+	return s
+}
+
+func (s *WorkspaceBindingSummary) isolated(selected, actual string) bool {
+	if s == nil {
+		return false
+	}
+	if s.ExecutionRef != nil && len(s.ExecutionRef.Worktrees) > 0 {
+		return true
+	}
+	if s.RequestedRef != nil && (s.RequestedRef.IsolationPreference == "isolated" || s.RequestedRef.IsolationPreference == domain.RebindModeNodeIsolated) {
+		return true
+	}
+	if s.RequestedRef != nil && s.ExecutionRef != nil && s.RequestedRef.WorkspaceID != "" &&
+		s.ExecutionRef.WorkspaceID != "" && s.RequestedRef.WorkspaceID != s.ExecutionRef.WorkspaceID {
+		return true
+	}
+	return selected != actual
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func safeDriftReasons(reasons []string) []string {
+	out := make([]string, 0, len(reasons))
+	for _, reason := range reasons {
+		label, ok := driftReasonLabels[reason]
+		if !ok {
+			label = bindingReasonReconfirm
+		}
+		seen := false
+		for _, existing := range out {
+			if existing == label {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			out = append(out, label)
+		}
+	}
+	return out
+}
+
+func safeWorkspaceRefSummary(ref *domain.WorkspaceRef) *WorkspaceRefSummary {
+	if ref == nil {
+		return nil
+	}
+	out := &WorkspaceRefSummary{
+		WorkspaceID:         safeWorkspaceID(ref.WorkspaceID),
+		CwdHandle:           safeCwdDigest(ref.CwdHandle),
+		IsolationPreference: safeShortLabel(ref.IsolationPreference),
+		VerifiedAt:          safeShortLabel(ref.VerifiedAt),
+	}
+	for _, wt := range ref.Worktrees {
+		repo := safeRepositoryID(wt.RepositoryID)
+		if repo == "" {
+			continue
+		}
+		out.Worktrees = append(out.Worktrees, WorkspaceRefTreeSummary{
+			RepositoryID: repo,
+			BaseSHA:      safeShortDigest(wt.BaseSHA),
+		})
+	}
+	return out
+}
+
+func safeRepositoryID(value string) string {
+	if value == "" || len(value) > 256 || strings.ContainsAny(value, "\\ \t\r\n") ||
+		strings.Contains(value, "..") || strings.Contains(value, "://") ||
+		strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") ||
+		strings.Count(value, "/") > 1 {
+		return ""
+	}
+	return value
+}
+
+func safeWorkspaceID(value string) string {
+	if value == "" || len(value) > 256 || strings.ContainsAny(value, "/\\ \t\r\n") ||
+		strings.Contains(value, "..") || strings.Contains(value, "://") {
+		return ""
+	}
+	return value
+}
+
+func safeShortLabel(value string) string {
+	if value == "" || len(value) > 64 || strings.ContainsAny(value, "/\\ \t\r\n") {
+		return ""
+	}
+	return value
+}
+
+func safeShortDigest(value string) string {
+	if value == "" || len(value) > 64 || strings.ContainsAny(value, "/\\ \t\r\n") {
+		return ""
+	}
+	if len(value) > 8 {
+		return value[:8]
+	}
+	return value
+}
+
+func safeCwdDigest(value string) string {
+	if len(value) != 64 {
+		return ""
+	}
+	for i := 0; i < len(value); i++ {
+		c := value[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return ""
+		}
+	}
+	return value
 }

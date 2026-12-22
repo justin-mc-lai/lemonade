@@ -60,6 +60,9 @@ const (
 	// NodeServiceGetObservedSessionProcedure is the fully-qualified name of the NodeService's
 	// GetObservedSession RPC.
 	NodeServiceGetObservedSessionProcedure = "/lemonade.v1.NodeService/GetObservedSession"
+	// NodeServiceGetTranscriptPageProcedure is the fully-qualified name of the NodeService's
+	// GetTranscriptPage RPC.
+	NodeServiceGetTranscriptPageProcedure = "/lemonade.v1.NodeService/GetTranscriptPage"
 	// NodeServiceGetWorkspaceProcedure is the fully-qualified name of the NodeService's GetWorkspace
 	// RPC.
 	NodeServiceGetWorkspaceProcedure = "/lemonade.v1.NodeService/GetWorkspace"
@@ -87,6 +90,7 @@ type NodeServiceClient interface {
 	ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error)
 	ListManagedSessions(context.Context, *connect.Request[v1.ListManagedSessionsRequest]) (*connect.Response[v1.ListManagedSessionsResponse], error)
 	GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error)
+	GetTranscriptPage(context.Context, *connect.Request[v1.GetTranscriptPageRequest]) (*connect.Response[v1.GetTranscriptPageResponse], error)
 	GetWorkspace(context.Context, *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error)
 	GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error)
 	GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error)
@@ -165,6 +169,12 @@ func NewNodeServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(nodeServiceMethods.ByName("GetObservedSession")),
 			connect.WithClientOptions(opts...),
 		),
+		getTranscriptPage: connect.NewClient[v1.GetTranscriptPageRequest, v1.GetTranscriptPageResponse](
+			httpClient,
+			baseURL+NodeServiceGetTranscriptPageProcedure,
+			connect.WithSchema(nodeServiceMethods.ByName("GetTranscriptPage")),
+			connect.WithClientOptions(opts...),
+		),
 		getWorkspace: connect.NewClient[v1.GetWorkspaceRequest, v1.GetWorkspaceResponse](
 			httpClient,
 			baseURL+NodeServiceGetWorkspaceProcedure,
@@ -210,6 +220,7 @@ type nodeServiceClient struct {
 	listObservedSessions *connect.Client[v1.ListObservedSessionsRequest, v1.ListObservedSessionsResponse]
 	listManagedSessions  *connect.Client[v1.ListManagedSessionsRequest, v1.ListManagedSessionsResponse]
 	getObservedSession   *connect.Client[v1.GetObservedSessionRequest, v1.GetObservedSessionResponse]
+	getTranscriptPage    *connect.Client[v1.GetTranscriptPageRequest, v1.GetTranscriptPageResponse]
 	getWorkspace         *connect.Client[v1.GetWorkspaceRequest, v1.GetWorkspaceResponse]
 	getWorktree          *connect.Client[v1.GetWorktreeRequest, v1.GetWorktreeResponse]
 	getLease             *connect.Client[v1.GetLeaseRequest, v1.GetLeaseResponse]
@@ -267,6 +278,11 @@ func (c *nodeServiceClient) GetObservedSession(ctx context.Context, req *connect
 	return c.getObservedSession.CallUnary(ctx, req)
 }
 
+// GetTranscriptPage calls lemonade.v1.NodeService.GetTranscriptPage.
+func (c *nodeServiceClient) GetTranscriptPage(ctx context.Context, req *connect.Request[v1.GetTranscriptPageRequest]) (*connect.Response[v1.GetTranscriptPageResponse], error) {
+	return c.getTranscriptPage.CallUnary(ctx, req)
+}
+
 // GetWorkspace calls lemonade.v1.NodeService.GetWorkspace.
 func (c *nodeServiceClient) GetWorkspace(ctx context.Context, req *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error) {
 	return c.getWorkspace.CallUnary(ctx, req)
@@ -304,6 +320,7 @@ type NodeServiceHandler interface {
 	ListObservedSessions(context.Context, *connect.Request[v1.ListObservedSessionsRequest]) (*connect.Response[v1.ListObservedSessionsResponse], error)
 	ListManagedSessions(context.Context, *connect.Request[v1.ListManagedSessionsRequest]) (*connect.Response[v1.ListManagedSessionsResponse], error)
 	GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error)
+	GetTranscriptPage(context.Context, *connect.Request[v1.GetTranscriptPageRequest]) (*connect.Response[v1.GetTranscriptPageResponse], error)
 	GetWorkspace(context.Context, *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error)
 	GetWorktree(context.Context, *connect.Request[v1.GetWorktreeRequest]) (*connect.Response[v1.GetWorktreeResponse], error)
 	GetLease(context.Context, *connect.Request[v1.GetLeaseRequest]) (*connect.Response[v1.GetLeaseResponse], error)
@@ -378,6 +395,12 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(nodeServiceMethods.ByName("GetObservedSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	nodeServiceGetTranscriptPageHandler := connect.NewUnaryHandler(
+		NodeServiceGetTranscriptPageProcedure,
+		svc.GetTranscriptPage,
+		connect.WithSchema(nodeServiceMethods.ByName("GetTranscriptPage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	nodeServiceGetWorkspaceHandler := connect.NewUnaryHandler(
 		NodeServiceGetWorkspaceProcedure,
 		svc.GetWorkspace,
@@ -430,6 +453,8 @@ func NewNodeServiceHandler(svc NodeServiceHandler, opts ...connect.HandlerOption
 			nodeServiceListManagedSessionsHandler.ServeHTTP(w, r)
 		case NodeServiceGetObservedSessionProcedure:
 			nodeServiceGetObservedSessionHandler.ServeHTTP(w, r)
+		case NodeServiceGetTranscriptPageProcedure:
+			nodeServiceGetTranscriptPageHandler.ServeHTTP(w, r)
 		case NodeServiceGetWorkspaceProcedure:
 			nodeServiceGetWorkspaceHandler.ServeHTTP(w, r)
 		case NodeServiceGetWorktreeProcedure:
@@ -487,6 +512,10 @@ func (UnimplementedNodeServiceHandler) ListManagedSessions(context.Context, *con
 
 func (UnimplementedNodeServiceHandler) GetObservedSession(context.Context, *connect.Request[v1.GetObservedSessionRequest]) (*connect.Response[v1.GetObservedSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.GetObservedSession is not implemented"))
+}
+
+func (UnimplementedNodeServiceHandler) GetTranscriptPage(context.Context, *connect.Request[v1.GetTranscriptPageRequest]) (*connect.Response[v1.GetTranscriptPageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("lemonade.v1.NodeService.GetTranscriptPage is not implemented"))
 }
 
 func (UnimplementedNodeServiceHandler) GetWorkspace(context.Context, *connect.Request[v1.GetWorkspaceRequest]) (*connect.Response[v1.GetWorkspaceResponse], error) {

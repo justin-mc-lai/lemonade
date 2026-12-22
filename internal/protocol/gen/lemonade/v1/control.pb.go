@@ -2642,28 +2642,30 @@ func (x *RevokeEnrollmentTicketResponse) GetState() string {
 }
 
 type CommandEnvelopeWire struct {
-	state                   protoimpl.MessageState `protogen:"open.v1"`
-	SchemaVersion           uint32                 `protobuf:"varint,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
-	SpaceId                 string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
-	CommandId               string                 `protobuf:"bytes,3,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
-	Type                    string                 `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
-	TargetNodeId            string                 `protobuf:"bytes,5,opt,name=target_node_id,json=targetNodeId,proto3" json:"target_node_id,omitempty"`
-	TargetSessionId         string                 `protobuf:"bytes,6,opt,name=target_session_id,json=targetSessionId,proto3" json:"target_session_id,omitempty"`
-	TargetIncarnationId     string                 `protobuf:"bytes,7,opt,name=target_incarnation_id,json=targetIncarnationId,proto3" json:"target_incarnation_id,omitempty"`
-	ActorKind               string                 `protobuf:"bytes,8,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
-	ActorId                 string                 `protobuf:"bytes,9,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	ActorDeviceId           string                 `protobuf:"bytes,10,opt,name=actor_device_id,json=actorDeviceId,proto3" json:"actor_device_id,omitempty"`
-	IssuedAt                int64                  `protobuf:"varint,11,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
-	ExpiresAt               int64                  `protobuf:"varint,12,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	PreconditionEpoch       uint64                 `protobuf:"varint,13,opt,name=precondition_epoch,json=preconditionEpoch,proto3" json:"precondition_epoch,omitempty"`
-	PreconditionState       string                 `protobuf:"bytes,14,opt,name=precondition_state,json=preconditionState,proto3" json:"precondition_state,omitempty"`
-	PreconditionExpectedSeq uint64                 `protobuf:"varint,15,opt,name=precondition_expected_seq,json=preconditionExpectedSeq,proto3" json:"precondition_expected_seq,omitempty"`
-	Payload                 []byte                 `protobuf:"bytes,16,opt,name=payload,proto3" json:"payload,omitempty"`
-	PayloadHash             []byte                 `protobuf:"bytes,17,opt,name=payload_hash,json=payloadHash,proto3" json:"payload_hash,omitempty"`
-	SignerId                string                 `protobuf:"bytes,18,opt,name=signer_id,json=signerId,proto3" json:"signer_id,omitempty"`
-	Signature               []byte                 `protobuf:"bytes,19,opt,name=signature,proto3" json:"signature,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	state                           protoimpl.MessageState `protogen:"open.v1"`
+	SchemaVersion                   uint32                 `protobuf:"varint,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	SpaceId                         string                 `protobuf:"bytes,2,opt,name=space_id,json=spaceId,proto3" json:"space_id,omitempty"`
+	CommandId                       string                 `protobuf:"bytes,3,opt,name=command_id,json=commandId,proto3" json:"command_id,omitempty"`
+	Type                            string                 `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	TargetNodeId                    string                 `protobuf:"bytes,5,opt,name=target_node_id,json=targetNodeId,proto3" json:"target_node_id,omitempty"`
+	TargetSessionId                 string                 `protobuf:"bytes,6,opt,name=target_session_id,json=targetSessionId,proto3" json:"target_session_id,omitempty"`
+	TargetIncarnationId             string                 `protobuf:"bytes,7,opt,name=target_incarnation_id,json=targetIncarnationId,proto3" json:"target_incarnation_id,omitempty"`
+	ActorKind                       string                 `protobuf:"bytes,8,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
+	ActorId                         string                 `protobuf:"bytes,9,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorDeviceId                   string                 `protobuf:"bytes,10,opt,name=actor_device_id,json=actorDeviceId,proto3" json:"actor_device_id,omitempty"`
+	IssuedAt                        int64                  `protobuf:"varint,11,opt,name=issued_at,json=issuedAt,proto3" json:"issued_at,omitempty"`
+	ExpiresAt                       int64                  `protobuf:"varint,12,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	PreconditionEpoch               uint64                 `protobuf:"varint,13,opt,name=precondition_epoch,json=preconditionEpoch,proto3" json:"precondition_epoch,omitempty"`
+	PreconditionState               string                 `protobuf:"bytes,14,opt,name=precondition_state,json=preconditionState,proto3" json:"precondition_state,omitempty"`
+	PreconditionExpectedSeq         uint64                 `protobuf:"varint,15,opt,name=precondition_expected_seq,json=preconditionExpectedSeq,proto3" json:"precondition_expected_seq,omitempty"`
+	Payload                         []byte                 `protobuf:"bytes,16,opt,name=payload,proto3" json:"payload,omitempty"`
+	PayloadHash                     []byte                 `protobuf:"bytes,17,opt,name=payload_hash,json=payloadHash,proto3" json:"payload_hash,omitempty"`
+	SignerId                        string                 `protobuf:"bytes,18,opt,name=signer_id,json=signerId,proto3" json:"signer_id,omitempty"`
+	Signature                       []byte                 `protobuf:"bytes,19,opt,name=signature,proto3" json:"signature,omitempty"`
+	PreconditionWorkspaceGeneration uint64                 `protobuf:"varint,20,opt,name=precondition_workspace_generation,json=preconditionWorkspaceGeneration,proto3" json:"precondition_workspace_generation,omitempty"`
+	PreconditionLeaseEpoch          uint64                 `protobuf:"varint,21,opt,name=precondition_lease_epoch,json=preconditionLeaseEpoch,proto3" json:"precondition_lease_epoch,omitempty"`
+	unknownFields                   protoimpl.UnknownFields
+	sizeCache                       protoimpl.SizeCache
 }
 
 func (x *CommandEnvelopeWire) Reset() {
@@ -2827,6 +2829,20 @@ func (x *CommandEnvelopeWire) GetSignature() []byte {
 		return x.Signature
 	}
 	return nil
+}
+
+func (x *CommandEnvelopeWire) GetPreconditionWorkspaceGeneration() uint64 {
+	if x != nil {
+		return x.PreconditionWorkspaceGeneration
+	}
+	return 0
+}
+
+func (x *CommandEnvelopeWire) GetPreconditionLeaseEpoch() uint64 {
+	if x != nil {
+		return x.PreconditionLeaseEpoch
+	}
+	return 0
 }
 
 type ReadRequestWire struct {
@@ -3667,7 +3683,7 @@ const file_lemonade_v1_control_proto_rawDesc = "" +
 	"\tsignature\x18\a \x01(\fR\tsignature\"S\n" +
 	"\x1eRevokeEnrollmentTicketResponse\x12\x1b\n" +
 	"\tticket_id\x18\x01 \x01(\tR\bticketId\x12\x14\n" +
-	"\x05state\x18\x02 \x01(\tR\x05state\"\xc0\x05\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\"\xc6\x06\n" +
 	"\x13CommandEnvelopeWire\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12\x19\n" +
 	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1d\n" +
@@ -3691,7 +3707,9 @@ const file_lemonade_v1_control_proto_rawDesc = "" +
 	"\apayload\x18\x10 \x01(\fR\apayload\x12!\n" +
 	"\fpayload_hash\x18\x11 \x01(\fR\vpayloadHash\x12\x1b\n" +
 	"\tsigner_id\x18\x12 \x01(\tR\bsignerId\x12\x1c\n" +
-	"\tsignature\x18\x13 \x01(\fR\tsignature\"\x87\x03\n" +
+	"\tsignature\x18\x13 \x01(\fR\tsignature\x12J\n" +
+	"!precondition_workspace_generation\x18\x14 \x01(\x04R\x1fpreconditionWorkspaceGeneration\x128\n" +
+	"\x18precondition_lease_epoch\x18\x15 \x01(\x04R\x16preconditionLeaseEpoch\"\x87\x03\n" +
 	"\x0fReadRequestWire\x12%\n" +
 	"\x0eschema_version\x18\x01 \x01(\rR\rschemaVersion\x12\x19\n" +
 	"\bspace_id\x18\x02 \x01(\tR\aspaceId\x12\x1d\n" +

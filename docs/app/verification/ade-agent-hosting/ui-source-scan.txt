@@ -1,0 +1,15 @@
+UI source scan 2026-12-22T02:48:59Z
+data-mode-open occurrences:
+primary rail entries:
+40:      <button class="b-rail-btn is-active" type="button" data-rail-target="chat" title="对话" aria-label="对话" aria-pressed="true"><svg class="ic"><use href="#i-chat"/></svg></button>
+41:      <button class="b-rail-btn" type="button" data-rail-target="sessions" title="工作区" aria-label="工作区" aria-pressed="false"><svg class="ic"><use href="#i-layers"/></svg></button>
+43:      <button class="b-rail-btn" type="button" data-rail-target="diagnostics" title="连接详情与诊断" aria-label="连接详情与诊断"><svg class="ic"><use href="#i-sliders"/></svg></button>
+banned terms in production assets:
+executor chip:
+frontend/desktop/src/index.html:134:                <button class="b-mode-chip" type="button" data-executor-chip aria-haspopup="dialog" aria-expanded="false" aria-controls="mode-popover" hidden><span class="agent-mark">E</span><span data-executor-label>尚未选择</span><svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+frontend/desktop/src/app.js:652:    const chip=document.querySelector("[data-executor-chip]");
+frontend/desktop/src/app.js:778:    state.popoverTrigger=trigger||document.querySelector("[data-executor-chip]");
+frontend/desktop/src/app.js:779:    const chip=document.querySelector("[data-executor-chip]");
+frontend/desktop/src/app.js:790:    const chip=document.querySelector("[data-executor-chip]");
+frontend/desktop/src/app.js:1843:  const executorChip=document.querySelector("[data-executor-chip]");
+frontend/desktop/src/app.js:1863:    if(event.target.closest("#mode-popover")||event.target.closest("[data-executor-chip]")||event.target.closest("[data-open-modes]"))return;

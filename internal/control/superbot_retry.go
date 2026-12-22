@@ -130,6 +130,7 @@ func (s *Service) dispatchGoalRetryImpl(ctx context.Context, tx *sql.Tx, space *
 		rec.Goal.SelectedAgent = ""
 		rec.Goal.SelectedModelLabel = ""
 		rec.Goal.SelectedModelDisplayName = ""
+		rec.Goal.ExecutorSelection = nil
 		rec.Goal.Version++
 		rec.Goal.UpdatedAt = now
 		if err := saveGoalTX(ctx, tx, rec, now); err != nil {
@@ -222,6 +223,16 @@ func (s *Service) dispatchGoalRetryImpl(ctx context.Context, tx *sql.Tx, space *
 	rec.Goal.SessionID = ""
 	rec.ApprovalID = ""
 	rec.ProcessedPromptID = ""
+	if rec.Goal.ExecutorSelection != nil {
+		sel := rec.Goal.ExecutorSelection
+		sel.ConfirmState = superbot.ConfirmStatePending
+		sel.ConfirmedByNode = false
+		sel.ConfirmedAt = 0
+		sel.ConfirmFailureCode = ""
+		sel.ConfirmFailureReason = ""
+		sel.ExpectedWorkspaceGeneration = uint64(gen)
+		sel.RequestedWorkspaceRef = requestedWorkspaceRef(p.GoalID, rec.Goal.TicketID, newAttemptID)
+	}
 	rec.Goal.Version++
 	rec.Goal.UpdatedAt = now
 	if err := saveGoalTX(ctx, tx, rec, now); err != nil {

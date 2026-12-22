@@ -235,12 +235,19 @@ func (s *Service) preflightRetry(ctx context.Context, env domain.CommandEnvelope
 		out, derr := s.driveAction(ctx, a.ActionID, s.sbCmdTimeout)
 		if derr != nil {
 			if de, ok := domain.AsError(derr); ok {
+				if superbot.IsWorkspaceDriftCode(de.Code) {
+					_ = s.pauseGoalWith(ctx, p.GoalID, de.Code, nil)
+				}
 				return nil, de
 			}
 			return nil, domain.Err(domain.CodeSuperBotExecutorUnavail)
 		}
 		if out == nil || out.Status == "pending" {
 			return &retryPreflight{Pending: true}, nil
+		}
+		if superbot.IsWorkspaceDriftCode(out.Code) {
+			_ = s.pauseGoalWith(ctx, p.GoalID, out.Code, nil)
+			return nil, domain.Err(out.Code)
 		}
 		if out.Status == "failed" && retryActionPriority(a.Kind) <= 5 {
 			failedPipeline = append(failedPipeline, a)

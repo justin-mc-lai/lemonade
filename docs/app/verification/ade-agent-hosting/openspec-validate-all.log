@@ -1,0 +1,15 @@
+✓ change/ade-agent-hosting
+✓ change/agent-adapters-and-existing-sessions
+✓ change/core-protocol-and-edge-skeleton
+✓ change/desktop-conversation-workbench
+✓ change/desktop-workbench
+✓ change/local-space-and-lan-discovery
+✓ change/mobile-companion
+✓ change/relay-and-path-fallback
+  ℹ [INFO] local-space-identity/spec.md: Archive would refuse this delta: local-space-identity: target spec does not exist; only ADDED requirements are allowed for new specs. MODIFIED and RENAMED operations require an existing spec.
+✓ change/ssh-node-bootstrap
+✓ change/superbot-goal-intake
+✓ change/ticket-delivery
+✓ change/worktree-isolation
+Totals: 12 passed, 0 failed (12 items)
+exit=0

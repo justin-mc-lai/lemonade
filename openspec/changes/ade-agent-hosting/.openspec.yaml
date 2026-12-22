@@ -1,0 +1,3 @@
+schema: spec-driven
+created: 2026-12-22
+goal: 把 lemonade 从“Codex 受管闭环 + 只读已有会话预览”升级为真正的多 Agent ADE 基础：统一 Driver 控制桥、覆盖运行中会话的完整 transcript 与分页、受管接管、工作区聚合、多机实时订阅、SuperBot 单一执行器下发，以及无死入口的收敛桌面 UI；不接模型 Provider，不读取或保存凭据，不直接修改 CLI 私有存储。

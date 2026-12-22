@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lemonade · 方案 A · 对话主线</title>
+<style>
+:root{
+  --bg:#ffffff; --soft:#fafafa; --hover:#f4f4f4; --line:#e7e7e7; --line2:#d5d5d5;
+  --ink:#161616; --sub:#5d5d5d; --mute:#8b8b8b;
+  --green:#1c7a45; --amber:#9a6800; --red:#b33a2b; --blue:#1f5fa8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:13px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+button:disabled{cursor:not-allowed}
+h1,h2,h3,h4,p{margin:0}
+ul,ol{margin:0;padding:0;list-style:none}
+.ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:none}
+.dot.ok{background:var(--green)}.dot.warn{background:var(--amber)}.dot.bad{background:var(--red)}.dot.mut{background:#b8b8b8}
+.mono{font:11px var(--mono);color:var(--sub)}
+.mut{color:var(--mute)}
+.green{color:var(--green)}.red{color:var(--red)}.amber{color:var(--amber)}
+.app{display:grid;grid-template-columns:224px minmax(0,1fr) 344px;height:100vh}
+@media(max-width:1280px){.app{grid-template-columns:204px minmax(0,1fr) 304px}}
+
+/* 左栏 */
+.side{background:var(--soft);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.head{height:46px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line)}
+.logo{width:20px;height:20px;border:1px solid var(--ink);border-radius:4px;display:grid;place-items:center;font-size:11px;font-weight:750}
+.head b{font-size:13px;font-weight:650}.head .sp{flex:1}.head .env{font-size:11px;color:var(--mute)}
+.slabel{font-size:10px;letter-spacing:.09em;color:var(--mute);padding:15px 14px 6px;display:flex;align-items:center}
+.slabel .sp{flex:1}.slabel button{color:var(--mute);font-size:11px}.slabel button:hover{color:var(--ink)}
+.bot{display:flex;align-items:center;gap:9px;padding:7px 14px;cursor:pointer;border-left:2px solid transparent}
+.bot:hover{background:var(--hover)}.bot.on{background:#fff;border-left-color:var(--ink)}
+.bot .ic{color:var(--mute)}
+.bot .t{min-width:0;flex:1}
+.bot .t b{display:block;font-size:12.5px;font-weight:600}
+.bot .t span{display:block;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bot .def{font-size:9.5px;color:var(--mute);border:1px solid var(--line2);border-radius:3px;padding:0 4px}
+.nav{padding:10px 10px 0;border-top:1px solid var(--line);margin-top:10px;display:flex;flex-direction:column;gap:1px}
+.nrow{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:5px;font-size:12.5px;color:var(--sub);cursor:pointer}
+.nrow:hover{background:var(--hover)}
+.nrow.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+.nrow .ic{color:var(--mute)}
+.nrow .cnt{margin-left:auto;font-size:10.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.side .sp{flex:1}
+.foot{border-top:1px solid var(--line);padding:10px 14px;font-size:11px;color:var(--mute);display:flex;align-items:center;gap:7px}
+.foot .ic{margin-left:auto;cursor:pointer}
+
+/* 中栏 */
+.main{display:flex;flex-direction:column;min-width:0}
+.bar{height:46px;flex:none;display:flex;align-items:center;gap:9px;padding:0 18px;border-bottom:1px solid var(--line)}
+.bar h1{font-size:13px;font-weight:650}
+.bar .sep{color:var(--line2)}
+.sel{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:5px;padding:4px 8px;font-size:11.5px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.sel:hover{border-color:var(--line2)}
+.sel b{color:var(--ink);font-weight:600}
+.sel .ic{width:12px;height:12px;color:var(--mute)}
+.bar .right{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:11px;color:var(--mute)}
+.bar .right .on{display:inline-flex;align-items:center;gap:5px;color:var(--sub)}
+.view{display:none;flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#dcdcdc transparent}
+.view.on{display:block}
+#view-chat.on{display:flex;flex-direction:column;overflow:hidden}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--line2);border-radius:5px;font-size:11.5px;font-weight:600;background:#fff;white-space:nowrap}
+.btn:hover:not(:disabled){background:var(--hover)}
+.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}.btn.dark:hover:not(:disabled){background:#333}
+.btn.sm{padding:3px 8px;font-size:11px}
+.btn:disabled{color:#adadad;border-color:var(--line);background:var(--soft)}
+.link{font-size:11.5px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tag{font-size:10px;color:var(--sub);border:1px solid var(--line);border-radius:3px;padding:1px 5px;white-space:nowrap;display:inline-block}
+.tag.blue{color:var(--blue);border-color:#d3e2f0;background:#f6fafd}
+.tag.amber{color:var(--amber);border-color:#efe3c8;background:#fdfaf3}
+.tag.red{color:var(--red);border-color:#efd4cf;background:#fdf7f6}
+.tag.dark{color:var(--ink);border-color:var(--ink);background:#fff}
+.prog{width:52px;height:3px;background:#ebebeb;border-radius:2px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
+.prog i{display:block;height:100%;width:62%;background:var(--ink)}
+
+/* 聊天窗顶条 */
+.tstrip{padding:11px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tstrip .id{font:11px var(--mono);color:var(--mute)}
+.tstrip .title{font-size:13px;font-weight:620}
+.tstrip .meta{font-size:11.5px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.tstrip .right{margin-left:auto;display:flex;gap:10px;align-items:center}
+
+/* 漂移告警条 */
+.stalebar{display:none;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid #efd4cf;background:#fdf8f7}
+.stalebar.on{display:flex}
+.stalebar .t{flex:1;min-width:0;font-size:12px}
+.stalebar .t b{display:block;font-weight:620;color:var(--red)}
+.stalebar .t span{display:block;color:var(--sub);font-size:11px}
+.stalebar .acts{display:flex;gap:7px}
+
+/* 对话 */
+.thread{padding:18px 24px 8px;max-width:780px;margin:0 auto;width:100%;flex:1;overflow:auto;scrollbar-width:thin}
+.day{font-size:10.5px;color:var(--mute);letter-spacing:.05em;margin-bottom:12px}
+.msg{display:grid;grid-template-columns:22px 1fr;gap:10px;padding:11px 0;border-bottom:1px solid #f2f2f2}
+.msg:last-child{border-bottom:0}
+.msg .who{font-size:11px;color:var(--mute);margin-bottom:3px;display:flex;align-items:center;gap:6px}
+.msg .who b{color:var(--ink);font-weight:600}
+.msg .body{font-size:13px;color:#242424}
+.msg .body p+p{margin-top:8px}
+.msg .body b{font-weight:620}
+.msg .body code{font:11.5px var(--mono);background:var(--soft);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.msg .body pre{margin:8px 0 0;padding:8px 10px;background:var(--soft);border:1px solid var(--line);border-radius:4px;font:11.5px/1.6 var(--mono);color:#333;white-space:pre-wrap}
+.ref{border-left:2px solid var(--line2);padding:2px 0 2px 10px;margin:9px 0;color:var(--sub);font-size:12px}
+.ref .src{font-size:10.5px;color:var(--mute);display:block;margin-bottom:2px}
+.ref .src b{color:var(--sub);font-weight:600}
+.logline{font-size:11.5px;color:var(--sub);display:flex;gap:10px;padding:3px 0}
+.logline time{font:11px var(--mono);color:var(--mute);flex:none}
+.pending{margin-top:10px;border:1px solid var(--line2);border-radius:5px;padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:12px}
+.pending .t{flex:1}.pending .t span{display:block;color:var(--mute);font-size:11px;margin-top:2px}
+.pending.blocked{border-color:#efd4cf;background:#fdf8f7}
+.composer{flex:none;padding:10px 24px 16px;max-width:780px;margin:0 auto;width:100%}
+.cbox{border:1px solid var(--line2);border-radius:6px;background:#fff}
+.cbox.off{background:var(--soft)}
+.cbox textarea{width:100%;border:0;outline:none;resize:none;padding:10px 12px;font:inherit;font-size:13px;min-height:46px;background:transparent}
+.cbox textarea:disabled{color:var(--mute)}
+.cbar{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:7px 10px;flex-wrap:wrap}
+.cbar .sp{flex:1}.cbar .hint{font-size:10.5px;color:var(--mute)}
+.cbar .sel:disabled{color:#adadad;border-color:var(--line);background:var(--soft);cursor:not-allowed}
+.cbar .sel:disabled b{color:#adadad}
+
+/* 表格视图 */
+.vhead{padding:18px 20px 0;display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.vhead h2{font-size:15px;font-weight:650}
+.vhead p{font-size:11.5px;color:var(--mute);margin-top:2px}
+.vhead .right{margin-left:auto;display:flex;gap:8px}
+.wrap{padding:0 20px 24px}
+.tbl{width:100%;border-collapse:collapse;margin-top:12px;font-size:11.5px}
+.tbl th{text-align:left;font-size:10px;font-weight:600;color:var(--mute);padding:8px 8px;border-bottom:1px solid var(--line);background:var(--soft);white-space:nowrap}
+.tbl td{padding:8px 8px;border-bottom:1px solid #f0f0f0;vertical-align:top}
+.tbl tbody tr:hover td{background:#fafafa}
+.tbl tbody tr.clickable{cursor:pointer}
+.tbl td b{font-weight:600}
+.tbl td.mono{font:11px var(--mono);color:var(--sub);white-space:nowrap}
+.tbl td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+#sessions-tbl td:first-child{white-space:nowrap;width:54px}
+#sessions-tbl td:nth-child(2){white-space:nowrap;width:64px}
+#sessions-tbl td:nth-child(3){white-space:nowrap}
+#sessions-tbl td:nth-child(4){min-width:120px}
+#sessions-tbl td:nth-child(5){min-width:175px;white-space:nowrap}
+#sessions-tbl td:nth-child(6),#ws-groups td:nth-child(4){white-space:nowrap}
+#sessions-tbl td,#ws-groups td{padding:7px 7px}
+.st{display:block;margin-top:2px}
+.diff{font-variant-numeric:tabular-nums;white-space:nowrap}
+.wsname{font-size:12px;font-weight:650;padding:12px 10px 6px;border-bottom:1px solid var(--line);background:var(--soft);display:flex;align-items:center;gap:10px}
+.wsname .sp{flex:1}
+.wsnote{font-size:11px;color:var(--mute);padding:10px 20px 0;line-height:1.6}
+.box{border:1px solid var(--line);border-radius:6px;padding:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:14px 20px 24px}
+@media(max-width:1280px){.grid2{grid-template-columns:1fr}}
+.checks{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.check .box{width:13px;height:13px;border:1px solid var(--line2);border-radius:3px;display:grid;place-items:center;flex:none}
+.check.done .box{background:var(--ink);border-color:var(--ink);color:#fff}
+.check.done{color:var(--mute)}
+
+/* 右栏 */
+.panel{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.phead{height:46px;flex:none;display:flex;align-items:center;gap:8px;padding:0 16px;border-bottom:1px solid var(--line);font-size:12px;font-weight:650}
+.phead .sp{flex:1}
+.pbody{overflow:auto;padding:0 16px 20px;scrollbar-width:thin;scrollbar-color:#dcdcdc transparent}
+.sec{padding:14px 0;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec h3{font-size:10.5px;letter-spacing:.08em;color:var(--mute);font-weight:650;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+.sec h3 .sp{flex:1}
+.kv{display:grid;grid-template-columns:80px 1fr;gap:5px 8px;font-size:11.5px}
+.kv dt{color:var(--mute)}
+.kv dd{margin:0;word-break:break-all}
+.kv dd.mono{font:11px var(--mono)}
+.kv dd b{font-weight:600}
+.row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f2f2f2;font-size:12px}
+.row:last-child{border-bottom:0}
+.row .t{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t b{font-weight:600}
+.row .t small{display:block;color:var(--mute);font-size:10.5px}
+.row .m{font-size:10.5px;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.skills{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.rule{border:1px solid var(--line);background:var(--soft);border-radius:5px;padding:10px 11px;font-size:11.5px;color:var(--sub);line-height:1.6}
+.rule b{display:block;color:var(--ink);font-weight:600;margin-bottom:3px}
+.wsdiff{margin-top:0;border:1px solid var(--line);border-radius:5px;padding:10px 11px;font-size:11.5px}
+.wsdiff.stale{border-color:#efd4cf;background:#fdf8f7}
+.wsdiff .lbl{font-size:10px;color:var(--mute);display:block;margin-bottom:2px}
+.wsdiff .val{color:var(--ink);word-break:break-all}
+.wsdiff .gap{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+.wsdiff .state{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+.wsdiff .why{color:var(--red);font-size:10.5px;margin-top:4px;display:block}
+.wsdiff .ok{color:var(--mute);font-size:10.5px;margin-top:4px;display:block}
+.acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.note{font-size:11px;color:var(--mute);line-height:1.6;margin-top:8px}
+details.diag{margin-top:8px;font-size:11px;color:var(--mute)}
+details.diag summary{cursor:pointer;font-size:10.5px;color:var(--mute);outline:none}
+details.diag .kv{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:var(--soft);font-size:10.5px}
+details.diag .kv dt{font-size:10.5px}
+
+/* 高风险确认弹层 */
+.modal{position:fixed;inset:0;background:rgba(22,22,22,.28);display:none;align-items:center;justify-content:center;z-index:80;padding:20px}
+.modal.on{display:flex}
+.dialog{width:min(440px,100%);background:#fff;border:1px solid var(--line2);border-radius:7px;padding:18px 20px 16px;box-shadow:0 12px 32px rgba(0,0,0,.1)}
+.dialog h3{font-size:14px;font-weight:650;margin-bottom:6px}
+.dialog p{font-size:12px;color:var(--sub);line-height:1.65}
+.dialog ul{margin:12px 0 0;padding:10px 12px;background:var(--soft);border:1px solid var(--line);border-radius:5px;display:flex;flex-direction:column;gap:6px}
+.dialog li{font-size:11.5px;color:var(--sub);line-height:1.55}
+.dialog li b{color:var(--ink);font-weight:600}
+.mfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.toast{position:fixed;left:20px;bottom:18px;background:var(--ink);color:#fff;font-size:11.5px;padding:7px 12px;border-radius:4px;opacity:0;pointer-events:none;transition:.15s;z-index:90}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 10h8M8 13h5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+<symbol id="i-ticket" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 9h8M8 13h5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9 16h6"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12 20 4l-7 16-2-6-7-2Z"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="head"><div class="logo">L</div><b>lemonade</b><span class="sp"></span><span class="env">本机空间</span></div>
+
+    <div class="slabel">Bot <span class="sp"></span><button data-t="新建 bot">+ 新建</button></div>
+    <div class="bot on" data-bot="lemon"><svg class="ic"><use href="#i-bot"/></svg><div class="t"><b>lemon</b><span>Codex · gpt-5.5 · high</span></div><span class="def">默认</span></div>
+    <div class="bot" data-bot="review"><svg class="ic"><use href="#i-bot"/></svg><div class="t"><b>review</b><span>Claude · claude-sonnet-4-6</span></div></div>
+    <div class="bot" data-bot="docs"><svg class="ic"><use href="#i-bot"/></svg><div class="t"><b>docs</b><span>OpenCode · local/qwen-3</span></div></div>
+
+    <nav class="nav">
+      <div class="nrow on" data-view="chat"><svg class="ic"><use href="#i-chat"/></svg> 对话</div>
+      <div class="nrow" data-view="sessions"><svg class="ic"><use href="#i-list"/></svg> 会话 <span class="cnt" id="nav-sess-cnt">8</span></div>
+      <div class="nrow" data-view="workspace"><svg class="ic"><use href="#i-grid"/></svg> 工作区 <span class="cnt">5</span></div>
+      <div class="nrow" data-view="tickets"><svg class="ic"><use href="#i-ticket"/></svg> 工单 <span class="cnt">3</span></div>
+      <div class="nrow" data-view="schedule"><svg class="ic"><use href="#i-clock"/></svg> 定时任务 <span class="cnt">6</span></div>
+    </nav>
+    <div class="sp"></div>
+    <div class="foot"><span class="dot ok"></span> 3 台机器在线 <svg class="ic" data-t="设置与诊断" style="margin-left:auto;cursor:pointer"><use href="#i-sliders"/></svg></div>
+  </aside>
+
+  <main class="main">
+    <header class="bar">
+      <h1 id="bar-title">lemon</h1>
+      <span class="sep">/</span>
+      <button class="sel" data-t="选择 Agent（仅显示节点已装且可用）">Agent <b id="bar-agent">Codex</b><svg class="ic"><use href="#i-chev"/></svg></button>
+      <button class="sel" data-t="选择模型 ID（来自本机 Agent 已配置）">模型 <b id="bar-model">gpt-5.5</b><svg class="ic"><use href="#i-chev"/></svg></button>
+      <button class="sel" data-t="推理强度由所选 Agent / 模型支持项决定">推理 <b id="bar-effort">high</b><svg class="ic"><use href="#i-chev"/></svg></button>
+      <button class="sel" id="bar-perm" data-t="只有 bot 可在授权范围读取其他会话；普通编码会话不可读"><svg class="ic"><use href="#i-lock"/></svg> 可读其他会话</button>
+      <div class="right"><span class="on"><span class="dot ok"></span>已同步</span><span>10:42</span></div>
+    </header>
+
+    <!-- 对话 -->
+    <section class="view on" id="view-chat">
+      <div class="tstrip" id="chat-strip"></div>
+      <div class="stalebar" id="stale-banner">
+        <span class="dot bad" style="margin-top:5px"></span>
+        <div class="t"><b>执行位置不可信，写操作已暂停</b><span id="stale-reason">原因：原执行位置已不可用</span></div>
+        <div class="acts"><button class="btn sm" data-act="rebind">重新确认位置</button><button class="btn sm" data-act="fork">另开新会话</button></div>
+      </div>
+
+      <div class="thread" id="thread-bot">
+        <div class="day">12 月 22 日</div>
+        <div class="msg">
+          <div><span class="dot ok" style="margin-top:6px"></span></div>
+          <div>
+            <div class="who"><b>lemon</b> 09:38 · Codex / gpt-5.5 / high · 跟随 T-118</div>
+            <div class="body">
+              <p>已按目标拆分两个仓库的改动。API 改造已完成，worker 重试分支在独立位置中执行；当前缺 2 个边界用例。</p>
+              <div class="ref"><span class="src">来自会话 <b>S-49</b> · 实际执行位置 payments · 功能分支 api-v2</span>接口兼容层已保留，<code>go test ./api/...</code> 全绿。</div>
+              <div class="ref"><span class="src">来自会话 <b>S-52</b> · 实际执行位置 payments · 功能分支 retry-v2</span>已改 <code>retry.go</code>，正在补超时分支断言。</div>
+              <p>约束已写入工单：不改数据库结构、导出接口向后兼容。</p>
+            </div>
+          </div>
+        </div>
+        <div class="msg">
+          <div><span class="dot mut" style="margin-top:6px"></span></div>
+          <div><div class="who"><b>你</b> 09:41</div><div class="body"><p>补测试只覆盖超时和重复提交两个场景。</p></div></div>
+        </div>
+        <div class="msg">
+          <div><span class="dot ok" style="margin-top:6px"></span></div>
+          <div>
+            <div class="who"><b>lemon</b> 09:42</div>
+            <div class="body">
+              <p>收到。已把范围收窄到这两个场景，不会触发额外重构。</p>
+              <div class="logline"><time>10:02</time><span>S-49 API 改造完成，diff +487 −96</span></div>
+              <div class="logline"><time>10:18</time><span>S-52 选定 payments 主 checkout，执行时隔离到独立位置</span></div>
+              <div class="logline"><time>10:31</time><span>每日全量测试（脚本，0 token）通过，4m12s</span></div>
+              <div class="pending" id="bot-pending">
+                <span class="dot warn"></span>
+                <div class="t">S-57 请求删除旧的导出缓存目录<span>影响：本机缓存，可重建。不可撤销。</span></div>
+                <button class="btn" data-t="已拒绝，会话保持等待">拒绝</button>
+                <button class="btn dark" data-t="已批准，等待节点确认">批准</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="thread" id="thread-session" style="display:none">
+        <div class="day" id="sess-day">会话 S-52 · 12 月 22 日</div>
+        <div class="msg">
+          <div><span class="dot ok" style="margin-top:6px"></span></div>
+          <div>
+            <div class="who"><b>你</b> 10:18 · 指向 S-52</div>
+            <div class="body"><p>实现 worker 重试分支，覆盖超时与重复提交，只改 API 不改表结构。</p></div>
+          </div>
+        </div>
+        <div class="msg">
+          <div><span class="dot ok" style="margin-top:6px"></span></div>
+          <div>
+            <div class="who"><b>S-52 · Codex / gpt-5.5 / medium</b> 10:38</div>
+            <div class="body">
+              <p>超时分支已补断言。下一步补重复提交用例，然后跑完整测试。</p>
+              <pre>$ go test ./pkg/queue -run TestRetry
+PASS  ok  lemonade/payments/pkg/queue  2.14s</pre>
+            </div>
+          </div>
+        </div>
+        <div class="msg">
+          <div><span class="dot warn" style="margin-top:6px"></span></div>
+          <div>
+            <div class="who"><b>系统</b> 10:41</div>
+            <div class="body"><p id="sess-notice">会话位置已确定：选定 payments 主 checkout，实际在独立位置执行。右侧显示完整归属与最后确认时间。</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="thread" id="thread-stale" style="display:none">
+        <div class="day">会话 S-71 · 12 月 22 日</div>
+        <div class="msg">
+          <div><span class="dot ok" style="margin-top:6px"></span></div>
+          <div>
+            <div class="who"><b>你</b> 09:14 · 指向 S-71</div>
+            <div class="body"><p>整理导出工具的兼容层，补一组边界用例后合并。</p></div>
+          </div>
+        </div>
+        <div class="msg">
+          <div><span class="dot ok" style="margin-top:6px"></span></div>
+          <div>
+            <div class="who"><b>S-71 · Codex / gpt-5.5 / medium</b> 09:52</div>
+            <div class="body"><p>兼容层已写完，最后一步测试尚未运行。</p></div>
+          </div>
+        </div>
+        <div class="msg">
+          <div><span class="dot bad" style="margin-top:6px"></span></div>
+          <div>
+            <div class="who"><b>系统</b> 10:36</div>
+            <div class="body">
+              <p>检测到执行位置不可信：原独立位置已被清理，且选定范围发生变化。写操作已暂停，transcript 保留只读。不会自动迁移或改写原位置。</p>
+              <div class="logline"><time>10:36</time><span>最后确认于 09:14 · 原因：原执行位置已不可用</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <div class="cbox" id="cbox">
+          <textarea rows="2" id="composer-text" placeholder="给 lemon 补充目标或约束…">补测试先只覆盖超时和重复提交。</textarea>
+          <div class="cbar" id="composer-bar">
+            <button class="sel" id="c-ref" data-t="@ 引用会话 / 工单 / 工作区">@ 引用</button>
+            <button class="sel" id="c-perm" data-t="权限模式：确认执行">确认执行</button>
+            <span class="sp"></span>
+            <span class="hint" id="c-hint">⌘ ↵ 发送</span>
+            <button class="btn dark" id="c-send" data-t="已发送"><svg class="ic"><use href="#i-send"/></svg> 发送</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 所有会话 -->
+    <section class="view" id="view-sessions">
+      <div class="vhead"><div><h2>会话</h2><p>全部 Session · 位置状态先于会话状态，点行进入会话聊天窗</p></div><div class="right"><button class="btn sm" data-t="筛选状态 / Agent / 位置状态">筛选</button><button class="btn dark sm" data-t="新建会话">+ 新建</button></div></div>
+      <div class="wrap">
+        <table class="tbl" id="sessions-tbl">
+          <thead><tr><th>会话</th><th>类型</th><th>Agent · 模型 ID</th><th>选定工作区</th><th>实际执行位置</th><th>状态</th><th>diff</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="note">「选定工作区」是创建时指定的范围；「实际执行位置」是节点解析后的位置。正常隔离与位置不可信是不同状态：后者写操作暂停，需显式重新确认或另开新会话，系统不静默迁移。</p>
+      </div>
+    </section>
+
+    <!-- 工作区（会话挂在其下） -->
+    <section class="view" id="view-workspace">
+      <div class="vhead"><div><h2>工作区</h2><p>按有效执行位置分组；位置不可信的会话单独列出，不挂入任何位置</p></div><div class="right"><button class="btn dark sm" data-t="新建独立位置">+ 新建位置</button></div></div>
+      <div class="wrap" id="ws-groups"></div>
+    </section>
+
+    <!-- 工单 -->
+    <section class="view" id="view-tickets">
+      <div class="vhead"><div><h2>工单跟进</h2><p>目标、完成标准与证据独立于单次会话</p></div><div class="right"><button class="btn dark sm" data-t="新建工单">+ 新建</button></div></div>
+      <div class="grid2">
+        <div class="box">
+          <h4>T-118 · 结算模块升级到 v2 接口 <span style="float:right;font-weight:400;color:var(--mute)">M2 / 3</span></h4>
+          <dl class="kv" style="margin-top:10px"><dt>跟随 bot</dt><dd>lemon（默认）</dd><dt>仓库</dt><dd>payments、web</dd><dt>关联会话</dt><dd>S-49、S-52、S-57</dd></dl>
+          <div class="checks">
+            <div class="check done"><span class="box"><svg class="ic" style="width:10px;height:10px"><use href="#i-check"/></svg></span>导出接口向后兼容</div>
+            <div class="check done"><span class="box"><svg class="ic" style="width:10px;height:10px"><use href="#i-check"/></svg></span>不改数据库结构</div>
+            <div class="check done"><span class="box"><svg class="ic" style="width:10px;height:10px"><use href="#i-check"/></svg></span>API v2 改造与单测通过</div>
+            <div class="check"><span class="box"></span>worker 重试覆盖超时与重复提交</div>
+            <div class="check"><span class="box"></span>交付证据核对与验收</div>
+          </div>
+        </div>
+        <div class="box">
+          <h4>跟进记录</h4>
+          <div class="logline"><time>10:31</time><span>lemon：每日全量测试通过（脚本 0 token）</span></div>
+          <div class="logline"><time>10:18</time><span>lemon：S-52 隔离到独立位置</span></div>
+          <div class="logline"><time>09:42</time><span>你：补测试只覆盖超时与重复提交</span></div>
+          <div class="logline"><time>09:38</time><span>lemon：创建工单并生成 3 个里程碑</span></div>
+          <p class="note">lemon 可读取 T-118 下 S-49 / S-52 / S-57 的 transcript 与 diff，引用均带来源；位置不可信的会话标为只读来源。</p>
+        </div>
+      </div>
+      <div class="wrap" style="padding-top:0">
+        <table class="tbl">
+          <thead><tr><th>工单</th><th>目标</th><th>里程碑</th><th>关联位置</th><th>待处理</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">T-118</td><td><b>结算模块升级</b></td><td>M2 / 3</td><td>payments · api-v2、retry-v2；web · export</td><td><span class="dot warn"></span> 1 项审批</td></tr>
+            <tr><td class="mono">T-121</td><td><b>CI 构建耗时下降</b></td><td>M1 / 2</td><td>infra · ci-cache</td><td>节点离线</td></tr>
+            <tr><td class="mono">T-114</td><td><b>导出文档补齐</b></td><td>已交付</td><td>—</td><td><span class="dot ok"></span> 已验收</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 定时 -->
+    <section class="view" id="view-schedule">
+      <div class="vhead"><div><h2>定时任务</h2><p>脚本任务 0 token；Agent 任务启动会话并消耗额度</p></div><div class="right"><button class="btn dark sm" data-t="新建定时任务">+ 新建</button></div></div>
+      <div class="wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th>任务</th><th>类型</th><th>触发</th><th>机器</th><th>下次</th><th>上次</th></tr></thead>
+          <tbody>
+            <tr><td><input type="checkbox" checked></td><td><b>每日全量测试</b><br><span class="mut">go test ./...，失败才通知</span></td><td><span class="tag blue">脚本 · 0 token</span></td><td>工作日 09:00</td><td>本机</td><td class="num">明天 09:00</td><td class="num">成功 4m12s</td></tr>
+            <tr><td><input type="checkbox" checked></td><td><b>PR 检查闸门</b><br><span class="mut">有 PR 才放行下游 review</span></td><td><span class="tag blue">脚本 · 0 token</span></td><td>每小时</td><td>本机</td><td class="num">11:00</td><td class="num">成功 3s</td></tr>
+            <tr><td><input type="checkbox" checked></td><td><b>位置清理</b><br><span class="mut">已归档且 7 天无活动</span></td><td><span class="tag blue">脚本 · 0 token</span></td><td>周日 02:00</td><td>mini 主机</td><td class="num">周日 02:00</td><td class="num">成功 12s</td></tr>
+            <tr><td><input type="checkbox" checked></td><td><b>早晨 triage</b><br><span class="mut">汇总夜间 CI 与待处理 PR</span></td><td><span class="tag amber">Agent · Codex</span></td><td>工作日 09:30</td><td>办公室 Mac</td><td class="num">明天 09:30</td><td class="num">成功 2m08s</td></tr>
+            <tr><td><input type="checkbox" checked></td><td><b>构建守护</b><br><span class="mut">失败则起修复会话</span></td><td><span class="tag amber">Agent · Codex</span></td><td>每 5 分钟</td><td>云主机</td><td class="num">10:55</td><td class="num">运行中 #48</td></tr>
+            <tr><td><input type="checkbox"></td><td><b>依赖升级巡检</b><br><span class="mut">检查过期依赖并开分支</span></td><td><span class="tag amber">Agent · Claude</span></td><td>周一 10:00</td><td>本机</td><td class="num">周一 10:00</td><td class="num mut">已暂停</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <aside class="panel">
+    <div class="phead"><span id="phead-title">Bot 详情</span><span class="sp"></span><span class="tag" id="phead-tag">lemon</span></div>
+    <div class="pbody">
+
+      <!-- Bot 详情 -->
+      <div id="panel-bot">
+        <div class="sec">
+          <h3>身份</h3>
+          <dl class="kv">
+            <dt>名称</dt><dd><b id="b-name">lemon</b></dd>
+            <dt>类型</dt><dd id="b-kind">默认 bot（不可删除）</dd>
+            <dt>Agent</dt><dd id="b-agent">Codex</dd>
+            <dt>模型 ID</dt><dd class="mono" id="b-model">gpt-5.5</dd>
+            <dt>推理强度</dt><dd id="b-effort">high</dd>
+            <dt>权限模式</dt><dd>确认执行</dd>
+          </dl>
+        </div>
+        <div class="sec">
+          <h3>技能</h3>
+          <div class="skills" id="b-skills"></div>
+        </div>
+        <div class="sec">
+          <h3>工作区</h3>
+          <div id="b-ws"></div>
+          <p class="note">bot 会话不绑定单个执行位置；它按工作区范围跟随会话与工单。</p>
+        </div>
+        <div class="sec">
+          <h3>会话读取权限</h3>
+          <div class="rule"><b>只有 bot 能读取其他会话</b>在跟随工作区与工单范围内可读 transcript 与 diff，引用标注来源。位置不可信的会话标为只读来源；普通编码会话之间默认隔离。</div>
+          <div style="margin-top:8px" id="b-scope"></div>
+        </div>
+        <div class="sec">
+          <h3>跟随工单</h3>
+          <div class="row"><span class="dot warn"></span><div class="t"><b>T-118</b><small>结算模块升级 · M2</small></div></div>
+          <div class="row"><span class="dot mut"></span><div class="t"><b>T-121</b><small>CI 构建耗时下降 · M1</small></div></div>
+        </div>
+      </div>
+
+      <!-- 会话详情（含所属工作区与位置状态） -->
+      <div id="panel-session" style="display:none">
+        <div class="sec">
+          <h3>会话</h3>
+          <dl class="kv">
+            <dt>会话 ID</dt><dd><b id="s-id">S-52</b></dd>
+            <dt>类型</dt><dd id="s-kind">编码会话</dd>
+            <dt>Agent</dt><dd id="s-agent">Codex</dd>
+            <dt>模型 ID</dt><dd class="mono" id="s-model">gpt-5.5</dd>
+            <dt>推理强度</dt><dd id="s-effort">medium</dd>
+            <dt>权限模式</dt><dd id="s-perm">确认执行</dd>
+            <dt>最后确认</dt><dd id="s-confirmed">今天 10:18</dd>
+          </dl>
+        </div>
+        <div class="sec">
+          <h3>位置状态 <span class="sp"></span><span id="s-badge"></span></h3>
+          <div class="wsdiff" id="s-wsdiff">
+            <span class="lbl">选定工作区（创建时指定）</span>
+            <div class="val" id="s-req">payments · 主 checkout</div>
+            <div class="gap">
+              <span class="lbl">实际执行位置（节点解析）</span>
+              <div class="val" id="s-exec">payments · 功能分支 retry-v2</div>
+            </div>
+            <div class="state">
+              <span class="lbl">状态与原因</span>
+              <span id="s-state-text"></span>
+              <span id="s-why"></span>
+            </div>
+            <div class="acts" id="s-recover"></div>
+          </div>
+        </div>
+        <div class="sec">
+          <h3>执行位置</h3>
+          <dl class="kv">
+            <dt>仓库</dt><dd id="s-repo">lemonade/payments</dd>
+            <dt>分支</dt><dd id="s-branch">feat/retry-v2</dd>
+            <dt>基于</dt><dd id="s-base">origin/main</dd>
+            <dt>diff</dt><dd id="s-diff"><span class="green">+214</span> / <span class="red">−38</span> · 4 个文件</dd>
+          </dl>
+        </div>
+        <div class="sec">
+          <h3>接管前提</h3>
+          <div class="rule" id="s-takeover-rule"><b>接管前复核位置与占用</b>通过后才能创建新运行实例；旧指令与旧审批随即失效，历史连续且不双写。</div>
+          <div class="acts"><button class="btn sm" id="s-takeover-btn" data-act="takeover">接管并继续</button></div>
+        </div>
+        <div class="sec">
+          <h3>待处理 <span class="sp"></span>1</h3>
+          <div class="row"><span class="dot warn"></span><div class="t"><b>删除旧导出缓存</b><small>S-57 · 不可撤销</small></div><button class="btn sm" id="s-approve-btn" data-t="已批准">批准</button></div>
+        </div>
+        <div class="sec">
+          <h3>下一次定时</h3>
+          <div class="row"><span class="tag blue">脚本</span><div class="t"><b>PR 检查闸门</b></div><span class="m">11:00</span></div>
+          <div class="row"><span class="tag amber">Agent</span><div class="t"><b>构建守护 #48</b></div><span class="m">10:55</span></div>
+        </div>
+        <div class="sec">
+          <details class="diag" id="s-diag">
+            <summary>连接详情（诊断）</summary>
+            <dl class="kv">
+              <dt>内部版本</dt><dd id="d-gen">#4</dd>
+              <dt>占用纪元</dt><dd id="d-epoch">2</dd>
+              <dt>位置摘要</dt><dd id="d-loc">…/payments-retry-v2</dd>
+            </dl>
+          </details>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="dialog">
+    <h3 id="modal-title"></h3>
+    <p id="modal-desc"></p>
+    <ul id="modal-points"></ul>
+    <div class="mfoot"><button class="btn" id="modal-cancel">取消</button><button class="btn dark" id="modal-ok"></button></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+  const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+  let t=0;
+  function toast(m){const n=$('#toast');n.textContent=m;n.classList.add('on');clearTimeout(t);t=setTimeout(()=>n.classList.remove('on'),2000);}
+
+  const bots={
+    lemon:{name:'lemon',kind:'默认 bot（不可删除）',agent:'Codex',model:'gpt-5.5',effort:'high',
+      skills:['目标拆解','工单跟进','跨会话分析','定时任务','交付核对'],
+      ws:['payments','web','docs','infra'],
+      scope:[['S-49 · payments · api-v2','ok'],['S-52 · payments · retry-v2','ok'],['S-57 · web · export','ok'],['S-71 · 原位置不可用（只读来源）','bad']]},
+    review:{name:'review',kind:'自定义 bot',agent:'Claude',model:'claude-sonnet-4-6',effort:'high',
+      skills:['代码评审','diff 批注','冲突定位'],ws:['payments','web'],
+      scope:[['S-49 · payments · api-v2','ok'],['S-52 · payments · retry-v2','ok']]},
+    docs:{name:'docs',kind:'自定义 bot',agent:'OpenCode',model:'local/qwen-3-coder',effort:'medium',
+      skills:['文档校对','变更说明'],ws:['docs'],scope:[['S-65 · docs · 主 checkout','ok']]}
+  };
+
+  const BIND={
+    aligned:{tag:'与选定一致',cls:'',state:'选定范围与执行位置一致',why:'无需重新确认',color:'var(--mute)'},
+    isolated:{tag:'已隔离（正常）',cls:'amber',state:'执行时自动隔离到独立位置，属正常行为',why:'以实际执行位置为准，选定范围不变',color:'var(--amber)'},
+    stale:{tag:'需要重新确认',cls:'red',state:'最后一次已知执行位置不再可信，写操作已暂停',why:'原因：原执行位置已不可用；transcript 仍可只读查阅',color:'var(--red)'}
+  };
+
+  const sessions=[
+    {id:'S-49',kind:'编码会话',agent:'Codex',model:'gpt-5.5',effort:'medium',perm:'确认执行',bind:'isolated',
+      req:'payments · 主 checkout',exec:'payments · 功能分支 api-v2',confirmed:'今天 10:02',
+      repo:'lemonade/payments',branch:'feat/api-v2',base:'origin/main',gen:3,epoch:2,loc:'…/payments-api-v2',
+      status:'已完成',dot:'ok',diff:'<span class="green">+487</span> <span class="red">−96</span>',note:'执行时自动隔离到独立位置'},
+    {id:'S-52',kind:'编码会话',agent:'Codex',model:'gpt-5.5',effort:'medium',perm:'确认执行',bind:'isolated',
+      req:'payments · 主 checkout',exec:'payments · 功能分支 retry-v2',confirmed:'今天 10:18',
+      repo:'lemonade/payments',branch:'feat/retry-v2',base:'origin/main',gen:4,epoch:2,loc:'…/payments-retry-v2',
+      status:'运行中',dot:'ok',diff:'<span class="green">+214</span> <span class="red">−38</span>',note:'执行时自动隔离到独立位置'},
+    {id:'S-57',kind:'编码会话',agent:'OpenCode',model:'local/qwen-3-coder',effort:'medium',perm:'确认执行',bind:'isolated',
+      req:'web · 主 checkout',exec:'web · 功能分支 export',confirmed:'今天 09:55',
+      repo:'lemonade/web',branch:'feat/export',base:'origin/main',gen:2,epoch:1,loc:'…/web-export',
+      status:'等待审批',dot:'warn',diff:'<span class="green">+133</span> <span class="red">−12</span>',note:'执行时自动隔离到独立位置'},
+    {id:'S-61',kind:'编码会话',agent:'Codex',model:'gpt-5.5',effort:'low',perm:'确认执行',bind:'aligned',
+      req:'infra · chore/ci-cache',exec:'infra · chore/ci-cache',confirmed:'昨天 18:20',
+      repo:'lemonade/infra',branch:'chore/ci-cache',base:'origin/main',gen:1,epoch:1,loc:'…/infra',
+      status:'离线 · 上次摘要',dot:'mut',diff:'—',note:'选定与执行一致；节点离线'},
+    {id:'S-64',kind:'bot 会话',agent:'Claude',model:'claude-sonnet-4-6',effort:'high',perm:'只读分析',bind:'aligned',
+      req:'payments、web（跟随范围）',exec:'不绑定单个执行位置',confirmed:'今天 10:40',
+      repo:'—',branch:'—',base:'—',gen:1,epoch:1,loc:'—',
+      status:'运行中',dot:'ok',diff:'—',note:'bot 会话按跟随范围读取多个会话'},
+    {id:'S-65',kind:'编码会话',agent:'Claude',model:'claude-sonnet-4-6',effort:'medium',perm:'只读观察',bind:'aligned',
+      req:'docs · 主 checkout',exec:'docs · 主 checkout',confirmed:'今天 08:50',
+      repo:'lemonade/docs',branch:'main',base:'主 checkout',gen:1,epoch:1,loc:'…/docs',
+      status:'只读 · 可接管',dot:'warn',diff:'—',note:'在选定主位置中直接执行'},
+    {id:'S-66',kind:'bot 会话',agent:'OpenCode',model:'local/qwen-3-coder',effort:'medium',perm:'只读分析',bind:'aligned',
+      req:'docs（跟随范围）',exec:'不绑定单个执行位置',confirmed:'今天 09:00',
+      repo:'—',branch:'—',base:'—',gen:1,epoch:1,loc:'—',
+      status:'空闲',dot:'mut',diff:'—',note:'bot 会话按跟随范围读取多个会话'},
+    {id:'S-71',kind:'编码会话',agent:'Codex',model:'gpt-5.5',effort:'medium',perm:'确认执行',bind:'stale',
+      req:'payments · 主 checkout',exec:'原执行位置已不可用',confirmed:'今天 09:14',
+      repo:'lemonade/payments',branch:'feat/export-compat',base:'origin/main',gen:5,epoch:3,loc:'…/payments-export-compat（已清理）',
+      status:'需要重新确认',dot:'bad',diff:'<span class="green">+96</span> <span class="red">−11</span>',note:'原执行位置已不可用，写操作暂停'}
+  ];
+  let current=null;
+
+  function tag(b){const m=BIND[b];return `<span class="tag ${m.cls}">${m.tag}</span>`;}
+
+  function renderSessions(){
+    $('#sessions-tbl tbody').innerHTML=sessions.map(s=>`<tr class="clickable" data-sess="${s.id}">
+      <td><b>${s.id}</b></td>
+      <td>${s.kind==='bot 会话'?'bot':s.kind.replace('编码会话','编码')}</td>
+      <td>${s.agent} · <span class="mono">${s.model}</span></td>
+      <td>${s.req}</td>
+      <td>${s.exec}<span class="st">${s.kind==='bot 会话'?'':tag(s.bind)}</span></td>
+      <td><span class="dot ${s.dot}"></span> ${s.status}</td>
+      <td class="diff">${s.diff}</td>
+    </tr>`).join('');
+    $$('#sessions-tbl tbody [data-sess]').forEach(r=>r.addEventListener('click',()=>openSession(r.dataset.sess)));
+    $('#nav-sess-cnt').textContent=sessions.length;
+  }
+
+  function renderWorkspaces(){
+    const groups={};
+    sessions.forEach(s=>{ if(s.kind==='bot 会话'||s.bind==='stale')return; (groups[s.exec]=groups[s.exec]||[]).push(s); });
+    let html='';
+    Object.keys(groups).forEach(exec=>{
+      const ss=groups[exec], s=ss[0];
+      html+=`<div class="wsname"><span class="dot ${s.dot}"></span><b>${s.repo}</b><span class="mut">${s.branch}</span>${tag(s.bind)}<span class="sp"></span><span class="mut" style="font-weight:400">${exec}</span></div>`;
+      html+=`<table class="tbl" style="margin-top:0"><tbody>`+ss.map(x=>`<tr class="clickable" data-sess="${x.id}">
+        <td style="width:64px"><b>${x.id}</b></td>
+        <td>${x.agent} · <span class="mono">${x.model}</span></td>
+        <td>选定：${x.req}${x.bind==='isolated'?' <span class="tag amber">已隔离</span>':''}</td>
+        <td style="width:112px"><span class="dot ${x.dot}"></span> ${x.status}</td>
+        <td style="width:104px" class="diff">${x.diff}</td>
+      </tr>`).join('')+`</tbody></table>`;
+    });
+    const stale=sessions.filter(s=>s.bind==='stale');
+    if(stale.length){
+      html+=`<div class="wsname"><span class="dot bad"></span><b>位置不可信</b><span class="mut">不挂入任何执行位置 · 写操作暂停</span></div>`;
+      html+=`<table class="tbl" style="margin-top:0"><tbody>`+stale.map(x=>`<tr class="clickable" data-sess="${x.id}">
+        <td style="width:64px"><b>${x.id}</b></td>
+        <td>${x.agent} · <span class="mono">${x.model}</span></td>
+        <td>选定：${x.req}<span class="st">${tag('stale')} 原执行位置已不可用</span></td>
+        <td style="width:110px"><span class="dot ${x.dot}"></span> ${x.status}</td>
+        <td style="width:100px" class="diff">${x.diff}</td>
+      </tr>`).join('')+`</tbody></table>`;
+    }
+    html+=`<div class="wsname"><span class="dot ok"></span><b>不绑定执行位置</b><span class="mut">bot 会话</span></div>`;
+    html+=`<table class="tbl" style="margin-top:0"><tbody>`+sessions.filter(s=>s.kind==='bot 会话').map(x=>`<tr class="clickable" data-sess="${x.id}">
+      <td style="width:64px"><b>${x.id}</b></td><td>${x.kind} · ${x.agent} · <span class="mono">${x.model}</span></td>
+      <td>${x.req}</td><td style="width:120px"><span class="dot ${x.dot}"></span> ${x.status}</td>
+    </tr>`).join('')+`</tbody></table>`;
+    $('#ws-groups').innerHTML=html;
+    $$('#ws-groups [data-sess]').forEach(r=>r.addEventListener('click',()=>openSession(r.dataset.sess)));
+  }
+
+  function showPanel(which){
+    $('#panel-bot').style.display=which==='bot'?'':'none';
+    $('#panel-session').style.display=which==='session'?'':'none';
+    $('#phead-title').textContent=which==='bot'?'Bot 详情':'会话详情';
+  }
+  function setBar(agent,model,effort,isBot){
+    $('#bar-agent').textContent=agent;
+    $('#bar-model').textContent=model;
+    $('#bar-effort').textContent=effort;
+    $('#bar-perm').style.display=isBot?'':'none';
+  }
+  function openView(name){
+    $$('.nrow').forEach(x=>x.classList.remove('on'));
+    const nr=$('.nrow[data-view="'+name+'"]'); if(nr)nr.classList.add('on');
+    $$('.view').forEach(v=>v.classList.remove('on'));
+    const v=$('#view-'+name); if(v)v.classList.add('on');
+  }
+  function openBot(k){
+    $$('.bot').forEach(x=>x.classList.remove('on'));
+    const el=$('.bot[data-bot="'+k+'"]'); if(el)el.classList.add('on');
+    const b=bots[k]; if(!b)return;
+    current=null;
+    setBar(b.agent,b.model,b.effort,true);
+    $('#bar-title').textContent=b.name; $('#phead-tag').textContent=b.name;
+    $('#chat-strip').innerHTML=`<span class="id">${b.name}</span><span class="title">结算模块升级到 v2 接口，并补齐回归测试</span><span class="meta"><span class="dot warn"></span> 里程碑 M2 · 完成标准 <b>3/5</b></span><div class="right"><span class="step">今日待处理 <b>1</b></span><span class="prog"><i></i></span><span class="link" data-view="tickets">跟进工单</span></div>`;
+    $('#chat-strip').querySelectorAll('[data-view]').forEach(x=>x.addEventListener('click',()=>openView(x.dataset.view)));
+    $('#stale-banner').classList.remove('on');
+    $('#thread-bot').style.display=''; $('#thread-session').style.display='none'; $('#thread-stale').style.display='none';
+    $('#composer-text').disabled=false; $('#composer-text').placeholder='给 '+b.name+' 补充目标或约束…';
+    setComposerEnabled(true);
+    $('#b-name').textContent=b.name; $('#b-kind').textContent=b.kind; $('#b-agent').textContent=b.agent;
+    $('#b-model').textContent=b.model; $('#b-effort').textContent=b.effort;
+    $('#b-skills').innerHTML=b.skills.map(x=>`<span class="tag dark">${x}</span>`).join('');
+    $('#b-ws').innerHTML=b.ws.map(x=>`<div class="row"><span class="dot ok"></span><div class="t"><b>${x}</b></div><span class="m">已授权</span></div>`).join('');
+    $('#b-scope').innerHTML=b.scope.map(([x,c])=>`<div class="row"><span class="dot ${c}"></span><div class="t">${x}</div><span class="m">${c==='ok'?'可读':'只读来源'}</span></div>`).join('');
+    showPanel('bot'); openView('chat');
+  }
+  function setComposerEnabled(on){
+    $('#cbox').classList.toggle('off',!on);
+    $('#composer-text').disabled=!on;
+    $('#c-ref').disabled=!on; $('#c-perm').disabled=!on; $('#c-send').disabled=!on;
+    $('#c-hint').textContent=on?'⌘ ↵ 发送':'写操作已暂停 · 需先重新确认位置';
+    $('#s-approve-btn').disabled=!on;
+  }
+  function openSession(id){
+    const s=sessions.find(x=>x.id===id); if(!s)return;
+    current=s; const stale=s.bind==='stale'; const b=BIND[s.bind];
+    setBar(s.agent,s.model,s.effort,s.kind==='bot 会话');
+    $('#bar-title').textContent=id; $('#phead-tag').textContent=id;
+    $('#chat-strip').innerHTML=`<span class="id">${id}</span><span class="title">${s.kind} · ${s.agent} / ${s.model}</span><span class="meta"><span class="dot ${stale?'bad':s.dot}"></span> ${stale?'写操作已暂停':s.status}</span>${tag(s.bind)}<div class="right"><button class="btn sm" data-act="check">检查位置</button><button class="btn sm" data-act="takeover" ${stale?'disabled title="需先重新确认位置"':''}>接管</button><span class="link" data-view="sessions">全部会话</span></div>`;
+    $('#chat-strip').querySelectorAll('[data-view]').forEach(x=>x.addEventListener('click',()=>openView(x.dataset.view)));
+    $('#chat-strip').querySelectorAll('[data-act]').forEach(x=>x.addEventListener('click',()=>act(x.dataset.act)));
+    $('#stale-banner').classList.toggle('on',stale);
+    $('#stale-reason').textContent='最后确认 '+s.confirmed+' · '+BIND.stale.why+' · 内部版本 #'+s.gen;
+    $('#thread-bot').style.display='none';
+    $('#thread-session').style.display=stale?'none':'';
+    $('#thread-stale').style.display=stale?'':'none';
+    $('#sess-day').textContent='会话 '+id+' · 12 月 22 日';
+    $('#sess-notice').textContent='会话位置已确定：选定 '+s.req+'，实际执行位置 '+s.exec+'。右侧显示完整归属与最后确认时间。';
+    $('#composer-text').placeholder=stale?'位置不可信，写操作已暂停…':'向 '+id+' 发送…';
+    setComposerEnabled(!stale);
+
+    $('#s-id').textContent=s.id; $('#s-kind').textContent=s.kind; $('#s-agent').textContent=s.agent;
+    $('#s-model').textContent=s.model; $('#s-effort').textContent=s.effort; $('#s-perm').textContent=s.perm;
+    $('#s-confirmed').textContent=s.confirmed;
+    $('#s-badge').innerHTML=tag(s.bind);
+    $('#s-wsdiff').classList.toggle('stale',stale);
+    $('#s-req').textContent=s.req; $('#s-exec').textContent=s.exec;
+    $('#s-state-text').innerHTML=`<span class="tag ${b.cls}">${b.state}</span>`;
+    $('#s-why').textContent=b.why; $('#s-why').className=stale?'why':'ok';
+    $('#s-recover').innerHTML=stale?'<button class="btn sm" data-act="rebind">重新确认位置</button><button class="btn sm" data-act="fork">另开新会话</button>':'';
+    $$('#s-recover [data-act]').forEach(x=>x.addEventListener('click',()=>act(x.dataset.act)));
+    $('#s-repo').textContent=s.repo; $('#s-branch').textContent=s.branch; $('#s-base').textContent=s.base;
+    $('#s-diff').innerHTML=s.diff;
+    $('#s-takeover-rule').innerHTML=stale
+      ?'<b>接管被位置状态阻止</b>需先重新确认执行位置或另开新会话；接管本身也会复核位置与占用，不会自动迁移。'
+      :'<b>接管前复核位置与占用</b>通过后才能创建新运行实例；旧指令与旧审批随即失效，历史连续且不双写。';
+    $('#s-takeover-btn').disabled=stale;
+    $('#d-gen').textContent='#'+s.gen; $('#d-epoch').textContent=s.epoch; $('#d-loc').textContent=s.loc;
+    showPanel('session'); openView('chat');
+  }
+
+  let modalAction=null, prevFocus=null;
+  const MODALS={
+    check:{title:'执行位置复核',desc:'节点只读复核选定范围与执行位置，不修改进程、不迁移会话。',ok:'开始复核',
+      points:['<b>检查：</b>执行位置是否仍存在、分支与归属是否变化、占用是否有效','<b>结果：</b>通过则更新最后确认时间；不通过则标为需要重新确认并暂停写操作','<b>撤销性：</b>无变更，可随时重跑'],
+      run(){toast(current?'复核完成：'+BIND[current.bind].state+'（最后确认已更新）':'复核完成');}},
+    rebind:{title:'重新确认并绑定新位置',desc:'原执行位置已不可用。此操作会显式绑定新的独立位置，不会静默改写旧位置。',ok:'确认并绑定新位置',
+      points:['<b>影响：</b>仅更新该会话的执行位置，选定工作区保持不变','<b>后果：</b>后续发送在新位置执行；旧指令与旧审批立即失效','<b>撤销性：</b>不可撤销；历史 transcript 保留，也可改为另开新会话'],
+      run(){const s=current;if(!s)return;s.bind='isolated';s.exec='payments · 功能分支 export-compat-v2';s.repo='lemonade/payments';s.branch='feat/export-compat-v2';s.status='运行中';s.dot='ok';s.confirmed='刚刚';s.gen+=1;s.epoch+=1;s.loc='…/payments-export-compat-v2';s.note='已显式重新确认并绑定新独立位置';renderSessions();renderWorkspaces();openSession(s.id);toast('已重新确认并绑定新位置，内部版本 #'+s.gen+'；旧指令已失效');}},
+    fork:{title:'另开新会话',desc:'从当前会话历史分叉出一个新会话，原会话保持只读，不再写入原位置。',ok:'另开新会话',
+      points:['<b>影响：</b>新会话获得新的身份与执行位置，原会话与历史不变','<b>后果：</b>原位置不可信的问题留在原会话，不再尝试写入','<b>撤销性：</b>不可撤销；原会话 transcript 仍可查阅'],
+      run(){toast('已另开新会话（原型演示：原会话保持只读）');}},
+    takeover:{title:'接管并继续',desc:'接管前先复核执行位置与占用，通过后创建新运行实例。',ok:'确认接管',
+      points:['<b>影响：</b>接管当前会话为节点受管实例，位置校验必须先行','<b>后果：</b>旧 epoch 的指令与审批随之失效，历史连续且不双写','<b>撤销性：</b>不可撤销；若校验失败则不创建实例、不停止外部进程'],
+      run(){if(current&&current.bind==='stale'){toast('工作区复核未通过：需先重新确认位置');return;}toast('已通过位置与占用复核并完成接管（原型演示）');}}
+  };
+  function openModal(k){
+    const m=MODALS[k]; if(!m)return;
+    modalAction=m; prevFocus=document.activeElement;
+    $('#modal-title').textContent=m.title; $('#modal-desc').textContent=m.desc;
+    $('#modal-points').innerHTML=m.points.map(x=>'<li>'+x+'</li>').join('');
+    $('#modal-ok').textContent=m.ok;
+    $('#modal').classList.add('on'); $('#modal-cancel').focus();
+  }
+  function closeModal(restore=true){
+    $('#modal').classList.remove('on'); modalAction=null;
+    if(restore&&prevFocus&&prevFocus.focus)prevFocus.focus();
+  }
+  function act(k){
+    if(k==='rebind'||k==='fork'||k==='check'||k==='takeover')openModal(k);
+  }
+  $$('[data-act]').forEach(b=>b.addEventListener('click',()=>act(b.dataset.act)));
+  $('#modal-cancel').addEventListener('click',()=>closeModal());
+  $('#modal-ok').addEventListener('click',()=>{const m=modalAction;closeModal(false);if(m&&m.run)m.run();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modalAction)closeModal();});
+
+  $$('[data-t]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();toast(b.dataset.t);}));
+  $$('[data-bot]').forEach(b=>b.addEventListener('click',()=>openBot(b.dataset.bot)));
+  $$('[data-view]').forEach(b=>b.addEventListener('click',()=>{
+    if(b.dataset.view==='chat'&&!b.classList.contains('nrow'))return;
+    openView(b.dataset.view);
+  }));
+  renderSessions(); renderWorkspaces();
+  const q=new URLSearchParams(location.search);
+  if(q.get('view'))openView(q.get('view'));
+  if(q.get('sess'))openSession(q.get('sess')); else if(!q.get('view'))openBot(q.get('bot')||'lemon');
+})();
+</script>
+</body>
+</html>

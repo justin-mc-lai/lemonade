@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/lemonade-app/lemonade/internal/adapter"
 	"github.com/lemonade-app/lemonade/internal/domain"
 )
 
@@ -601,7 +602,10 @@ func ConfirmValues(req GoalRequest, draft *Draft) (autonomy, budget string, dead
 	return
 }
 
-// SelectCandidate performs deterministic BYOK selection over probe results.
+// SelectCandidate performs deterministic BYOK selection over signed node
+// probes and the Driver capability matrix. Driver IDs come from the probe or
+// are resolved through the matrix by agent name; agent names are never
+// hardcoded in selection logic.
 func SelectCandidate(allowedNodes []string, probes []NodeAgentProbe, preference string) *Candidate {
 	nodeOrder := map[string]int{}
 	for i, n := range allowedNodes {
@@ -624,7 +628,8 @@ func SelectCandidate(allowedNodes []string, probes []NodeAgentProbe, preference 
 		agents := append([]AgentProbe(nil), p.Agents...)
 		sort.SliceStable(agents, func(i, j int) bool { return agents[i].Agent < agents[j].Agent })
 		for _, ag := range agents {
-			if !CandidateAgentUsable(ag) {
+			row, driverID, ok := matrixDriverForProbe(ag)
+			if !ok || !CandidateAgentUsable(ag) {
 				continue
 			}
 			models := make([]ModelLabel, 0, len(ag.Models))
@@ -643,7 +648,16 @@ func SelectCandidate(allowedNodes []string, probes []NodeAgentProbe, preference 
 				prefRank = 0
 			}
 			nrank := nodeOrder[nodeID]
-			c := Candidate{NodeID: nodeID, Agent: ag.Agent, ModelLabel: m.ID, ModelName: m.DisplayName}
+			c := Candidate{
+				NodeID:           nodeID,
+				MachineLabel:     machineLabelForNode(allowedNodes, nodeID),
+				Agent:            ag.Agent,
+				AgentLabel:       ag.Agent,
+				DriverID:         driverID,
+				ModelLabel:       m.ID,
+				ModelName:        m.DisplayName,
+				CapabilityReason: capabilityReason(row),
+			}
 			if best == nil || prefRank < bestPref ||
 				(prefRank == bestPref && (nrank < bestNode ||
 					(nrank == bestNode && (ag.Agent < bestAgent ||
@@ -657,7 +671,10 @@ func SelectCandidate(allowedNodes []string, probes []NodeAgentProbe, preference 
 }
 
 func CandidateAgentUsable(ag AgentProbe) bool {
-	if strings.EqualFold(ag.Agent, "fake") || strings.TrimSpace(ag.Agent) == "" {
+	if strings.TrimSpace(ag.Agent) == "" {
+		return false
+	}
+	if _, _, ok := matrixDriverForProbe(ag); !ok {
 		return false
 	}
 	if !ag.Installed || !ag.Available || ag.Status != "available" {
@@ -684,6 +701,69 @@ func CandidateAgentUsable(ag AgentProbe) bool {
 		}
 	}
 	return false
+}
+
+func matrixDriverForProbe(ag AgentProbe) (adapter.CapabilityMatrixDriver, string, bool) {
+	m, err := adapter.ParseCapabilityMatrix()
+	if err != nil {
+		return adapter.CapabilityMatrixDriver{}, "", false
+	}
+	var agentRow *adapter.CapabilityMatrixDriver
+	for i := range m.Drivers {
+		if strings.EqualFold(m.Drivers[i].AgentName, ag.Agent) {
+			agentRow = &m.Drivers[i]
+			break
+		}
+	}
+	driverID := strings.TrimSpace(ag.DriverID)
+	if driverID != "" {
+		row, ok := m.DriverByID(driverID)
+		if !ok || row.TestOnly {
+			return adapter.CapabilityMatrixDriver{}, "", false
+		}
+		if agentRow != nil && (agentRow.TestOnly || agentRow.DriverID != driverID) {
+			return adapter.CapabilityMatrixDriver{}, "", false
+		}
+		return row, driverID, true
+	}
+	if agentRow == nil || agentRow.TestOnly {
+		return adapter.CapabilityMatrixDriver{}, "", false
+	}
+	return *agentRow, agentRow.DriverID, true
+}
+
+func capabilityReason(row adapter.CapabilityMatrixDriver) string {
+	verified := map[string]bool{}
+	for _, c := range row.Capabilities {
+		if c.Status == "verified" {
+			verified[c.ID] = true
+		}
+	}
+	if verified[domain.CommandTypeSessionStart] && verified[domain.CommandTypeSessionSend] {
+		return "探测可用，支持启动会话与发送指令"
+	}
+	return "探测可用，等待节点复核能力"
+}
+
+func MatrixDriverForAgent(agent string) (adapter.CapabilityMatrixDriver, string, bool) {
+	return matrixDriverForProbe(AgentProbe{Agent: agent})
+}
+
+func CapabilityReasonForDriver(row adapter.CapabilityMatrixDriver) string {
+	return capabilityReason(row)
+}
+
+func MachineLabelForNode(allowedNodes []string, nodeID string) string {
+	return machineLabelForNode(allowedNodes, nodeID)
+}
+
+func machineLabelForNode(allowedNodes []string, nodeID string) string {
+	for i, n := range allowedNodes {
+		if n == nodeID {
+			return "机器 " + itoa(i+1)
+		}
+	}
+	return "当前机器"
 }
 
 // IntakePrompt builds the fixed-template user prompt for draft generation.

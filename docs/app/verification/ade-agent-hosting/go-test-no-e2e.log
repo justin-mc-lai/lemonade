@@ -1,0 +1,60 @@
+ok  	github.com/lemonade-app/lemonade/adapters/acp	3.001s
+ok  	github.com/lemonade-app/lemonade/adapters/claude	1.688s
+ok  	github.com/lemonade-app/lemonade/adapters/clipty	0.724s
+ok  	github.com/lemonade-app/lemonade/adapters/codex	1.773s
+ok  	github.com/lemonade-app/lemonade/adapters/opencode	1.662s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-control	[no test files]
+ok  	github.com/lemonade-app/lemonade/cmd/lemonade-daemon	2.156s
+# github.com/lemonade-app/lemonade/cmd/lemonade-desktop.test
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/go.o) was built for newer 'macOS' version (13.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000027.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000028.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000029.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000030.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000031.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000032.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000033.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000034.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000035.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000036.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000037.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000038.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000039.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000040.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000041.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000042.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000043.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ld: warning: object file (/private/var/folders/2j/1wjsxq4n62n3xx85xmkxy5hm0000gn/T/go-link-1943136077/000044.o) was built for newer 'macOS' version (26.0) than being linked (11.0)
+ok  	github.com/lemonade-app/lemonade/cmd/lemonade-desktop	2.850s
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-mobile	[no test files]
+?   	github.com/lemonade-app/lemonade/cmd/lemonade-relay	[no test files]
+ok  	github.com/lemonade-app/lemonade/frontend/desktop/backend	0.704s
+ok  	github.com/lemonade-app/lemonade/frontend/mobile	3.039s
+ok  	github.com/lemonade-app/lemonade/internal/adapter	0.243s
+ok  	github.com/lemonade-app/lemonade/internal/approval	2.127s
+ok  	github.com/lemonade-app/lemonade/internal/capabilitymatrix	0.683s
+ok  	github.com/lemonade-app/lemonade/internal/client	2.446s
+ok  	github.com/lemonade-app/lemonade/internal/command	0.720s
+ok  	github.com/lemonade-app/lemonade/internal/control	9.451s
+ok  	github.com/lemonade-app/lemonade/internal/discovery	2.521s
+ok  	github.com/lemonade-app/lemonade/internal/domain	0.695s
+ok  	github.com/lemonade-app/lemonade/internal/eventstore	0.764s
+ok  	github.com/lemonade-app/lemonade/internal/evidence	0.951s
+ok  	github.com/lemonade-app/lemonade/internal/keystore	0.441s
+ok  	github.com/lemonade-app/lemonade/internal/localapi	3.445s
+ok  	github.com/lemonade-app/lemonade/internal/localspace	2.261s
+ok  	github.com/lemonade-app/lemonade/internal/mobile	0.725s
+ok  	github.com/lemonade-app/lemonade/internal/protocol	2.716s
+ok  	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1	0.452s
+?   	github.com/lemonade-app/lemonade/internal/protocol/gen/lemonade/v1/lemonadev1connect	[no test files]
+ok  	github.com/lemonade-app/lemonade/internal/runtime	6.836s
+ok  	github.com/lemonade-app/lemonade/internal/sshbootstrap	2.305s
+ok  	github.com/lemonade-app/lemonade/internal/store	0.787s
+ok  	github.com/lemonade-app/lemonade/internal/superbot	0.463s
+ok  	github.com/lemonade-app/lemonade/internal/transport	12.212s
+ok  	github.com/lemonade-app/lemonade/internal/workspace	6.060s
+?   	github.com/lemonade-app/lemonade/tests/fakecli/acp	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/claude	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/codex	[no test files]
+?   	github.com/lemonade-app/lemonade/tests/fakecli/opencode	[no test files]

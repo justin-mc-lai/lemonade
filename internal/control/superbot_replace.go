@@ -344,11 +344,41 @@ func (s *Service) runReplacementNewPhase(ctx context.Context, rec *superbotGoalR
 		return false, domain.CodeInternal
 	} else if act == nil {
 		scenario := attemptScenario(specID, repl.NewAttemptID, ticketPrimaryRepoID(ticket))
+		workspaceRef := requestedWorkspaceRef(goalID, specID, repl.NewAttemptID)
+		gen := uint64(rec.Generation)
+		if gen == 0 {
+			gen = 1
+		}
+		prevVersion := uint64(0)
+		if rec.Goal.ExecutorSelection != nil {
+			prevVersion = rec.Goal.ExecutorSelection.Version
+		}
+		sel := &superbot.ExecutorSelection{
+			Version:                     prevVersion + 1,
+			NodeID:                      nodeID,
+			MachineLabel:                superbot.MachineLabelForNode(rec.Goal.ResolvedAllowedNodes, nodeID),
+			Agent:                       repl.NewAgent,
+			AgentLabel:                  repl.NewAgent,
+			ModelLabel:                  repl.NewModelLabel,
+			ModelDisplayName:            firstNonEmpty(rec.ReplaceModelDisplayName, repl.NewModelLabel),
+			Source:                      superbot.SelectionSourceUser,
+			Reason:                      "用户确认替换后由节点确认",
+			RequestedWorkspaceRef:       workspaceRef,
+			ExpectedWorkspaceGeneration: gen,
+		}
+		if row, driverID, ok := superbot.MatrixDriverForAgent(repl.NewAgent); ok {
+			sel.DriverID = driverID
+			sel.Reason = superbot.CapabilityReasonForDriver(row)
+		}
+		scenario = superbotDispatchScenario(scenario, sel)
 		_, err := s.ensureAction(ctx, goalID, superbotActionSpec{
 			CommandID: startID, CommandType: domain.CommandTypeSessionStart, NodeID: nodeID,
-			Payload: domain.EncodeSessionStartPayload(domain.SessionStartPayload{Adapter: repl.NewAgent, Scenario: scenario}),
-			Window:  s.sbCmdTimeout + time.Minute,
-			Meta:    superbotActionMeta{Kind: kind("start"), ReplaceSeq: seq, TicketID: rec.Goal.TicketID, AttemptID: repl.NewAttemptID, SpecID: specID, Agent: repl.NewAgent, ModelLabel: repl.NewModelLabel},
+			Payload: domain.EncodeSessionStartPayload(domain.SessionStartPayload{
+				Adapter: repl.NewAgent, Scenario: scenario,
+				ExecutorAgent: repl.NewAgent, ExecutorModelLabel: sel.ModelLabel, ExecutorDriverID: sel.DriverID,
+			}),
+			Window: s.sbCmdTimeout + time.Minute,
+			Meta:   superbotActionMeta{Kind: kind("start"), ReplaceSeq: seq, TicketID: rec.Goal.TicketID, AttemptID: repl.NewAttemptID, SpecID: specID, Agent: repl.NewAgent, ModelLabel: repl.NewModelLabel},
 		})
 		if err != nil {
 			return false, superbotExecCode(err)
@@ -668,6 +698,9 @@ func (s *Service) failReplacement(ctx context.Context, rec *superbotGoalRecord, 
 	} else {
 		s.scheduleSuperbotReconcile(goalID)
 	}
+	if superbot.IsWorkspaceDriftCode(code) {
+		_ = s.pauseGoalWith(ctx, goalID, code, nil)
+	}
 	return domain.Err(code)
 }
 
@@ -964,6 +997,36 @@ func (s *Service) runReplacementCommitPhase(ctx context.Context, rec *superbotGo
 		} else {
 			curGoal.Goal.SelectedModelDisplayName = curRepl.NewModelLabel
 		}
+		prevVersion := uint64(0)
+		if curGoal.Goal.ExecutorSelection != nil {
+			prevVersion = curGoal.Goal.ExecutorSelection.Version
+		}
+		gen := uint64(curGoal.Generation)
+		if gen == 0 {
+			gen = 1
+		}
+		sel := &superbot.ExecutorSelection{
+			Version:                     prevVersion + 1,
+			NodeID:                      curRepl.NewNodeID,
+			MachineLabel:                superbot.MachineLabelForNode(curGoal.Goal.ResolvedAllowedNodes, curRepl.NewNodeID),
+			Agent:                       curRepl.NewAgent,
+			AgentLabel:                  curRepl.NewAgent,
+			ModelLabel:                  curRepl.NewModelLabel,
+			ModelDisplayName:            curGoal.Goal.SelectedModelDisplayName,
+			ConfirmState:                superbot.ConfirmStateActive,
+			ConfirmedByNode:             true,
+			ConfirmedAt:                 now,
+			Reason:                      "用户确认替换后由节点确认",
+			Source:                      superbot.SelectionSourceUser,
+			RequestedWorkspaceRef:       requestedWorkspaceRef(goalID, curRepl.WorkspaceResolutionRef),
+			ExpectedWorkspaceGeneration: gen,
+			SelectionKey:                "sel_" + itoaUint64(prevVersion+1),
+		}
+		if row, driverID, ok := superbot.MatrixDriverForAgent(curRepl.NewAgent); ok {
+			sel.DriverID = driverID
+			sel.Reason = superbot.CapabilityReasonForDriver(row)
+		}
+		recordExecutorSelectionTX(curGoal, sel, now)
 		curGoal.Goal.AttemptID = curRepl.NewAttemptID
 		curGoal.Goal.SessionID = curRepl.NewSessionID
 		curGoal.Goal.State = superbot.GoalStateActive

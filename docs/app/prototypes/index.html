@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lemonade · 原型三选一</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#161616;font:13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:36px 32px 56px}
+h1{font-size:20px;font-weight:650;margin:0 0 4px}
+p{color:#6b6b6b;margin:0 0 24px;font-size:12.5px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;max-width:1320px}
+a.card{display:block;text-decoration:none;color:inherit;border:1px solid #e5e5e5;border-radius:6px;overflow:hidden;transition:.15s}
+a.card:hover{border-color:#161616}
+.thumb{height:200px;position:relative;overflow:hidden;border-bottom:1px solid #e5e5e5;background:#fff}
+.thumb iframe{width:1440px;height:980px;border:0;transform:scale(.36);transform-origin:top left;pointer-events:none}
+.meta{padding:13px 15px 16px}
+.meta b{font-size:14px;font-weight:650;display:block}
+.meta .tag{font-size:10px;font-weight:500;color:#5d5d5d;border:1px solid #d5d5d5;border-radius:3px;padding:1px 5px;margin-left:6px}
+.meta p{font-size:12px;color:#6b6b6b;margin:7px 0 0;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<h1>lemonade 桌面原型 · 三版</h1>
+<p>纯白、1440×980、可点击。三版共享同一套领域模型：默认 bot lemon + 自定义 bot、bot 会话可选 Agent/模型、只有 bot 可读其他会话、编码任务显式 worktree、工单跟进、0-token 与 LLM 双模定时。</p>
+<div class="grid">
+  <a class="card" href="v1-command-deck.html">
+    <div class="thumb"><iframe src="v1-command-deck.html" tabindex="-1"></iframe></div>
+    <div class="meta">
+      <b>A · 对话主线<span class="tag">推荐</span></b>
+      <p>bot 对话 + 全部会话 + 工作区 + 工单/定时；区分「与选定一致 / 已隔离 / 需要重新确认」，不可信会话写操作暂停并给显式下一步。</p>
+    </div>
+  </a>
+  <a class="card" href="v2-workspace-matrix.html">
+    <div class="thumb"><iframe src="v2-workspace-matrix.html" tabindex="-1"></iframe></div>
+    <div class="meta">
+      <b>B · 工单跟进</b>
+      <p>工单表 + 完成标准、里程碑、关联 worktree / 会话与跟进记录；右栏配置 bot 的 Agent、模型与读取范围。</p>
+    </div>
+  </a>
+  <a class="card" href="v3-timeline.html">
+    <div class="thumb"><iframe src="v3-timeline.html" tabindex="-1"></iframe></div>
+    <div class="meta">
+      <b>C · Worktree 工作台</b>
+      <p>左侧 worktree 列表 + 中间会话与 diff + 底部双模定时；右栏是 bot 跨会话分析入口。</p>
+    </div>
+  </a>
+</div>
+</body>
+</html>

@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -12,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -32,7 +34,7 @@ const (
 	maxFileLines   = 2000
 	maxFiles       = 200
 	maxSessions    = 200
-	maxEvents      = 500
+	maxEvents      = maxFileLines
 	maxEventText   = 64 * 1024
 	maxSummaryText = 512
 	maxTitleText   = 200
@@ -43,6 +45,7 @@ type Adapter struct {
 }
 
 var _ adapter.Adapter = (*Adapter)(nil)
+var _ adapter.Driver = (*Adapter)(nil)
 var _ adapter.AgentProber = (*Adapter)(nil)
 var _ adapter.ObservedSessionSource = (*Adapter)(nil)
 
@@ -61,6 +64,175 @@ func claudeCapabilities() adapter.Capabilities {
 }
 
 func (a *Adapter) Capabilities() adapter.Capabilities { return claudeCapabilities() }
+
+func claudeDescriptor() adapter.DriverDescriptor {
+	caps := claudeCapabilities()
+	return adapter.DriverDescriptor{
+		DriverID: adapter.DriverIDClaude, AgentName: AgentName,
+		Protocol: "claude-stream-json", ProtocolVersions: []string{"2.x"},
+		StaticCapabilities: caps, StaticCapabilityIDs: caps.List(),
+		SupportedEntryKinds: []string{
+			adapter.ObservedKindMessageUser, adapter.ObservedKindMessageAssistant,
+			adapter.ObservedKindToolCall, adapter.ObservedKindToolResult,
+			adapter.ObservedKindApprovalSettled, adapter.ObservedKindTerminalOutput,
+		},
+		ProbeMethod:  "version+control.initialize+agents+auth.status",
+		ControlMode:  adapter.ControlReadOnly,
+		Restrictions: []string{"read_only_observation", "no_blocking_hooks"},
+		Degradation:  "read_only_history",
+	}
+}
+
+func (a *Adapter) Descriptor() adapter.DriverDescriptor { return claudeDescriptor() }
+
+// NegotiateCapabilities records what the current CLI handshake allows. Until a
+// capability is verified end to end it can only narrow the static manifest.
+func (a *Adapter) NegotiateCapabilities() (adapter.Capabilities, error) {
+	hs, err := controlHandshakeRun(context.Background(), a.bin, observeTimeout)
+	if err != nil {
+		return adapter.Capabilities{}, err
+	}
+	if !hs.ok {
+		return adapter.Capabilities{}, domain.Err(domain.CodeAgentProtocolError)
+	}
+	return claudeCapabilities(), nil
+}
+
+type controlHandshakeResult struct {
+	ok             bool
+	version        string
+	models         []adapter.ModelLabel
+	permissionMode string
+	capabilities   []string
+	commands       []string
+}
+
+func isAuthMessage(err error) bool {
+	if err == nil {
+		return false
+	}
+	l := strings.ToLower(err.Error())
+	return strings.Contains(l, "login") || strings.Contains(l, "not logged in") || strings.Contains(l, "auth")
+}
+
+func controlHandshakeRun(ctx context.Context, bin string, timeout time.Duration) (controlHandshakeResult, error) {
+	cctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(cctx, bin, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--permission-prompt-tool", "stdio")
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return controlHandshakeResult{}, domain.Err(domain.CodeAgentUnavailable)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		_ = stdin.Close()
+		return controlHandshakeResult{}, domain.Err(domain.CodeAgentUnavailable)
+	}
+	errBuf := &limitedBuffer{limit: 4096}
+	cmd.Stderr = errBuf
+	if err := cmd.Start(); err != nil {
+		_ = stdin.Close()
+		return controlHandshakeResult{}, domain.Err(domain.CodeAgentUnavailable)
+	}
+	req := []byte(`{"type":"control_request","request_id":"lemonade-init-1","request":{"subtype":"initialize"}}` + "\n")
+	if _, err := stdin.Write(req); err != nil {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return controlHandshakeResult{}, domain.Err(domain.CodeAgentUnavailable)
+	}
+	lines := make(chan []byte, 1)
+	go func() {
+		sc := bufio.NewScanner(stdout)
+		sc.Buffer(make([]byte, 64*1024), 4*1024*1024)
+		for sc.Scan() {
+			line := sc.Bytes()
+			var probe struct {
+				Type string `json:"type"`
+			}
+			if json.Unmarshal(line, &probe) == nil && probe.Type == "control_response" {
+				lines <- append([]byte(nil), line...)
+				return
+			}
+		}
+		close(lines)
+	}()
+	var raw []byte
+	select {
+	case <-cctx.Done():
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return controlHandshakeResult{}, domain.Err(domain.CodeAgentUnavailable)
+	case line, ok := <-lines:
+		if !ok || len(line) == 0 {
+			_ = cmd.Process.Kill()
+			_ = cmd.Wait()
+			if isAuthMessage(errors.New(errBuf.String())) {
+				return controlHandshakeResult{}, domain.Err(domain.CodeUnauthenticated)
+			}
+			return controlHandshakeResult{}, domain.Err(domain.CodeAgentProtocolError)
+		}
+		raw = line
+	}
+	_ = stdin.Close()
+	_ = cmd.Process.Kill()
+	_ = cmd.Wait()
+	return parseControlHandshake(raw)
+}
+
+func parseControlHandshake(raw []byte) (controlHandshakeResult, error) {
+	var envelope struct {
+		Type     string `json:"type"`
+		Response struct {
+			Subtype   string `json:"subtype"`
+			RequestID string `json:"request_id"`
+			Response  struct {
+				Capabilities []string `json:"capabilities"`
+				Models       []struct {
+					Value         string `json:"value"`
+					ResolvedModel string `json:"resolvedModel"`
+					DisplayName   string `json:"displayName"`
+				} `json:"models"`
+				CurrentPermissionMode string `json:"current_permission_mode"`
+				Commands              []struct {
+					Name string `json:"name"`
+				} `json:"commands"`
+			} `json:"response"`
+		} `json:"response"`
+	}
+	if err := json.Unmarshal(raw, &envelope); err != nil || envelope.Type != "control_response" || envelope.Response.Subtype != "success" {
+		return controlHandshakeResult{}, domain.Err(domain.CodeAgentProtocolError)
+	}
+	resp := envelope.Response.Response
+	out := controlHandshakeResult{
+		ok: true, permissionMode: resp.CurrentPermissionMode,
+		capabilities: append([]string(nil), resp.Capabilities...),
+	}
+	seen := map[string]struct{}{}
+	for _, m := range resp.Models {
+		id := strings.TrimSpace(m.Value)
+		if id == "" {
+			id = strings.TrimSpace(m.ResolvedModel)
+		}
+		if id == "" {
+			continue
+		}
+		if _, dup := seen[id]; dup {
+			continue
+		}
+		seen[id] = struct{}{}
+		display := strings.TrimSpace(m.DisplayName)
+		if display == "" {
+			display = id
+		}
+		out.models = append(out.models, adapter.ModelLabel{ID: id, DisplayName: display})
+	}
+	for _, c := range resp.Commands {
+		if c.Name != "" {
+			out.commands = append(out.commands, c.Name)
+		}
+	}
+	return out, nil
+}
 
 func (a *Adapter) StartSession(context.Context, string, []byte) (adapter.StartResult, error) {
 	return adapter.StartResult{}, domain.Err(domain.CodeUnsupportedCapability)
@@ -97,11 +269,14 @@ func runBounded(ctx context.Context, bin string, timeout time.Duration, args ...
 }
 
 type limitedBuffer struct {
+	mu    sync.Mutex
 	buf   bytes.Buffer
 	limit int
 }
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 	if b.limit <= 0 {
 		return len(p), nil
 	}
@@ -116,7 +291,19 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (b *limitedBuffer) Bytes() []byte { return b.buf.Bytes() }
+// String takes a locked snapshot. os/exec copies stderr on a background
+// goroutine that may still be running when the caller inspects the buffer.
+func (b *limitedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func (b *limitedBuffer) Bytes() []byte {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return append([]byte(nil), b.buf.Bytes()...)
+}
 
 func truncateText(s string, max int) string {
 	if len(s) <= max {
@@ -266,9 +453,13 @@ func firstString(m map[string]any, keys ...string) string {
 }
 
 func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
+	desc := claudeDescriptor()
+	caps := claudeCapabilities()
 	res := adapter.ProbeResult{
-		Agent: AgentName, Capabilities: claudeCapabilities().List(),
-		ModelSelection: "cli_default", Restrictions: []string{"read_only_observation", "no_blocking_hooks"},
+		Agent: AgentName, DriverID: desc.DriverID, ControlMode: string(desc.ControlMode),
+		Degraded: desc.Degraded, Capabilities: caps.List(),
+		ModelSelection: "cli_default", Restrictions: append([]string(nil), desc.Restrictions...),
+		CapabilitySources: []adapter.CapabilitySource{{Source: "manifest", Capabilities: caps.List()}},
 	}
 	pctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
@@ -280,6 +471,17 @@ func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
 	}
 	res.Version = version
 	res.Installed = true
+	handshake, err := controlHandshakeRun(pctx, a.bin, probeTimeout)
+	if err != nil {
+		if de, ok := domain.AsError(err); ok && de.Code == domain.CodeUnauthenticated {
+			res.Status = adapter.ProbeStatusNeedsAuth
+			res.ReasonCode = adapter.ReasonNotLoggedIn
+		} else {
+			res.Status = adapter.ProbeStatusUnavailable
+			res.ReasonCode = adapter.ReasonProbeFailed
+		}
+		return res, nil
+	}
 	agentsRaw, err := runBounded(pctx, a.bin, commandTimeout, "agents", "--json", "--all")
 	if err != nil {
 		res.Status = adapter.ProbeStatusUnavailable
@@ -312,14 +514,16 @@ func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
 		res.ReasonCode = adapter.ReasonNotLoggedIn
 		return res, nil
 	}
-	models := map[string]struct{}{}
-	for _, e := range agents {
-		if e.Model != "" {
-			models[e.Model] = struct{}{}
-		}
+	models := map[string]adapter.ModelLabel{}
+	for _, m := range handshake.models {
+		models[m.ID] = m
 	}
-	for _, m := range scanModels(pctx) {
-		models[m] = struct{}{}
+	for _, e := range agents {
+		if e.Model != "" && e.Model != "inherit" {
+			if _, ok := models[e.Model]; !ok {
+				models[e.Model] = adapter.ModelLabel{ID: e.Model, DisplayName: e.Model}
+			}
+		}
 	}
 	ids := make([]string, 0, len(models))
 	for id := range models {
@@ -327,10 +531,11 @@ func (a *Adapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		res.Models = append(res.Models, adapter.ModelLabel{ID: id, DisplayName: id})
+		res.Models = append(res.Models, models[id])
 	}
 	res.Available = true
 	res.Status = adapter.ProbeStatusAvailable
+	res.CapabilitySources = append(res.CapabilitySources, adapter.CapabilitySource{Source: "probe", Capabilities: caps.List()})
 	return res, nil
 }
 
@@ -365,6 +570,7 @@ type parsedSession struct {
 	Cwd       string
 	Model     string
 	UpdatedAt int64
+	LineTS    int64
 	Events    []adapter.ObservedEvent
 }
 
@@ -392,7 +598,9 @@ func parseSessionFile(path string, budget context.Context) (parsedSession, bool)
 		lines = lines[:len(lines)-1]
 	}
 	if len(lines) > maxFileLines {
-		lines = lines[:maxFileLines]
+		// Keep the newest window: an old first-2000-lines cutoff hid the
+		// current turn in long sessions.
+		lines = lines[len(lines)-maxFileLines:]
 	}
 	var firstUser string
 	for _, raw := range lines {
@@ -414,7 +622,12 @@ func parseSessionFile(path string, budget context.Context) (parsedSession, bool)
 			ps.Cwd = cwd
 		}
 		if ts := normalizeTimeValue(m["timestamp"]); ts > 0 {
-			ps.UpdatedAt = ts
+			if ts > ps.UpdatedAt {
+				ps.UpdatedAt = ts
+			}
+			ps.LineTS = ts
+		} else {
+			ps.LineTS = 0
 		}
 		lineType := firstString(m, "type", "role")
 		var msg map[string]any
@@ -532,11 +745,19 @@ func (ps *parsedSession) addEvent(ctx context.Context, kind, role, text, toolNam
 		return
 	}
 	seq := uint64(len(ps.Events) + 1)
-	ps.Events = append(ps.Events, adapter.ObservedEvent{
+	event := adapter.ObservedEvent{
 		Seq: seq, Kind: kind, Role: role, Text: truncateText(text, maxEventText),
-		ToolName: toolName, ApprovalStatus: approvalStatus, OccurredAt: ps.UpdatedAt,
+		ToolName: toolName, ApprovalStatus: approvalStatus,
 		Cursor: AgentName + ":" + ps.ID + ":" + strconv.FormatUint(seq, 10),
-	})
+	}
+	if ps.LineTS > 0 {
+		event.OccurredAt = ps.LineTS
+		event.TimeSource = "source_timestamp"
+	} else {
+		event.OccurredAtUnknown = true
+		event.TimeSource = "unknown"
+	}
+	ps.Events = append(ps.Events, event)
 }
 
 func (ps parsedSession) toObserved() adapter.ObservedSession {

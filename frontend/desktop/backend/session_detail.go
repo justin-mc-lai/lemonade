@@ -33,7 +33,13 @@ func BuildSessionDetail(s SessionView, terminal []TerminalLine, files []FileEntr
 		diff.Hunks = nil
 		controls = []string{}
 	}
-	if len(controls) == 0 && !s.IsObserved {
+	if s.WritePaused {
+		controls = []string{}
+		if s.WorkspaceBinding.Status == bindingStale {
+			s.CapabilityNotes = append(s.CapabilityNotes, "执行位置需要重新确认，写操作已暂停")
+		}
+	}
+	if len(controls) == 0 && !s.IsObserved && !s.WritePaused {
 		s.CapabilityNotes = append(s.CapabilityNotes, "当前会话没有可用操作")
 	}
 	tv := TerminalView{Lines: append([]TerminalLine{}, terminal...)}
@@ -50,6 +56,7 @@ func BuildSessionDetail(s SessionView, terminal []TerminalLine, files []FileEntr
 		Capabilities:   controls,
 		ObservedEvents: []ObservedEventView{},
 		Diagnostics:    diagnostics,
+		RiskActions:    BuildRiskActions(s),
 	}
 }
 

@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>lemonade · 方案 C · Worktree 工作台</title>
+<style>
+:root{
+  --bg:#fff; --soft:#fafafa; --hover:#f4f4f4; --line:#e7e7e7; --line2:#d5d5d5;
+  --ink:#161616; --sub:#5d5d5d; --mute:#8b8b8b;
+  --green:#1c7a45; --amber:#9a6800; --red:#b33a2b; --blue:#1f5fa8;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:13px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+h1,h2,h3,h4,p{margin:0}
+ul,ol{margin:0;padding:0;list-style:none}
+.ic{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.app{display:grid;grid-template-columns:216px minmax(0,1fr) 320px;height:100vh}
+@media(max-width:1280px){.app{grid-template-columns:196px minmax(0,1fr) 280px}}
+
+/* 左栏 */
+.side{background:var(--soft);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.head{height:46px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line)}
+.logo{width:20px;height:20px;border:1px solid var(--ink);border-radius:4px;display:grid;place-items:center;font-size:11px;font-weight:750}
+.head b{font-size:13px;font-weight:650}.head .sp{flex:1}.head .env{font-size:11px;color:var(--mute)}
+.slabel{font-size:10px;letter-spacing:.09em;color:var(--mute);padding:15px 14px 6px;display:flex;align-items:center}
+.slabel .sp{flex:1}.slabel button{color:var(--mute);font-size:11px}.slabel button:hover{color:var(--ink)}
+.bot{display:flex;align-items:center;gap:9px;padding:7px 14px;cursor:pointer;border-left:2px solid transparent}
+.bot:hover{background:var(--hover)}.bot.on{background:#fff;border-left-color:var(--ink)}
+.bot .ic{color:var(--mute)}.bot .t{min-width:0;flex:1}
+.bot .t b{display:block;font-size:12.5px;font-weight:600}
+.bot .t span{display:block;font-size:10.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bot .def{font-size:9.5px;color:var(--mute);border:1px solid var(--line2);border-radius:3px;padding:0 4px}
+.nav{padding:10px 10px 0;border-top:1px solid var(--line);margin-top:8px;display:flex;flex-direction:column;gap:1px}
+.nrow{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:5px;font-size:12.5px;color:var(--sub);cursor:pointer}
+.nrow:hover{background:var(--hover)}.nrow.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:inset 0 0 0 1px var(--line)}
+.nrow .ic{color:var(--mute)}.nrow .cnt{margin-left:auto;font-size:10.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tree{padding:12px 10px;border-top:1px solid var(--line);margin-top:10px}
+.tree .g{font-size:10px;letter-spacing:.09em;color:var(--mute);padding:0 6px 6px}
+.trow{display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:4px;font-size:11.5px;color:var(--sub);cursor:pointer;white-space:nowrap;overflow:hidden}
+.trow:hover{background:var(--hover)}.trow.on{background:#eaeaea;color:var(--ink);font-weight:600}
+.trow .mono{font:10.5px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.side .sp{flex:1}
+.foot{border-top:1px solid var(--line);padding:10px 14px;font-size:11px;color:var(--mute);display:flex;align-items:center;gap:7px}
+.dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:none}
+.dot.ok{background:var(--green)}.dot.warn{background:var(--amber)}.dot.mut{background:#b8b8b8}
+
+/* 中栏 */
+.main{display:flex;flex-direction:column;min-width:0}
+.bar{height:46px;flex:none;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--line)}
+.bar h1{font-size:13px;font-weight:650}
+.bar .sel{border:1px solid var(--line);border-radius:5px;padding:4px 8px;font-size:11.5px;color:var(--sub);display:inline-flex;gap:5px;align-items:center}
+.bar .sel:hover{border-color:var(--line2)}
+.bar .right{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:11px;color:var(--mute)}
+.btn{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid var(--line2);border-radius:5px;font-size:11.5px;font-weight:600;background:#fff;white-space:nowrap}
+.btn:hover{background:var(--hover)}.btn.dark{background:var(--ink);border-color:var(--ink);color:#fff}.btn.sm{padding:3px 8px;font-size:11px}
+.view{display:none;flex:1;min-height:0;overflow:hidden}
+.view.on{display:flex;flex-direction:column}
+.split{display:flex;min-height:0;flex:1}
+.wlist{width:272px;flex:none;border-right:1px solid var(--line);overflow:auto;scrollbar-width:thin}
+.witem{padding:11px 14px;border-bottom:1px solid #f0f0f0;cursor:pointer}
+.witem:hover{background:#fafafa}.witem.on{background:#f6f6f6;box-shadow:inset 2px 0 0 var(--ink)}
+.witem .t{display:flex;align-items:center;gap:7px;font-size:12px}
+.witem .t b{font-weight:600}
+.witem .b{font:10.5px var(--mono);color:var(--mute);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.witem .m{font-size:10.5px;color:var(--mute);margin-top:4px;display:flex;gap:8px}
+.witem .m .num{font-variant-numeric:tabular-nums}
+.green{color:var(--green)}.red{color:var(--red)}
+.wdetail{flex:1;min-width:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin}
+.whead{padding:14px 18px;border-bottom:1px solid var(--line)}
+.whead .top{display:flex;align-items:baseline;gap:10px}
+.whead h2{font-size:14px;font-weight:650}
+.whead .id{font:11px var(--mono);color:var(--mute)}
+.whead .right{margin-left:auto;display:flex;gap:7px}
+.kv{display:grid;grid-template-columns:64px 1fr 64px 1fr;gap:6px 10px;font-size:11.5px;margin-top:10px}
+.kv dt{color:var(--mute)}.kv dd{margin:0;word-break:break-all}
+.mono{font:11px var(--mono)}
+.tabs{display:flex;gap:18px;padding:0 18px;border-bottom:1px solid var(--line);font-size:12px;color:var(--mute)}
+.tabs button{padding:8px 0;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.log{padding:14px 18px;max-width:820px}
+.logline{display:flex;gap:10px;padding:4px 0;font-size:11.5px;color:var(--sub)}
+.logline time{font:11px var(--mono);color:var(--mute);flex:none}
+.msg{padding:11px 0;border-bottom:1px solid #f2f2f2;display:grid;grid-template-columns:22px 1fr;gap:9px}
+.msg .body{font-size:12.5px}
+.msg .who{font-size:10.5px;color:var(--mute);margin-bottom:3px}
+.msg .who b{color:var(--ink);font-weight:600}
+.ref{border-left:2px solid var(--line2);padding:1px 0 1px 9px;margin:7px 0;font-size:11.5px;color:var(--sub)}
+.ref span{display:block;font-size:10px;color:var(--mute)}
+pre{margin:8px 0 0;padding:8px 10px;background:var(--soft);border:1px solid var(--line);border-radius:4px;font:11px/1.6 var(--mono);white-space:pre-wrap;color:#333}
+.cbar{border:1px solid var(--line2);border-radius:5px;margin-top:12px;padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--mute);flex-wrap:wrap}
+.cbar .sp{flex:1}
+
+/* 下方定时 */
+.schedbar{border-top:1px solid var(--line);background:var(--soft);flex:none;padding:10px 18px;max-height:170px;overflow:auto}.schedbar .h{font-size:10.5px;letter-spacing:.08em;color:var(--mute);font-weight:650;margin-bottom:6px;display:flex;gap:14px;align-items:center}
+.schedbar .h .sp{flex:1}
+.sgroup{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:1280px){.sgroup{grid-template-columns:1fr}}
+.srow{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #ededed;font-size:11.5px}
+.srow:last-child{border-bottom:0}
+.srow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow .m{color:var(--mute);font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{font-size:10px;color:var(--sub);border:1px solid var(--line);border-radius:3px;padding:1px 5px;white-space:nowrap}
+.tag.zero{color:var(--blue);border-color:#d3e2f0;background:#f6fafd}
+.tag.llm{color:var(--amber);border-color:#efe3c8;background:#fdfaf3}
+
+/* 右栏 bot 分析 */
+.panel{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.phead{height:46px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);font-size:12px;font-weight:650}
+.phead .sp{flex:1}
+.pbody{overflow:auto;padding:0 14px 20px;scrollbar-width:thin}
+.sec{padding:14px 0;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec h3{font-size:10.5px;letter-spacing:.08em;color:var(--mute);font-weight:650;margin-bottom:9px;display:flex;align-items:center}
+.sec h3 .sp{flex:1}
+.selrow{display:flex;align-items:center;gap:7px;padding:6px 0;border-bottom:1px solid #f0f0f0;font-size:11.5px}
+.selrow:last-child{border-bottom:0}
+.selrow input{accent-color:var(--ink)}
+.selrow .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rule{border:1px solid var(--line);background:var(--soft);border-radius:5px;padding:10px;font-size:11.5px;color:var(--sub)}
+.rule b{display:block;color:var(--ink);font-weight:600;margin-bottom:4px}
+.rule p{color:var(--mute);font-size:11px;line-height:1.6}
+.note{font-size:11px;color:var(--mute);line-height:1.6;margin-top:8px}
+.toast{position:fixed;left:20px;bottom:18px;background:var(--ink);color:#fff;font-size:11.5px;padding:7px 12px;border-radius:4px;opacity:0;pointer-events:none;transition:.15s;z-index:60}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 10h8M8 13h5"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+<symbol id="i-ticket" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 9h8M8 13h5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 13h.01M15 13h.01M9 16h6"/></symbol>
+<symbol id="i-branch" viewBox="0 0 24 24"><circle cx="7" cy="5" r="2"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="9" r="2"/><path d="M7 7v10M17 11c0 4-10 2-10 6"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="head"><div class="logo">L</div><b>lemonade</b><span class="sp"></span><span class="env">本机空间</span></div>
+    <div class="slabel">Bot <span class="sp"></span><button data-t="新建 bot">+ 新建</button></div>
+    <div class="bot on" data-bot="lemon"><svg class="ic"><use href="#i-bot"/></svg><div class="t"><b>lemon</b><span>Codex · GPT-5.5</span></div><span class="def">默认</span></div>
+    <div class="bot" data-bot="review"><svg class="ic"><use href="#i-bot"/></svg><div class="t"><b>review</b><span>Claude · Sonnet</span></div></div>
+    <div class="bot" data-bot="docs"><svg class="ic"><use href="#i-bot"/></svg><div class="t"><b>docs</b><span>OpenCode · 本机模型</span></div></div>
+    <nav class="nav">
+      <div class="nrow" data-view="chat"><svg class="ic"><use href="#i-chat"/></svg> 对话</div>
+      <div class="nrow on" data-view="workspace"><svg class="ic"><use href="#i-grid"/></svg> 工作区 <span class="cnt">5</span></div>
+      <div class="nrow" data-view="tickets"><svg class="ic"><use href="#i-ticket"/></svg> 工单 <span class="cnt">3</span></div>
+      <div class="nrow" data-view="schedule"><svg class="ic"><use href="#i-clock"/></svg> 定时任务 <span class="cnt">6</span></div>
+    </nav>
+    <div class="tree">
+      <div class="g">项目 / Worktree</div>
+      <div class="trow on" data-wt="1"><svg class="ic"><use href="#i-branch"/></svg> <span class="mono">feat/retry-v2</span></div>
+      <div class="trow" data-wt="2"><svg class="ic"><use href="#i-branch"/></svg> <span class="mono">feat/api-v2</span></div>
+      <div class="trow" data-wt="3"><svg class="ic"><use href="#i-branch"/></svg> <span class="mono">feat/export</span></div>
+      <div class="trow" data-wt="4"><svg class="ic"><use href="#i-branch"/></svg> <span class="mono">main · docs</span></div>
+    </div>
+    <div class="sp"></div>
+    <div class="foot"><span class="dot ok"></span> 3 台机器在线 <svg class="ic" data-t="设置与诊断" style="margin-left:auto;cursor:pointer"><use href="#i-sliders"/></svg></div>
+  </aside>
+
+  <main class="main">
+    <header class="bar">
+      <h1>工作区</h1>
+      <button class="sel" data-t="按仓库筛选">全部仓库</button>
+      <button class="sel" data-t="按 base ref 筛选">base: origin/main</button>
+      <div class="right"><span>自动清理保护未提交改动</span><button class="btn dark sm" data-t="新建 worktree">+ 新建 worktree</button></div>
+    </header>
+
+    <!-- 工作区视图 -->
+    <section class="view on" id="view-workspace">
+      <div class="split">
+        <div class="wlist">
+          <div class="witem on" data-wt="1">
+            <div class="t"><span class="dot ok"></span><b>worker 重试</b><span style="margin-left:auto;color:var(--mute);font-size:10.5px">payments</span></div>
+            <div class="b">feat/retry-v2 · from origin/main</div>
+            <div class="m"><span>S-52 · Codex</span><span class="num green">+214</span><span class="num red">−38</span></div>
+          </div>
+          <div class="witem" data-wt="2">
+            <div class="t"><span class="dot ok"></span><b>结算 API</b><span style="margin-left:auto;color:var(--mute);font-size:10.5px">payments</span></div>
+            <div class="b">feat/api-v2 · from origin/main</div>
+            <div class="m"><span>S-49 · Codex</span><span class="num green">+487</span><span class="num red">−96</span></div>
+          </div>
+          <div class="witem" data-wt="3">
+            <div class="t"><span class="dot warn"></span><b>导出面板</b><span style="margin-left:auto;color:var(--mute);font-size:10.5px">web</span></div>
+            <div class="b">feat/export · from origin/main</div>
+            <div class="m"><span>S-57 · OpenCode</span><span class="num green">+133</span><span class="num red">−12</span></div>
+          </div>
+          <div class="witem" data-wt="4">
+            <div class="t"><span class="dot warn"></span><b>结算文档</b><span style="margin-left:auto;color:var(--mute);font-size:10.5px">docs</span></div>
+            <div class="b">main · 主 checkout</div>
+            <div class="m"><span>Claude · 只读</span><span>可接管</span></div>
+          </div>
+          <div class="witem" data-wt="5">
+            <div class="t"><span class="dot mut"></span><b>CI 缓存</b><span style="margin-left:auto;color:var(--mute);font-size:10.5px">infra</span></div>
+            <div class="b">chore/ci-cache · from origin/main</div>
+            <div class="m"><span>S-61 · 离线</span><span>上次摘要</span></div>
+          </div>
+        </div>
+
+        <div class="wdetail">
+          <div class="whead">
+            <div class="top"><h2 id="w-title">worker 重试</h2><span class="id" id="w-ticket">T-118</span><div class="right"><button class="btn sm" data-t="已暂停 S-52">暂停</button><button class="btn dark sm" data-t="已打开 diff">查看 diff</button></div></div>
+            <dl class="kv">
+              <dt>仓库</dt><dd id="w-repo" class="mono">lemonade/payments</dd>
+              <dt>分支</dt><dd id="w-branch" class="mono">feat/retry-v2</dd>
+              <dt>基于</dt><dd id="w-base" class="mono">origin/main</dd>
+              <dt>目录</dt><dd id="w-dir" class="mono">~/worktrees/payments-retry-v2</dd>
+              <dt>会话</dt><dd id="w-sess">S-52 · Codex / GPT-5.5</dd>
+              <dt>diff</dt><dd id="w-diff"><span class="green">+214</span> / <span class="red">−38</span> · 4 个文件</dd>
+            </dl>
+          </div>
+          <div class="tabs"><button class="on">会话</button><button data-t="diff 视图">diff</button><button data-t="文件树">文件</button><button data-t="终端">终端</button><button data-t="检查点">检查点</button></div>
+          <div class="log">
+            <div class="logline"><time>10:41</time><span><code>go test ./pkg/queue -run TestRetry</code> 通过，2.14s</span></div>
+            <div class="logline"><time>10:38</time><span>修改 retry.go，增加超时分支</span></div>
+            <div class="logline"><time>10:31</time><span>lemon：范围收窄到超时与重复提交两个场景</span></div>
+            <div class="msg" style="grid-template-columns:1fr">
+              <div class="who"><b>S-52</b> · 10:38 · Codex / GPT-5.5 · feat/retry-v2</div>
+              <div class="body">超时分支已补断言。下一步补重复提交用例，然后跑 <code>go test ./...</code>。</div>
+              <pre>$ go test ./pkg/queue -run TestRetry
+PASS  ok  lemonade/payments/pkg/queue  2.14s</pre>
+            </div>
+            <div class="cbar">
+              <span>向 S-52 发送</span>
+              <button class="btn sm" data-t="权限模式：确认执行">确认执行</button>
+              <span class="sp"></span>
+              <button class="btn dark sm" data-t="已发送">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="schedbar">
+        <div class="h">定时任务 <span class="sp"></span><button style="color:var(--ink);font-size:11px" data-t="新建定时任务">+ 新建</button></div>
+        <div class="sgroup">
+          <div>
+            <div class="srow"><span class="tag zero">脚本 · 0 token</span><div class="t">每日全量测试 · go test ./...</div><span class="m">明天 09:00</span></div>
+            <div class="srow"><span class="tag zero">脚本 · 0 token</span><div class="t">PR 检查闸门 · 有 PR 才放行</div><span class="m">11:00</span></div>
+            <div class="srow"><span class="tag zero">脚本 · 0 token</span><div class="t">worktree 清理 · 保护未提交改动</div><span class="m">周日 02:00</span></div>
+          </div>
+          <div>
+            <div class="srow"><span class="tag llm">Agent · Codex</span><div class="t">早晨 triage · 汇总 CI 与 PR</div><span class="m">明天 09:30</span></div>
+            <div class="srow"><span class="tag llm">Agent · Codex</span><div class="t">构建守护 · 失败起修复会话</div><span class="m">10:55</span></div>
+            <div class="srow"><span class="tag llm">Agent · Claude</span><div class="t">依赖升级巡检（已暂停）</div><span class="m">周一 10:00</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 对话 -->
+    <section class="view" id="view-chat">
+      <div class="wdetail">
+        <div class="whead"><div class="top"><h2 id="chat-bot">lemon</h2><span class="id">bot 会话</span><div class="right"><button class="btn sm" data-t="选择 Agent">Agent: Codex</button><button class="btn sm" data-t="选择模型">模型: GPT-5.5</button></div></div></div>
+        <div class="log" style="max-width:760px">
+          <div class="msg" style="grid-template-columns:1fr"><div class="who"><b>lemon</b> 09:38</div><div class="body">T-118 已拆到 3 个 worktree，当前 M2 进行中。</div><div class="ref"><span>引用 S-49 · feat/api-v2</span>接口兼容层已保留，单测全绿。</div><div class="ref"><span>引用 S-52 · feat/retry-v2</span>超时分支断言已补，缺重复提交用例。</div></div>
+          <div class="msg" style="grid-template-columns:1fr"><div class="who"><b>你</b> 09:41</div><div class="body">只覆盖超时和重复提交。</div></div>
+          <div class="cbar"><span>回复 lemon…</span><span class="sp"></span><button class="btn dark sm" data-t="已发送">发送</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 工单 -->
+    <section class="view" id="view-tickets">
+      <div class="wdetail">
+        <div class="whead"><div class="top"><h2>工单跟进</h2><span class="id">T-118</span><div class="right"><button class="btn dark sm" data-t="核对交付">核对交付</button></div></div>
+          <dl class="kv">
+            <dt>目标</dt><dd>结算模块升级到 v2 接口，并补齐回归测试</dd>
+            <dt>里程碑</dt><dd>M1 完成 · M2 进行中 · M3 待开始</dd>
+            <dt>完成标准</dt><dd>3 / 5 已满足</dd>
+            <dt>关联</dt><dd class="mono">feat/api-v2 · feat/retry-v2 · feat/export</dd>
+          </dl>
+        </div>
+        <div class="log">
+          <div class="logline"><time>10:31</time><span>lemon：每日全量测试通过（脚本，0 token）</span></div>
+          <div class="logline"><time>10:18</time><span>lemon：S-52 分配 worktree feat/retry-v2</span></div>
+          <div class="logline"><time>09:42</time><span>你：补测试范围收窄到超时与重复提交</span></div>
+          <div class="logline"><time>09:38</time><span>lemon：创建工单与 3 个里程碑</span></div>
+          <div class="ref" style="margin-top:12px"><span>lemon 跨会话分析 · 来源 S-49、S-52</span>两个 worktree 的接口签名一致，无冲突；S-52 待补重复提交用例。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 定时 -->
+    <section class="view" id="view-schedule">
+      <div class="wdetail"><div class="schedbar" style="border-top:0;max-height:none">
+        <div class="h">定时任务 <span class="sp"></span><button style="color:var(--ink);font-size:11px" data-t="新建定时任务">+ 新建</button></div>
+        <div class="sgroup">
+          <div>
+            <div class="srow"><span class="tag zero">脚本 · 0 token</span><div class="t">每日全量测试</div><span class="m">明天 09:00</span></div>
+            <div class="srow"><span class="tag zero">脚本 · 0 token</span><div class="t">PR 检查闸门</div><span class="m">11:00</span></div>
+            <div class="srow"><span class="tag zero">脚本 · 0 token</span><div class="t">worktree 清理</div><span class="m">周日 02:00</span></div>
+          </div>
+          <div>
+            <div class="srow"><span class="tag llm">Agent · Codex</span><div class="t">早晨 triage</div><span class="m">明天 09:30</span></div>
+            <div class="srow"><span class="tag llm">Agent · Codex</span><div class="t">构建守护 #48</div><span class="m">10:55</span></div>
+            <div class="srow"><span class="tag llm">Agent · Claude</span><div class="t">依赖升级巡检（已暂停）</div><span class="m">周一 10:00</span></div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+  </main>
+
+  <aside class="panel">
+    <div class="phead">Bot 分析 <span class="sp"></span><span class="tag" id="p-bot">lemon</span></div>
+    <div class="pbody">
+      <div class="sec">
+        <h3>当前 bot 会话</h3>
+        <div class="rule"><b id="p-agent">lemon · Codex / GPT-5.5</b><p>可切换 Agent 与模型，选择只列出本机已装且已配置模型的可用组合。</p></div>
+        <div style="display:flex;gap:6px;margin-top:9px"><button class="btn sm" data-t="选择 Agent">Agent</button><button class="btn sm" data-t="选择模型">模型</button></div>
+      </div>
+      <div class="sec">
+        <h3>读取其他会话</h3>
+        <div class="rule"><b>只有 bot 具备跨会话读取权限</b><p>编码会话默认隔离，不能读取别的会话。lemon 可在跟随工单范围内读取 transcript 与 diff，分析引用带来源。</p></div>
+        <div style="margin-top:10px">
+          <div class="selrow"><input type="checkbox" checked><span class="dot ok"></span><span class="t">S-49 · feat/api-v2</span><span class="mut">T-118</span></div>
+          <div class="selrow"><input type="checkbox" checked><span class="dot ok"></span><span class="t">S-52 · feat/retry-v2</span><span class="mut">T-118</span></div>
+          <div class="selrow"><input type="checkbox"><span class="dot warn"></span><span class="t">S-57 · feat/export</span><span class="mut">待审批</span></div>
+        </div>
+        <button class="btn dark sm" style="width:100%;margin-top:10px" data-t="lemon 正在分析 S-49 与 S-52">分析所选会话</button>
+      </div>
+      <div class="sec">
+        <h3>最近分析</h3>
+        <div class="ref"><span>来源：S-49、S-52 · 10:33</span>两个 worktree 的导出签名一致；S-52 的超时分支已完成，重复提交用例待补。</div>
+        <p class="note">引用不会成为当前会话的用户消息，也不会改写会话标题。</p>
+      </div>
+      <div class="sec">
+        <h3>工单跟随</h3>
+        <div class="selrow"><span class="dot ok"></span><span class="t">T-118 结算模块升级</span><span class="mut">M2</span></div>
+        <div class="selrow"><span class="dot warn"></span><span class="t">T-121 CI 构建耗时</span><span class="mut">M1</span></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+(function(){
+  const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+  let t=0;
+  function toast(m){const n=$('#toast');n.textContent=m;n.classList.add('on');clearTimeout(t);t=setTimeout(()=>n.classList.remove('on'),1800);}
+  $$('[data-t]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();toast(b.dataset.t);}));
+  const wts={
+    1:{title:'worker 重试',ticket:'T-118',repo:'lemonade/payments',branch:'feat/retry-v2',base:'origin/main',dir:'~/worktrees/payments-retry-v2',sess:'S-52 · Codex / GPT-5.5',diff:'<span class="green">+214</span> / <span class="red">−38</span> · 4 个文件'},
+    2:{title:'结算 API',ticket:'T-118',repo:'lemonade/payments',branch:'feat/api-v2',base:'origin/main',dir:'~/worktrees/payments-api-v2',sess:'S-49 · Codex / GPT-5.5',diff:'<span class="green">+487</span> / <span class="red">−96</span> · 9 个文件'},
+    3:{title:'导出面板',ticket:'T-118',repo:'lemonade/web',branch:'feat/export',base:'origin/main',dir:'~/worktrees/web-export',sess:'S-57 · OpenCode / 本机模型',diff:'<span class="green">+133</span> / <span class="red">−12</span> · 5 个文件'},
+    4:{title:'结算文档',ticket:'T-114',repo:'lemonade/docs',branch:'main',base:'主 checkout',dir:'~/dev/docs',sess:'Claude · 只读观察（可接管）',diff:'—'},
+    5:{title:'CI 缓存',ticket:'T-121',repo:'lemonade/infra',branch:'chore/ci-cache',base:'origin/main',dir:'~/worktrees/infra-ci-cache',sess:'S-61 · 节点离线',diff:'—'}
+  };
+  function pick(id){const d=wts[id];if(!d)return;
+    $('#w-title').textContent=d.title;$('#w-ticket').textContent=d.ticket;$('#w-repo').textContent=d.repo;$('#w-branch').textContent=d.branch;$('#w-base').textContent=d.base;$('#w-dir').textContent=d.dir;$('#w-sess').textContent=d.sess;$('#w-diff').innerHTML=d.diff;
+    $$('[data-wt]').forEach(x=>x.classList.toggle('on',x.dataset.wt===String(id)));
+  }
+  $$('[data-wt]').forEach(x=>x.addEventListener('click',()=>pick(x.dataset.wt)));
+  const bots={lemon:'Codex / GPT-5.5',review:'Claude / Sonnet',docs:'OpenCode / 本机模型'};
+  $$('[data-bot]').forEach(b=>b.addEventListener('click',()=>{
+    $$('.bot').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+    const k=b.dataset.bot; $('#p-bot').textContent=k; $('#p-agent').textContent=k+' · '+bots[k];
+    $('#chat-bot').textContent=k;
+  }));
+  $$('[data-view]').forEach(b=>b.addEventListener('click',()=>{
+    $$('.nrow').forEach(x=>x.classList.remove('on'));
+    if(b.classList.contains('nrow'))b.classList.add('on');
+    $$('.view').forEach(v=>v.classList.remove('on'));
+    const v=$('#view-'+b.dataset.view); if(v)v.classList.add('on');
+  }));
+})();
+</script>
+</body>
+</html>

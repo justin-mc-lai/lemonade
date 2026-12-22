@@ -50,18 +50,57 @@ type CommandResult struct {
 	ApprovalID    string
 }
 
+// WorkspaceRefTreeSummary is the safe projection of one worktree reference.
+type WorkspaceRefTreeSummary struct {
+	RepositoryID string
+	BaseSHA      string
+}
+
+// WorkspaceRefSummary is the safe projection of a requested or execution
+// workspace reference. CwdHandle is an opaque digest, never a raw path.
+type WorkspaceRefSummary struct {
+	WorkspaceID         string
+	CwdHandle           string
+	IsolationPreference string
+	VerifiedAt          string
+	Worktrees           []WorkspaceRefTreeSummary
+}
+
+// WorkspaceBindingSummary is the node's authoritative, user-safe projection of
+// a session's workspace binding. DriftReasons are user-readable text; no raw
+// path, bare cwd, internal node id, or raw error code is carried.
+type WorkspaceBindingSummary struct {
+	Status                  string
+	Generation              uint64
+	LeaseEpoch              uint64
+	LastConfirmedAt         string
+	DriftReasons            []string
+	SelectedWorkspace       string
+	ActualExecutionLocation string
+	WritePaused             bool
+	Reason                  string
+	RequestedRef            *WorkspaceRefSummary
+	ExecutionRef            *WorkspaceRefSummary
+}
+
 type SessionView struct {
-	SessionID        string
-	Adapter          string
-	NativeSessionRef string
-	IncarnationID    string
-	State            string
-	Epoch            uint64
-	Capabilities     []string
-	ObservedSource   string
-	ModelLabel       string
-	CreatedAt        int64
-	UpdatedAt        int64
+	SessionID         string
+	Adapter           string
+	NativeSessionRef  string
+	IncarnationID     string
+	State             string
+	Epoch             uint64
+	Capabilities      []string
+	ObservedSource    string
+	ModelLabel        string
+	CreatedAt         int64
+	UpdatedAt         int64
+	DriverID          string
+	ControlMode       string
+	Degraded          bool
+	Restrictions      []string
+	CapabilitySources []adapter.CapabilitySource
+	BindingSummary    *WorkspaceBindingSummary
 }
 
 type ApprovalView struct {

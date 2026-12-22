@@ -70,7 +70,7 @@ func TestProbeStatesAndSecret(t *testing.T) {
 	if len(res.Models) != 2 || res.Models[0].ID != "fake/opencode-fast" || res.Models[1].ID != "fake/opencode-model" {
 		t.Fatalf("models=%+v", res.Models)
 	}
-	if res.ModelSelection != "cli_default" || len(res.Restrictions) != 1 || res.Restrictions[0] != "read_only_observation" {
+	if res.ModelSelection != "cli_default" || len(res.Restrictions) != 2 || res.Restrictions[0] != "read_only_observation" || res.Restrictions[1] != "acp_when_available" {
 		t.Fatalf("meta=%+v", res)
 	}
 	raw, _ := json.Marshal(res)
@@ -88,6 +88,18 @@ func TestProbeStatesAndSecret(t *testing.T) {
 		t.Fatalf("unavailable=%+v err=%v", res, err)
 	}
 	t.Setenv("FAKE_OPENCODE_MODELS_FAIL", "")
+	t.Setenv("FAKE_OPENCODE_ACP_AUTH_FAIL", "1")
+	res, err = ad.Probe(context.Background())
+	if err != nil || res.Status != adapter.ProbeStatusNeedsAuth || res.ReasonCode != adapter.ReasonNotLoggedIn {
+		t.Fatalf("acp auth fail=%+v err=%v", res, err)
+	}
+	t.Setenv("FAKE_OPENCODE_ACP_AUTH_FAIL", "")
+	t.Setenv("FAKE_OPENCODE_ACP_FAIL", "1")
+	res, err = ad.Probe(context.Background())
+	if err != nil || res.Status != adapter.ProbeStatusUnavailable || res.ReasonCode != adapter.ReasonProbeFailed {
+		t.Fatalf("acp fail=%+v err=%v", res, err)
+	}
+	t.Setenv("FAKE_OPENCODE_ACP_FAIL", "")
 	missing := New(filepath.Join(t.TempDir(), "missing-opencode"))
 	res, err = missing.Probe(context.Background())
 	if err != nil || res.Status != adapter.ProbeStatusNotInstalled || res.ReasonCode != adapter.ReasonNotInstalled || res.Installed {

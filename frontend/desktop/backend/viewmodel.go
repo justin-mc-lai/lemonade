@@ -44,18 +44,38 @@ type AgentObservation struct {
 }
 
 type SessionObservation struct {
-	SessionID        string
-	Adapter          string
-	ModelLabel       string
-	State            string
-	Capabilities     []string
-	IsObserved       bool
-	Title            string
-	Summary          string
-	EventCount       int
-	RestoreSupported bool
-	NodeID           string
-	UpdatedAt        time.Time
+	SessionID               string
+	Adapter                 string
+	ModelLabel              string
+	State                   string
+	Capabilities            []string
+	IsObserved              bool
+	Title                   string
+	Summary                 string
+	EventCount              int
+	RestoreSupported        bool
+	NodeID                  string
+	NativeRef               string
+	UpdatedAt               time.Time
+	SessionKind             string
+	BotName                 string
+	IsDefaultBot            bool
+	Effort                  string
+	PermissionMode          string
+	Skills                  []string
+	BotWorkspaces           []string
+	SessionScope            []string
+	FollowedTickets         []string
+	SelectedWorkspace       string
+	ActualExecutionLocation string
+	ExecutionRepo           string
+	ExecutionBranch         string
+	ExecutionBase           string
+	ExecutionDiffSummary    string
+	RedactedLocation        string
+	Binding                 *domain.WorkspaceBinding
+	RequestedRef            *domain.WorkspaceRef
+	ExecutionRef            *domain.WorkspaceRef
 }
 
 // NodeResolver resolves a session to the node that owns it from an
@@ -220,6 +240,10 @@ func (*noSources) Sessions(context.Context, domain.ReadRequest) ([]SessionObserv
 // Cached projections carry no authoritative observation time, so they are only
 // ever shown with stale/offline status, never success.
 func (b *Builder) BuildWorkbench(ctx context.Context, identity *Signer, spaceID string, last *WorkbenchView) (*WorkbenchView, error) {
+	return b.BuildWorkbenchPage(ctx, identity, spaceID, last, 50, "")
+}
+
+func (b *Builder) BuildWorkbenchPage(ctx context.Context, identity *Signer, spaceID string, last *WorkbenchView, limit int, cursor string) (*WorkbenchView, error) {
 	now := b.clock().Now()
 	view := cloneWorkbench(last)
 	if view == nil {
@@ -241,6 +265,13 @@ func (b *Builder) BuildWorkbench(ctx context.Context, identity *Signer, spaceID 
 		}
 	}
 	view.GeneratedAt = unixMilli(now)
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	view.PageLimit = limit
+	view.NextCursor = ""
+	view.HasMore = false
+	view.SnapshotSeq = view.GeneratedAt
 
 	snapshot, err := b.directory(ctx, identity, spaceID)
 	if err != nil {
@@ -280,8 +311,51 @@ func (b *Builder) BuildWorkbench(ctx context.Context, identity *Signer, spaceID 
 		KeyFingerprint:   signerFingerprint(identity),
 		WorkspaceSummary: workspaceSummary(view),
 	}
+	paginateWorkbenchSessions(view, limit, cursor)
+	view.Bots = BuildBotViews(view)
+	view.WorkspaceViews = BuildWorkspaceGroups(view)
+	view.Schedule = BuildScheduleView()
 	resolveNextAction(view, true)
 	return view, nil
+}
+
+// paginateWorkbenchSessions keeps node grouping while exposing only one bounded
+// page of session summaries. Cursor is an opaque stable offset into the
+// authoritative ordered list.
+func paginateWorkbenchSessions(view *WorkbenchView, limit int, cursor string) {
+	total := 0
+	for i := range view.Nodes {
+		total += len(view.Nodes[i].Sessions)
+	}
+	start := 0
+	if cursor != "" {
+		var idx int
+		if _, err := fmt.Sscanf(cursor, "wb:%d", &idx); err != nil || idx < 0 || idx > total {
+			start = 0
+		} else {
+			start = idx
+		}
+	}
+	end := start + limit
+	if end > total {
+		end = total
+	}
+	pos := 0
+	for i := range view.Nodes {
+		node := &view.Nodes[i]
+		kept := make([]SessionView, 0, len(node.Sessions))
+		for _, sess := range node.Sessions {
+			if pos >= start && pos < end {
+				kept = append(kept, sess)
+			}
+			pos++
+		}
+		node.Sessions = kept
+	}
+	view.HasMore = end < total
+	if view.HasMore {
+		view.NextCursor = fmt.Sprintf("wb:%d", end)
+	}
 }
 
 func signerFingerprint(identity *Signer) string {
@@ -695,6 +769,46 @@ func (b *Builder) managedDetailFromSnapshot(identity *Signer, cached SessionView
 	if len(merged.Capabilities) == 0 && len(cached.Capabilities) > 0 {
 		merged.Capabilities = append([]string(nil), cached.Capabilities...)
 	}
+	if merged.SessionKind == "" {
+		merged.SessionKind = cached.SessionKind
+	}
+	if merged.WorkspaceBinding.Status == "" {
+		merged.WorkspaceBinding = cached.WorkspaceBinding
+	}
+	if merged.SelectedWorkspace == "" {
+		merged.SelectedWorkspace = cached.SelectedWorkspace
+	}
+	if merged.ActualExecutionLocation == "" {
+		merged.ActualExecutionLocation = cached.ActualExecutionLocation
+	}
+	if merged.Reason == "" {
+		merged.Reason = cached.Reason
+	}
+	if merged.LastConfirmedAt == "" {
+		merged.LastConfirmedAt = cached.LastConfirmedAt
+	}
+	if merged.InternalVersion == 0 {
+		merged.InternalVersion = cached.InternalVersion
+	}
+	if merged.OccupancyEpoch == 0 {
+		merged.OccupancyEpoch = cached.OccupancyEpoch
+	}
+	if len(merged.DriftReasons) == 0 {
+		merged.DriftReasons = append([]string{}, cached.DriftReasons...)
+	}
+	if merged.ExecutionLocation == (ExecutionLocationView{}) {
+		merged.ExecutionLocation = cached.ExecutionLocation
+	}
+	if merged.WritePaused || cached.WritePaused {
+		merged.WritePaused = true
+		merged.WritePausedReason = firstNonEmpty(merged.WritePausedReason, cached.WritePausedReason, "需先重新确认位置")
+	}
+	if cached.CanTakeover {
+		merged.CanTakeover = true
+	}
+	merged.CanRebind = merged.CanRebind || cached.CanRebind
+	merged.CanFork = merged.CanFork || cached.CanFork
+	merged.Sticky = merged.Sticky || cached.Sticky
 	detail := BuildSessionDetail(
 		merged, nil, nil,
 		DiffPreview{Status: StatusUnsupported},
@@ -864,7 +978,10 @@ func emptyWorkbench() *WorkbenchView {
 		GeneratedAt: "", Freshness: StatusEmpty, Goal: "暂无目标", Progress: "暂无进展",
 		Risk: "暂无风险信息", Nodes: []NodeView{}, Status: statusText(StatusEmpty),
 		SessionNotices: []SessionNotice{}, ScheduleState: StatusUnsupported, ScheduleNote: ScheduleNote,
-		Diagnostics: Diagnostics{},
+		Diagnostics:    Diagnostics{},
+		Bots:           []BotView{},
+		WorkspaceViews: []WorkspaceGroupView{},
+		Schedule:       BuildScheduleView(),
 	}
 }
 
@@ -893,6 +1010,8 @@ func cloneWorkbench(v *WorkbenchView) *WorkbenchView {
 		c.Nodes[i] = n
 	}
 	c.SessionNotices = append([]SessionNotice{}, v.SessionNotices...)
+	c.Bots = append([]BotView(nil), v.Bots...)
+	c.WorkspaceViews = append([]WorkspaceGroupView(nil), v.WorkspaceViews...)
 	return &c
 }
 
@@ -952,6 +1071,7 @@ var exposedAgentCapabilities = map[string]bool{
 	"session.start": true, "session.send_prompt": true, "session.pause": true, "session.resume": true,
 	"session.stop": true, "session.interrupt": true, "approval.intercept": true, "history.discover": true,
 	"probe": true, "stream.live": true, "fork": true, "checkpoint": true,
+	"session.takeover": true, "session.set_permission_mode": true,
 }
 
 func whitelistAgentCapabilities(in []string) []string {
@@ -1061,25 +1181,7 @@ func (b *Builder) buildNodes(snapshot *domain.DirectorySnapshot, agents []AgentO
 			nv.Agents = append(nv.Agents, av)
 		}
 		for _, s := range sessionByID[n.NodeID] {
-			sv := SessionView{
-				SessionID: s.SessionID, Adapter: s.Adapter, ModelLabel: s.ModelLabel,
-				State: s.State, Capabilities: filterSessionCapabilities(s.Capabilities),
-				IsObserved: s.IsObserved, ReadOnly: s.IsObserved, NodeID: n.NodeID,
-				UpdatedAt: unixMilli(s.UpdatedAt),
-			}
-			if s.IsObserved {
-				sv.Title = s.Title
-				sv.Summary = s.Summary
-				sv.EventCount = s.EventCount
-				sv.RestoreSupported = s.RestoreSupported
-				sv.Capabilities = []string{}
-				sv.CapabilityNotes = append(sv.CapabilityNotes, "这是已有会话，只能查看")
-			} else {
-				sv.Title = ""
-				sv.Summary = ""
-				sv.EventCount = 0
-				sv.RestoreSupported = false
-			}
+			sv := projectSessionView(s, n.NodeID)
 			sv.DetailKey = DetailKey(n.NodeID, s.Adapter, s.SessionID)
 			b.registerDetail(sv.DetailKey, DetailRef{NodeID: n.NodeID, SessionID: s.SessionID, Adapter: s.Adapter, Observed: s.IsObserved})
 			nv.Sessions = append(nv.Sessions, sv)
@@ -1087,6 +1189,393 @@ func (b *Builder) buildNodes(snapshot *domain.DirectorySnapshot, agents []AgentO
 		nodes = append(nodes, nv)
 	}
 	return nodes
+}
+
+const (
+	sessionKindBot    = "bot"
+	sessionKindCoding = "coding"
+
+	bindingAligned  = "aligned"
+	bindingIsolated = "isolated"
+	bindingStale    = "stale"
+
+	groupKindLocation  = "location"
+	groupKindUntrusted = "untrusted"
+	groupKindBot       = "bot"
+)
+
+func projectSessionView(s SessionObservation, nodeID string) SessionView {
+	sv := SessionView{
+		SessionID:    s.SessionID,
+		Adapter:      s.Adapter,
+		ModelLabel:   s.ModelLabel,
+		State:        s.State,
+		Capabilities: filterSessionCapabilities(s.Capabilities),
+		IsObserved:   s.IsObserved,
+		ReadOnly:     s.IsObserved,
+		NodeID:       nodeID,
+		UpdatedAt:    unixMilli(s.UpdatedAt),
+	}
+	if s.IsObserved {
+		sv.Title = s.Title
+		sv.Summary = s.Summary
+		sv.EventCount = s.EventCount
+		sv.RestoreSupported = s.RestoreSupported
+		sv.Capabilities = []string{}
+		sv.CapabilityNotes = append(sv.CapabilityNotes, "这是已有会话，只能查看")
+	}
+	sv.SessionKind = normalizeSessionKind(s.SessionKind)
+	if s.SessionKind == "" && isBotAdapter(s.Adapter) {
+		sv.SessionKind = sessionKindBot
+	}
+	binding, selected, actual, reason, paused, pauseReason, location := projectWorkspaceBinding(s)
+	sv.WorkspaceBinding = binding
+	sv.SelectedWorkspace = selected
+	sv.ActualExecutionLocation = actual
+	sv.Reason = reason
+	sv.LastConfirmedAt = binding.LastConfirmedAt
+	sv.InternalVersion = binding.InternalVersion
+	sv.OccupancyEpoch = binding.OccupancyEpoch
+	sv.DriftReasons = binding.DriftReasons
+	sv.ExecutionLocation = location
+	sv.WritePaused = paused
+	sv.WritePausedReason = pauseReason
+	sv.CanTakeover = !paused && !sv.IsObserved && sv.SessionKind != sessionKindBot && containsString(sv.Capabilities, "session.takeover")
+	terminal := domain.WorkspaceBindingTerminal(bindingRawStatus(s.Binding))
+	sv.CanRebind = !sv.IsObserved && !terminal
+	sv.CanFork = !sv.IsObserved && !terminal
+	sv.Sticky = paused && sv.SessionKind != sessionKindBot
+	sv.Effort = s.Effort
+	sv.PermissionMode = s.PermissionMode
+	sv.Skills = append([]string{}, s.Skills...)
+	sv.BotWorkspaces = append([]string{}, s.BotWorkspaces...)
+	sv.SessionScope = append([]string{}, s.SessionScope...)
+	sv.FollowedTickets = append([]string{}, s.FollowedTickets...)
+	sv.BotName = s.BotName
+	return sv
+}
+
+func normalizeSessionKind(kind string) string {
+	if kind == sessionKindBot {
+		return sessionKindBot
+	}
+	return sessionKindCoding
+}
+
+func isBotAdapter(adapter string) bool {
+	lower := strings.ToLower(adapter)
+	return lower == "bot" || strings.HasSuffix(lower, "-bot")
+}
+
+func bindingRawStatus(b *domain.WorkspaceBinding) string {
+	if b == nil {
+		return ""
+	}
+	return b.Status
+}
+
+func projectWorkspaceBinding(s SessionObservation) (WorkspaceBindingView, string, string, string, bool, string, ExecutionLocationView) {
+	view := WorkspaceBindingView{
+		Status:       bindingAligned,
+		StatusLabel:  "与选定一致",
+		Reason:       "选定范围与执行位置一致",
+		DriftReasons: []string{},
+	}
+	if s.Binding != nil {
+		view.LastConfirmedAt = s.Binding.LastConfirmedAt
+		view.InternalVersion = s.Binding.Generation
+		view.OccupancyEpoch = s.Binding.LeaseEpoch
+		view.DriftReasons = driftReasonsForUser(s.Binding.DriftReasons)
+	}
+	location := projectExecutionLocation(s)
+	if s.SessionKind == sessionKindBot || isBotAdapter(s.Adapter) {
+		view.StatusLabel = "不绑定执行位置"
+		view.Reason = "bot 会话按跟随范围读取，不绑定单个执行位置"
+		return view, firstNonEmpty(s.SelectedWorkspace, "跟随范围"), "不绑定单个执行位置", view.Reason, true, view.Reason, location
+	}
+	status := bindingRawStatus(s.Binding)
+	if status == domain.WorkspaceBindingStale || status == domain.WorkspaceBindingRebind || domain.WorkspaceBindingTerminal(status) {
+		view.Status = bindingStale
+		view.StatusLabel = "需要重新确认"
+		reason := "执行位置需要重新确认"
+		if len(view.DriftReasons) > 0 {
+			reason = "原因：" + view.DriftReasons[0]
+		} else if s.IsObserved {
+			reason = "已有会话只能查看，位置信息暂不可用"
+		} else if status == domain.WorkspaceBindingRebind {
+			reason = "重新确认位置尚未完成"
+		}
+		view.Reason = reason
+		actual := firstNonEmpty(s.ActualExecutionLocation, "原执行位置已不可用")
+		return view, firstNonEmpty(s.SelectedWorkspace, "选定工作区"), actual, reason, true, "需先重新确认位置", location
+	}
+	selected := firstNonEmpty(s.SelectedWorkspace, "选定工作区")
+	actual := firstNonEmpty(s.ActualExecutionLocation, "当前执行位置")
+	if bindingIsIsolated(s, selected, actual) {
+		view.Status = bindingIsolated
+		view.StatusLabel = "已隔离（正常）"
+		view.Reason = "执行时自动隔离到独立位置，属正常行为"
+		if s.ActualExecutionLocation == "" {
+			actual = "独立执行位置"
+		}
+	}
+	if s.IsObserved {
+		view.Reason = "已有会话只能查看"
+		return view, selected, actual, view.Reason, true, "已有会话只能查看", location
+	}
+	return view, selected, actual, view.Reason, false, "", location
+}
+
+func bindingIsIsolated(s SessionObservation, selected, actual string) bool {
+	if ref := s.ExecutionRef; ref != nil && len(ref.Worktrees) > 0 {
+		return true
+	}
+	if ref := s.RequestedRef; ref != nil && (ref.IsolationPreference == "isolated" || ref.IsolationPreference == domain.RebindModeNodeIsolated) {
+		return true
+	}
+	if s.RequestedRef != nil && s.ExecutionRef != nil && s.RequestedRef.WorkspaceID != "" &&
+		s.ExecutionRef.WorkspaceID != "" && s.RequestedRef.WorkspaceID != s.ExecutionRef.WorkspaceID {
+		return true
+	}
+	return selected != "" && actual != "" && selected != actual
+}
+
+func projectExecutionLocation(s SessionObservation) ExecutionLocationView {
+	loc := ExecutionLocationView{
+		Repo:             s.ExecutionRepo,
+		Branch:           s.ExecutionBranch,
+		Base:             s.ExecutionBase,
+		DiffSummary:      s.ExecutionDiffSummary,
+		RedactedLocation: s.RedactedLocation,
+	}
+	if s.ExecutionRef == nil {
+		if loc.DiffSummary == "" {
+			loc.DiffSummary = "暂无变更摘要"
+		}
+		return loc
+	}
+	ref := s.ExecutionRef
+	if len(ref.Worktrees) > 0 {
+		wt := ref.Worktrees[0]
+		if loc.Repo == "" {
+			loc.Repo = safeRepoLabel(wt.RepositoryID)
+		}
+		if loc.Base == "" && wt.BaseSHA != "" {
+			loc.Base = shortDigest(wt.BaseSHA)
+		}
+	}
+	if loc.RedactedLocation == "" {
+		seed := ref.WorkspaceID
+		if seed == "" {
+			seed = ref.CwdHandle
+		}
+		if seed != "" {
+			loc.RedactedLocation = "loc_" + Fingerprint([]byte(seed))
+		}
+	}
+	if loc.DiffSummary == "" {
+		loc.DiffSummary = "暂无变更摘要"
+	}
+	return loc
+}
+
+func safeRepoLabel(repoID string) string {
+	if repoID == "" || strings.HasPrefix(repoID, "repo_") || strings.HasPrefix(repoID, "wt_") {
+		return "当前项目"
+	}
+	return repoID
+}
+
+func shortDigest(value string) string {
+	if len(value) <= 8 {
+		return value
+	}
+	return value[:8]
+}
+
+func driftReasonsForUser(reasons []string) []string {
+	out := make([]string, 0, len(reasons))
+	for _, reason := range reasons {
+		text := driftReasonText(reason)
+		if text != "" && !containsString(out, text) {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+func driftReasonText(reason string) string {
+	switch reason {
+	case "workspace_missing":
+		return "原执行位置已不可用"
+	case "workspace_moved":
+		return "执行位置已变更"
+	case "workspace_base_changed":
+		return "基线已发生变化"
+	case "workspace_drift_detected":
+		return "执行位置发生变化"
+	case "workspace_rebind_conflict":
+		return "重新确认位置时出现冲突"
+	case "workspace_stale":
+		return "位置信息已过期"
+	case "unsupported_rebind":
+		return "当前会话无法重新确认位置"
+	default:
+		return "执行位置需要重新确认"
+	}
+}
+
+// BuildScheduleView returns the honest read-only schedule state. No signed
+// Schedule/Run backend exists yet, so no controls or records are synthesized.
+func BuildScheduleView() ScheduleView {
+	return ScheduleView{Available: false, Items: []ScheduleItemView{}, Note: ScheduleNote, Status: StatusUnsupported}
+}
+
+// BuildBotViews projects default and custom bot sessions into the right-hand
+// context shape. The default lemon bot is always present; its real fields stay
+// empty until an authoritative bot session supplies them.
+func BuildBotViews(view *WorkbenchView) []BotView {
+	out := []BotView{}
+	seen := map[string]bool{}
+	if view != nil {
+		for i := range view.Nodes {
+			for _, s := range view.Nodes[i].Sessions {
+				if s.SessionKind != sessionKindBot && !isBotAdapter(s.Adapter) {
+					continue
+				}
+				name := botNameFromSession(s)
+				if name == "" || seen[name] {
+					continue
+				}
+				seen[name] = true
+				kind := "自定义 bot"
+				if name == "lemon" {
+					kind = "默认 bot（不可删除）"
+				}
+				out = append(out, BotView{
+					Name: name, Kind: kind, Agent: s.Adapter, Model: s.ModelLabel,
+					Effort: s.Effort, Skills: nonNilStrings(s.Skills),
+					Workspaces: nonNilStrings(s.BotWorkspaces), SessionScope: nonNilStrings(s.SessionScope),
+					FollowedTickets: nonNilStrings(s.FollowedTickets),
+					ReadOnly:        true, Status: StatusSuccess,
+				})
+			}
+		}
+	}
+	if !seen["lemon"] {
+		lemon := BotView{
+			Name: "lemon", Kind: "默认 bot（不可删除）", Skills: []string{}, Workspaces: []string{},
+			SessionScope: []string{}, FollowedTickets: []string{}, ReadOnly: true,
+			Status: StatusUnsupported, Note: "默认 bot 尚未配置，请在本机 Agent CLI 完成配置",
+		}
+		out = append([]BotView{lemon}, out...)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Name == "lemon" {
+			return true
+		}
+		if out[j].Name == "lemon" {
+			return false
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
+}
+
+func botNameFromSession(s SessionView) string {
+	if s.SessionKind != sessionKindBot && !isBotAdapter(s.Adapter) {
+		return ""
+	}
+	if s.BotName != "" {
+		return s.BotName
+	}
+	if s.SessionID == "" {
+		return "lemon"
+	}
+	return s.SessionID
+}
+
+// BuildWorkspaceGroups keeps sticky sessions out of normal execution-location
+// groups. Bot sessions and untrusted locations get their own read-only groups.
+func BuildWorkspaceGroups(view *WorkbenchView) []WorkspaceGroupView {
+	if view == nil {
+		return []WorkspaceGroupView{}
+	}
+	byLocation := map[string]*WorkspaceGroupView{}
+	untrusted := WorkspaceGroupView{ID: "untrusted", Label: "位置不可信", Kind: groupKindUntrusted, Sessions: []SessionView{}}
+	bots := WorkspaceGroupView{ID: "bot", Label: "不绑定执行位置", Kind: groupKindBot, Sessions: []SessionView{}}
+	for i := range view.Nodes {
+		for _, s := range view.Nodes[i].Sessions {
+			copy := s
+			if s.SessionKind == sessionKindBot || isBotAdapter(s.Adapter) {
+				bots.Sessions = append(bots.Sessions, copy)
+				continue
+			}
+			if s.Sticky || s.WritePaused || s.WorkspaceBinding.Status == bindingStale {
+				untrusted.Sessions = append(untrusted.Sessions, copy)
+				continue
+			}
+			key := s.ActualExecutionLocation
+			if key == "" {
+				key = "当前执行位置"
+			}
+			group := byLocation[key]
+			if group == nil {
+				group = &WorkspaceGroupView{
+					ID: "location:" + key, Label: key, Kind: groupKindLocation,
+					Repo: s.ExecutionLocation.Repo, Branch: s.ExecutionLocation.Branch,
+					Status: s.WorkspaceBinding.Status, StatusLabel: s.WorkspaceBinding.StatusLabel,
+					Sessions: []SessionView{},
+				}
+				byLocation[key] = group
+			}
+			group.Sessions = append(group.Sessions, copy)
+		}
+	}
+	keys := make([]string, 0, len(byLocation))
+	for key := range byLocation {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	out := make([]WorkspaceGroupView, 0, len(byLocation)+2)
+	for _, key := range keys {
+		out = append(out, *byLocation[key])
+	}
+	if len(untrusted.Sessions) > 0 {
+		out = append(out, untrusted)
+	}
+	if len(bots.Sessions) > 0 {
+		out = append(out, bots)
+	}
+	return out
+}
+
+// BuildRiskActions returns the confirmation contract for every dangerous
+// action the workbench can offer. Disabled actions carry a user-readable
+// reason and never imply a successful command.
+func BuildRiskActions(s SessionView) []RiskActionView {
+	stale := s.WritePaused || s.WorkspaceBinding.Status == bindingStale
+	managed := !s.IsObserved && s.SessionKind != sessionKindBot
+	disabled := "当前会话不支持此操作"
+	if !managed {
+		disabled = "已有会话或 bot 会话不提供此操作"
+	} else if stale {
+		disabled = "需先重新确认位置"
+	}
+	actions := []RiskActionView{
+		{ID: "takeover", Kind: "session.takeover", Label: "接管并继续", Impact: "停止旧运行并接管当前会话", Consequence: "旧审批与旧提交失效，历史保持连续", Reversible: false, ConfirmTokenRequired: true, Enabled: s.CanTakeover && !stale},
+		{ID: "stop", Kind: "session.stop", Label: "停止会话", Impact: "停止当前运行中的会话", Consequence: "未提交的工作保留在现场，需要重新打开会话", Reversible: false, ConfirmTokenRequired: true, Enabled: managed && !stale},
+		{ID: "permission", Kind: "session.set_permission_mode", Label: "调整审批范围", Impact: "改变当前会话的审批范围", Consequence: "后续操作按新范围执行", Reversible: true, ConfirmTokenRequired: true, Enabled: managed && !stale && containsString(s.Capabilities, "session.set_permission_mode")},
+		{ID: "replace_executor", Kind: "executor.replace", Label: "替换执行器", Impact: "停止旧会话并改用新的执行器", Consequence: "旧会话不再接收命令，工单身份保留", Reversible: false, ConfirmTokenRequired: true, Enabled: managed && !stale},
+		{ID: "rebind", Kind: "session.rebind_workspace", Label: "重新确认位置", Impact: "把会话关联到重新确认的执行位置", Consequence: "旧指令与旧审批失效，内部版本递增", Reversible: false, ConfirmTokenRequired: true, Enabled: s.CanRebind && managed},
+		{ID: "fork", Kind: "session.fork", Label: "另开新会话", Impact: "以当前会话历史创建新的编码会话", Consequence: "原会话保持只读，新会话使用新位置", Reversible: false, ConfirmTokenRequired: true, Enabled: s.CanFork && managed},
+	}
+	for i := range actions {
+		if !actions[i].Enabled {
+			actions[i].Reason = disabled
+		}
+	}
+	return actions
 }
 
 func filterSessionCapabilities(in []string) []string {
@@ -1169,6 +1658,9 @@ func reasonNote(code string) string {
 		return "本机 Agent CLI 响应异常"
 	case domain.CodeOfflineWritePaused:
 		return "当前离线，暂时无法提交"
+	case domain.CodeWorkspaceStale, domain.CodeWorkspaceDriftDetected, domain.CodeWorkspaceMissing,
+		domain.CodeWorkspaceMoved, domain.CodeWorkspaceBaseChanged, domain.CodeWorkspaceRebindConflict:
+		return "执行位置需要重新确认"
 	case domain.CodeApprovalExpired:
 		return "审批已过期"
 	case domain.CodeApprovalNotPending, domain.CodeApprovalConflict:

@@ -14,6 +14,7 @@ const (
 	RequestKindListObserved      = "list_observed_sessions"
 	RequestKindListManaged       = "list_managed_sessions"
 	RequestKindObservedSession   = "observed_session"
+	RequestKindTranscriptPage    = "transcript_page"
 	RequestKindWorkspace         = "workspace"
 	RequestKindWorktree          = "worktree"
 	RequestKindLease             = "lease"

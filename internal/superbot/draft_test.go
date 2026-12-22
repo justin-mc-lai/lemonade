@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lemonade-app/lemonade/internal/adapter"
 	"github.com/lemonade-app/lemonade/internal/domain"
 )
 
@@ -363,8 +364,12 @@ func TestValidateDraftListBoundsAndConfirmationValues(t *testing.T) {
 }
 
 func usableAgent(name string) AgentProbe {
+	driverID := adapter.DriverIDCodex
+	if strings.EqualFold(name, adapter.NameFake) {
+		driverID = adapter.DriverIDFake
+	}
 	return AgentProbe{
-		Agent: name, Installed: true, Available: true, Status: "available",
+		Agent: name, DriverID: driverID, Installed: true, Available: true, Status: "available",
 		Capabilities:   []string{domain.CommandTypeSessionStart, domain.CommandTypeSessionSend},
 		Models:         []ModelLabel{{ID: "m-" + name, DisplayName: strings.ToUpper(name), IsDefault: true}},
 		ModelSelection: "cli_default",

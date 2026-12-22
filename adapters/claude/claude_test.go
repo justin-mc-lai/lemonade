@@ -91,7 +91,7 @@ func TestProbeStatesAndSecret(t *testing.T) {
 	if res.Status != adapter.ProbeStatusAvailable || !res.Available || res.Version != "2.1.339 (Claude Code) fake" {
 		t.Fatalf("probe=%+v", res)
 	}
-	if len(res.Models) != 2 || res.Models[0].ID != "claude-fake-model" || res.Models[1].ID != "claude-jsonl-model" {
+	if len(res.Models) != 2 || res.Models[0].ID != "claude-fake-model" || res.Models[1].ID != "claude-handshake-model" {
 		t.Fatalf("models=%+v", res.Models)
 	}
 	if res.ModelSelection != "cli_default" || len(res.Restrictions) != 2 {
@@ -105,8 +105,8 @@ func TestProbeStatesAndSecret(t *testing.T) {
 	if strings.Contains(string(logData), "doctor") {
 		t.Fatalf("doctor was invoked: %s", logData)
 	}
-	if !strings.Contains(string(logData), "auth status") || !strings.Contains(string(logData), "agents --json --all") {
-		t.Fatalf("expected auth/agents invocations: %s", logData)
+	if !strings.Contains(string(logData), "auth status") || !strings.Contains(string(logData), "agents --json --all") || !strings.Contains(string(logData), "--permission-prompt-tool stdio") {
+		t.Fatalf("expected auth/agents/handshake invocations: %s", logData)
 	}
 
 	t.Setenv("FAKE_CLAUDE_AUTH_JSON", `{"loggedIn":false,"apiProvider":"none"}`)
@@ -120,6 +120,12 @@ func TestProbeStatesAndSecret(t *testing.T) {
 		t.Fatalf("auth fail=%+v err=%v", res, err)
 	}
 	t.Setenv("FAKE_CLAUDE_AUTH_FAIL", "")
+	t.Setenv("FAKE_CLAUDE_HANDSHAKE_FAIL", "1")
+	res, err = ad.Probe(context.Background())
+	if err != nil || res.Status != adapter.ProbeStatusNeedsAuth || res.ReasonCode != adapter.ReasonNotLoggedIn {
+		t.Fatalf("handshake fail=%+v err=%v", res, err)
+	}
+	t.Setenv("FAKE_CLAUDE_HANDSHAKE_FAIL", "")
 	t.Setenv("FAKE_CLAUDE_AGENTS_FAIL", "1")
 	res, err = ad.Probe(context.Background())
 	if err != nil || res.Status != adapter.ProbeStatusUnavailable || res.ReasonCode != adapter.ReasonProbeFailed {

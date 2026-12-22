@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -422,6 +423,88 @@ func checkpointViewFromProto(p *lemonadev1.WorkspaceCheckpointView) WorkspaceChe
 	}
 }
 
+var safeBindingDriftCodes = map[string]string{
+	"原执行位置已不可用":    "workspace_missing",
+	"执行位置已变更":      "workspace_moved",
+	"基线已发生变化":      "workspace_base_changed",
+	"执行位置发生变化":     "workspace_drift_detected",
+	"重新确认位置时出现冲突":  "workspace_rebind_conflict",
+	"位置信息已过期":      "workspace_stale",
+	"当前会话无法重新确认位置": "unsupported_rebind",
+	"执行位置需要重新确认":   "workspace_generation_mismatch",
+}
+
+func bindingDriftCode(text string) string {
+	if code, ok := safeBindingDriftCodes[text]; ok {
+		return code
+	}
+	return "workspace_generation_mismatch"
+}
+
+// WorkspaceBindingFromProto maps a node's safe binding summary into the domain
+// shapes used by the desktop read model. A missing summary or status returns
+// nils; the client never synthesizes a binding from a path or a guess.
+func WorkspaceBindingFromProto(p *lemonadev1.WorkspaceBindingSummary) (*domain.WorkspaceBinding, *domain.WorkspaceRef, *domain.WorkspaceRef) {
+	if p == nil {
+		return nil, nil, nil
+	}
+	var binding *domain.WorkspaceBinding
+	if domain.ValidWorkspaceBindingStatus(p.GetStatus()) {
+		reasons := make([]string, 0, len(p.GetDriftReasons()))
+		for _, text := range p.GetDriftReasons() {
+			reasons = append(reasons, bindingDriftCode(text))
+		}
+		binding = &domain.WorkspaceBinding{
+			Status:          p.GetStatus(),
+			Generation:      p.GetGeneration(),
+			LeaseEpoch:      p.GetLeaseEpoch(),
+			LastConfirmedAt: p.GetLastConfirmedAt(),
+			DriftReasons:    reasons,
+		}
+	}
+	return binding, workspaceRefSummaryFromProto(p.GetRequestedRef()), workspaceRefSummaryFromProto(p.GetExecutionRef())
+}
+
+func workspaceRefSummaryFromProto(p *lemonadev1.WorkspaceRefSummary) *domain.WorkspaceRef {
+	if p == nil {
+		return nil
+	}
+	ref := &domain.WorkspaceRef{
+		WorkspaceID:         safeBindingLabel(p.GetWorkspaceId()),
+		CwdHandle:           safeBindingLabel(p.GetCwdHandle()),
+		IsolationPreference: safeBindingLabel(p.GetIsolationPreference()),
+		VerifiedAt:          safeBindingLabel(p.GetVerifiedAt()),
+	}
+	for _, wt := range p.GetWorktrees() {
+		repo := safeBindingRepoLabel(wt.GetRepositoryId())
+		if repo == "" {
+			continue
+		}
+		ref.Worktrees = append(ref.Worktrees, domain.WorktreeRef{
+			RepositoryID: repo,
+			BaseSHA:      safeBindingLabel(wt.GetBaseSha()),
+		})
+	}
+	return ref
+}
+
+func safeBindingRepoLabel(value string) string {
+	if value == "" || len(value) > 256 || strings.ContainsAny(value, "\\ \t\r\n") ||
+		strings.Contains(value, "..") || strings.Contains(value, "://") ||
+		strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") ||
+		strings.Count(value, "/") > 1 {
+		return ""
+	}
+	return value
+}
+
+func safeBindingLabel(value string) string {
+	if value == "" || len(value) > 256 || strings.ContainsAny(value, "/\\\t\r\n ") || strings.Contains(value, "..") {
+		return ""
+	}
+	return value
+}
+
 func (n *Node) GetWorkspace(ctx context.Context, rr domain.ReadRequest, specID string) (*WorkspaceView, error) {
 	res, err := n.raw.GetWorkspace(ctx, connect.NewRequest(&lemonadev1.GetWorkspaceRequest{ReadRequest: ReadRequestProto(rr), SpecId: specID}))
 	if err != nil {
@@ -484,8 +567,11 @@ func CommandToProto(env domain.CommandEnvelope) *lemonadev1.CommandEnvelope {
 		Target:   &lemonadev1.CommandTarget{NodeId: env.Target.NodeID, SessionId: env.Target.SessionID, IncarnationId: env.Target.IncarnationID},
 		Actor:    &lemonadev1.CommandActor{Kind: env.Actor.Kind, Id: env.Actor.ID, DeviceId: env.Actor.DeviceID},
 		IssuedAt: env.IssuedAt, ExpiresAt: env.ExpiresAt,
-		Preconditions: &lemonadev1.CommandPreconditions{Epoch: env.Preconditions.Epoch, State: env.Preconditions.State, ExpectedSeq: env.Preconditions.ExpectedSeq},
-		Payload:       env.Payload, PayloadHash: env.PayloadHash, SignerId: env.SignerID, Signature: env.Signature,
+		Preconditions: &lemonadev1.CommandPreconditions{
+			Epoch: env.Preconditions.Epoch, State: env.Preconditions.State, ExpectedSeq: env.Preconditions.ExpectedSeq,
+			WorkspaceGeneration: env.Preconditions.WorkspaceGeneration, LeaseEpoch: env.Preconditions.LeaseEpoch,
+		},
+		Payload: env.Payload, PayloadHash: env.PayloadHash, SignerId: env.SignerID, Signature: env.Signature,
 	}
 }
 
@@ -767,13 +853,13 @@ func (d *Identity) SignedUpdateNodeEndpointsRequest(spaceID, nodeID, opID string
 
 // TicketCommandInput describes a signed control-plane ticket command.
 type TicketCommandInput struct {
-	CommandID string
-	Type      string
-	SpaceID   string
-	Target    domain.CommandTarget
-	Payload   domain.TicketCommandPayload
-	IssuedAt  int64
-	ExpiresAt int64
+	CommandID  string
+	Type       string
+	SpaceID    string
+	Target     domain.CommandTarget
+	Payload    domain.TicketCommandPayload
+	IssuedAt   int64
+	ExpiresAt  int64
 	SignerKind string
 }
 
@@ -810,6 +896,7 @@ func (c *Control) SubmitTicketCommand(ctx context.Context, identity *Identity, i
 		ActorKind: env.Actor.Kind, ActorId: env.Actor.ID, ActorDeviceId: env.Actor.DeviceID,
 		IssuedAt: env.IssuedAt, ExpiresAt: env.ExpiresAt,
 		PreconditionEpoch: env.Preconditions.Epoch, PreconditionState: env.Preconditions.State, PreconditionExpectedSeq: env.Preconditions.ExpectedSeq,
+		PreconditionWorkspaceGeneration: env.Preconditions.WorkspaceGeneration, PreconditionLeaseEpoch: env.Preconditions.LeaseEpoch,
 		Payload: env.Payload, PayloadHash: env.PayloadHash, SignerId: env.SignerID, Signature: env.Signature,
 	}
 	res, err := c.raw.SubmitTicketCommand(ctx, connect.NewRequest(&lemonadev1.SubmitTicketCommandRequest{Envelope: wire}))

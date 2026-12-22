@@ -22,7 +22,7 @@ func restoreSupported(ad adapter.Adapter) bool {
 	if _, ok := ad.(adapter.SessionRestorer); !ok {
 		return false
 	}
-	return ad.Capabilities().Supports(domain.CommandTypeSessionRestore)
+	return effectiveDriverCapabilities(ad, ad.Capabilities()).Supports(domain.CommandTypeSessionRestore)
 }
 
 func observedErrorCode(err error) string {
@@ -78,6 +78,17 @@ func (n *Node) ListAgents(ctx context.Context, rr domain.ReadRequest) ([]adapter
 			}
 			if res.Agent == "" {
 				res.Agent = name
+			}
+			if drv, ok := n.adapterByName(name).(adapter.Driver); ok {
+				desc := drv.Descriptor()
+				probeCaps := adapter.CapabilitiesFromList(res.Capabilities)
+				resolved := adapter.ResolveCapabilities(desc, &probeCaps, nil)
+				res.Capabilities = resolved.Effective.List()
+				res.DriverID = desc.DriverID
+				res.ControlMode = string(desc.ControlMode)
+				res.Degraded = desc.Degraded
+				res.Restrictions = append([]string(nil), desc.Restrictions...)
+				res.CapabilitySources = resolved.Sources
 			}
 			results[i] = res
 		}(i, e.name, e.ad)
@@ -153,6 +164,7 @@ func (n *Node) ListObservedSessions(ctx context.Context, rr domain.ReadRequest, 
 				}
 				s.ReadOnly = true
 				s.Capabilities = []string{}
+				applyObservedDriverMetadata(e.ad, &s)
 				s.RestoreSupported = restorable
 				if s.Cursor == "" {
 					s.Cursor = s.Adapter + ":" + s.NativeSessionID + ":0"
@@ -225,8 +237,24 @@ func (n *Node) GetObservedSession(ctx context.Context, rr domain.ReadRequest, ad
 		norm.ObservedSession.NativeSessionID = nativeSessionID
 	}
 	norm.ObservedSession.RestoreSupported = restoreSupported(ad)
+	applyObservedDriverMetadata(ad, &norm.ObservedSession)
 	if norm.Events == nil {
 		norm.Events = []adapter.ObservedEvent{}
 	}
 	return &ObservedSessionDetail{Session: norm.ObservedSession, Events: norm.Events}, nil
+}
+
+func applyObservedDriverMetadata(ad adapter.Adapter, s *adapter.ObservedSession) {
+	if ad == nil || s == nil {
+		return
+	}
+	drv, ok := ad.(adapter.Driver)
+	if !ok {
+		return
+	}
+	desc := drv.Descriptor()
+	s.DriverID = desc.DriverID
+	s.ControlMode = string(desc.ControlMode)
+	s.Degraded = desc.Degraded
+	s.Restrictions = append([]string(nil), desc.Restrictions...)
 }

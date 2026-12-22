@@ -35,6 +35,36 @@ func StateTextFor(state string) StateText {
 
 var reasonVocab = map[string]ReasonText{
 	// SuperBot new codes.
+	"executor_unavailable": {
+		Value: "executor_unavailable", Label: "当前执行器不可用", Icon: "plug-off", Status: StatusError,
+		Description: "节点确认前没有可用执行器，SuperBot 已暂停且没有切换到其他 Agent。请在设置与诊断检查本机 Agent 后重试。", RetainedState: GoalStatePaused,
+		NextAction: NextAction{ID: "retry_executor", Kind: "retry", Label: "检查后重试", Enabled: true},
+	},
+	"model_not_available": {
+		Value: "model_not_available", Label: "所选模型已不可用", Icon: "alert-triangle", Status: StatusError,
+		Description: "节点最新官方模型列表中没有所选模型，SuperBot 已暂停且没有静默换模型。", RetainedState: GoalStatePaused,
+		NextAction: NextAction{ID: "reselect_model", Kind: "reselect", Label: "重新选择模型", Enabled: true},
+	},
+	"executor_fallback_exhausted": {
+		Value: "executor_fallback_exhausted", Label: "已达自动替换上限", Icon: "repeat", Status: StatusError,
+		Description: "显式允许的替换次数已用完，SuperBot 已暂停。请人工选择一个执行器后再继续。", RetainedState: GoalStatePaused,
+		NextAction: NextAction{ID: "choose_executor", Kind: "choose_executor", Label: "手动选择执行器", Enabled: true},
+	},
+	"executor_confirmation_pending": {
+		Value: "executor_confirmation_pending", Label: "等待节点确认执行器", Icon: "clock", Status: StatusPaused,
+		Description: "选择已下发，节点尚未确认实际 Driver 与模型；确认前不会标记为运行中。", RetainedState: GoalStateStarting,
+		NextAction: NextAction{ID: "wait", Kind: "wait", Label: "等待节点确认", Enabled: false},
+	},
+	"workspace_drift_detected": {
+		Value: "workspace_drift_detected", Label: "位置已漂移，已暂停", Icon: "map-pin-off", Status: StatusPaused,
+		Description: "节点复核发现工作区位置与本次下发时不一致，未创建会话、未切换执行器，已完成内容已保留。请重新确认位置或另开新会话。", RetainedState: GoalStatePaused,
+		NextAction: NextAction{ID: "reconfirm_location_or_new_session", Kind: "reconfirm_location", Label: "重新确认位置 / 另开新会话", Enabled: true},
+	},
+	"workspace_stale": {
+		Value: "workspace_stale", Label: "位置已过期，已暂停", Icon: "history", Status: StatusPaused,
+		Description: "节点报告工作区绑定已过期，未创建会话、未切换执行器，已完成内容已保留。请重新确认位置或另开新会话。", RetainedState: GoalStatePaused,
+		NextAction: NextAction{ID: "reconfirm_location_or_new_session", Kind: "reconfirm_location", Label: "重新确认位置 / 另开新会话", Enabled: true},
+	},
 	"goal_draft_changed": {
 		Value: "goal_draft_changed", Label: "草案已更新", Icon: "refresh-cw", Status: StatusPaused,
 		Description: "确认的草案摘要与当前草案不一致，需要重新确认最新草案。", RetainedState: GoalStateAwaitingConfirmation,
@@ -356,6 +386,19 @@ func Dictionary() map[string]any {
 			"retry": NextAction{ID: "retry", Kind: "retry", Label: "重试", Enabled: true},
 		},
 	}
+}
+
+// ConfirmFailureLabel returns the stable user-facing reason for a node
+// confirmation failure. Raw protocol codes never reach the read model.
+func ConfirmFailureLabel(code string) string {
+	if code == "" {
+		return ""
+	}
+	rt := ReasonTextFor(code)
+	if rt.Value == "unknown" {
+		return "执行器未能确认，请检查后重试"
+	}
+	return rt.Label
 }
 
 // NextActionForCode exposes the single primary next action for a code.

@@ -120,6 +120,25 @@ type SuperBotView struct {
 	SpaceLabel            string                      `json:"space_label,omitempty"`
 	Goal                  *SuperBotGoalView           `json:"goal,omitempty"`
 	Dictionary            map[string]any              `json:"dictionary,omitempty"`
+	Executor              *SuperBotExecutorView       `json:"executor,omitempty"`
+}
+
+// SuperBotExecutorView is the only executor object exposed to the UI. It
+// carries user-facing labels and status, never node IDs, paths or credentials.
+type SuperBotExecutorView struct {
+	Label       string                  `json:"label"`
+	Agent       string                  `json:"agent,omitempty"`
+	Model       string                  `json:"model,omitempty"`
+	Machine     string                  `json:"machine,omitempty"`
+	Status      string                  `json:"status"`
+	Meaning     string                  `json:"meaning"`
+	Reason      string                  `json:"reason,omitempty"`
+	Key         string                  `json:"key,omitempty"`
+	CanChange   bool                    `json:"can_change"`
+	ChangeSteps []string                `json:"change_steps"`
+	NextAction  *SuperBotNextAction     `json:"next_action,omitempty"`
+	Current     *ExecutorCandidateView  `json:"current,omitempty"`
+	Candidates  []ExecutorCandidateView `json:"candidates"`
 }
 
 // SuperBotErrorView returns a stable machine code for backend callers and the
@@ -154,6 +173,7 @@ func buildSuperBotView(gv *superbot.GoalView, dict map[string]any) *SuperBotView
 		return view
 	}
 	safe := safeGoalFromView(gv)
+	view.Executor = executorViewFromGoal(gv)
 	view.Goal = safe
 	view.RawGoal = safe.RawGoal
 	view.Progress = safe.Progress
@@ -524,4 +544,82 @@ func (a *App) superbotReplace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, view)
+}
+
+func executorViewFromGoal(gv *superbot.GoalView) *SuperBotExecutorView {
+	if gv == nil {
+		return nil
+	}
+	sel := gv.ExecutorSelection
+	agent, model, machine := gv.SelectedAgent, gv.SelectedModelLabel, "当前机器"
+	reason, confirm := "", ""
+	canChange := false
+	if sel != nil {
+		agent = firstNonEmpty(sel.AgentLabel, sel.Agent, agent)
+		model = firstNonEmpty(sel.ModelDisplayName, sel.ModelLabel, model)
+		machine = firstNonEmpty(sel.MachineLabel, machine)
+		confirm = sel.ConfirmState
+		reason = firstNonEmpty(sel.ConfirmFailureReason, sel.ConfirmFailureLabel(), sel.Reason)
+		canChange = sel.CanChange()
+	}
+	if agent == "" && model == "" {
+		return nil
+	}
+	label := strings.TrimSpace(agent)
+	if model != "" {
+		if label == "" {
+			label = model
+		} else {
+			label += " · " + model
+		}
+	}
+	status, meaning := "未确认", "执行器尚未获得节点确认"
+	switch confirm {
+	case superbot.ConfirmStateConfirmed, superbot.ConfirmStateActive:
+		status, meaning = "已确认", "节点已确认当前执行器"
+	case superbot.ConfirmStatePending:
+		status, meaning = "等待确认", "选择已下发，正在等待节点确认"
+	case superbot.ConfirmStateUnavailable:
+		status, meaning = "不可用", "当前执行器不可用，SuperBot 已暂停"
+	case superbot.ConfirmStatePaused:
+		status, meaning = "已暂停", "当前执行器已暂停，等待你处理位置或状态"
+	}
+	if gv.ReasonLabel != "" {
+		reason = gv.ReasonLabel
+	}
+	candidate := ExecutorCandidateView{Label: label, Agent: agent, Model: model, Machine: machine, Current: true}
+	keySeed := agent + "\x00" + model
+	if sel != nil {
+		keySeed += "\x00" + sel.SelectionKey
+	}
+	out := &SuperBotExecutorView{
+		Label: label, Agent: agent, Model: model, Machine: machine,
+		Status: status, Meaning: meaning,
+		Key:         "executor_" + Fingerprint([]byte(keySeed)),
+		CanChange:   canChange,
+		ChangeSteps: executorChangeSteps(status),
+		Current:     &candidate,
+		Candidates:  []ExecutorCandidateView{candidate},
+	}
+	if reason != "" {
+		out.Reason = reason
+	}
+	na := gv.NextAction
+	if na == nil {
+		na = superbot.ViewFor(superbot.Goal{State: gv.State, ReasonCode: gv.ReasonCode}, nil).NextAction
+	}
+	if na != nil {
+		out.NextAction = &SuperBotNextAction{ID: na.ID, Kind: na.Kind, Label: na.Label, Enabled: na.Enabled}
+	}
+	return out
+}
+
+func executorChangeSteps(status string) []string {
+	switch status {
+	case "等待确认":
+		return []string{"等待当前选择确认完成", "确认后再改选执行器"}
+	case "已暂停":
+		return []string{"重新确认位置 / 另开新会话"}
+	}
+	return []string{"从权威可用组合中选择一个执行器", "确认影响并替换当前会话"}
 }

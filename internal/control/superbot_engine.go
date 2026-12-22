@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -152,6 +153,203 @@ func superbotErrorCode(err error) string {
 		return de.Code
 	}
 	return domain.CodeInternal
+}
+
+// ---- authoritative executor selection ----
+
+const scenarioWorkspaceGenerationKey = "expected_workspace_generation"
+const scenarioWorkspaceRefKey = "requested_workspace_ref"
+
+func requestedWorkspaceRef(parts ...string) string {
+	sum := domain.SHA256([]byte(strings.Join(parts, "|")))
+	return "ws_" + hex.EncodeToString(sum[:12])
+}
+
+// superbotDispatchScenario binds the authoritative workspace generation and
+// requested workspace reference to a signed start/resume/takeover scenario.
+// The node-side scenario resolver preserves top-level keys, so these travel in
+// the signed payload hash without exposing paths or internal IDs.
+func superbotDispatchScenario(base []byte, sel *superbot.ExecutorSelection) []byte {
+	if sel == nil || len(base) == 0 {
+		return base
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(base, &obj); err != nil || obj == nil {
+		return base
+	}
+	if gen := sel.ExpectedWorkspaceGeneration; gen > 0 {
+		if _, exists := obj[scenarioWorkspaceGenerationKey]; !exists {
+			b, _ := json.Marshal(gen)
+			obj[scenarioWorkspaceGenerationKey] = b
+		}
+	}
+	if ref := sel.RequestedWorkspaceRef; ref != "" {
+		if _, exists := obj[scenarioWorkspaceRefKey]; !exists {
+			b, _ := json.Marshal(ref)
+			obj[scenarioWorkspaceRefKey] = b
+		}
+	}
+	out, err := json.Marshal(obj)
+	if err != nil {
+		return base
+	}
+	return out
+}
+
+// decorateStartPayload is the single dispatch choke point for session.start.
+// It binds the authoritative selection (including the workspace generation
+// fence) to every signed start envelope, including envelopes prepared before
+// the startup loop runs.
+func (s *Service) decorateStartPayload(ctx context.Context, goalID string, spec superbotActionSpec) []byte {
+	if spec.CommandType != domain.CommandTypeSessionStart || len(spec.Payload) == 0 {
+		return spec.Payload
+	}
+	p, err := domain.DecodeSessionStartPayload(spec.Payload)
+	if err != nil {
+		return spec.Payload
+	}
+	rec, err := s.loadGoal(goalID)
+	if err != nil || rec == nil || rec.Goal.ExecutorSelection == nil {
+		return spec.Payload
+	}
+	sel := rec.Goal.ExecutorSelection
+	p.Scenario = superbotDispatchScenario(p.Scenario, sel)
+	if p.ExecutorAgent == "" {
+		p.ExecutorAgent = sel.Agent
+	}
+	if p.ExecutorModelLabel == "" {
+		p.ExecutorModelLabel = sel.ModelLabel
+	}
+	if p.ExecutorDriverID == "" {
+		p.ExecutorDriverID = sel.DriverID
+	}
+	return domain.EncodeSessionStartPayload(p)
+}
+
+func newExecutorSelection(cand *superbot.Candidate, version uint64, source, workspaceRef string, generation uint64, now int64) *superbot.ExecutorSelection {
+	if cand == nil {
+		return nil
+	}
+	if source == "" {
+		source = superbot.SelectionSourceAuto
+	}
+	if generation == 0 {
+		generation = 1
+	}
+	return &superbot.ExecutorSelection{
+		Version:                     version,
+		NodeID:                      cand.NodeID,
+		MachineLabel:                cand.MachineLabel,
+		Agent:                       cand.Agent,
+		AgentLabel:                  firstNonEmpty(cand.AgentLabel, cand.Agent),
+		DriverID:                    cand.DriverID,
+		ModelLabel:                  cand.ModelLabel,
+		ModelDisplayName:            firstNonEmpty(cand.ModelName, cand.ModelLabel),
+		ConfirmState:                superbot.ConfirmStatePending,
+		ConfirmedByNode:             false,
+		Reason:                      cand.CapabilityReason,
+		Source:                      source,
+		RequestedWorkspaceRef:       workspaceRef,
+		ExpectedWorkspaceGeneration: generation,
+		SelectionKey:                "sel_" + itoaUint64(version),
+		CreatedAt:                   now,
+	}
+}
+
+func recordExecutorSelectionTX(cur *superbotGoalRecord, sel *superbot.ExecutorSelection, now int64) {
+	if cur == nil || sel == nil {
+		return
+	}
+	if cur.Goal.ExecutorSelection != nil {
+		cur.Goal.ExecutorSelectionHistory = append(cur.Goal.ExecutorSelectionHistory, *cur.Goal.ExecutorSelection)
+	}
+	cur.Goal.ExecutorSelection = sel
+	cur.Goal.SelectedNodeID = sel.NodeID
+	cur.Goal.SelectedAgent = sel.Agent
+	cur.Goal.SelectedModelLabel = sel.ModelLabel
+	cur.Goal.SelectedModelDisplayName = sel.ModelDisplayName
+}
+
+func confirmExecutorSelectionTX(cur *superbotGoalRecord, state string, byNode bool, now int64) {
+	if cur == nil || cur.Goal.ExecutorSelection == nil {
+		return
+	}
+	sel := cur.Goal.ExecutorSelection
+	sel.ConfirmState = state
+	if byNode {
+		sel.ConfirmedByNode = true
+		sel.ConfirmedAt = now
+	}
+	sel.ConfirmFailureCode = ""
+	sel.ConfirmFailureReason = ""
+}
+
+func executorConfirmStateForFailure(code string) string {
+	if superbot.IsWorkspaceDriftCode(code) {
+		return superbot.ConfirmStatePaused
+	}
+	switch code {
+	case domain.CodeExecutorUnavailable, domain.CodeModelNotAvailable, domain.CodeModelLabelMismatch,
+		domain.CodeAgentUnavailable, domain.CodeAgentProtocolError, domain.CodeUnsupportedCapability,
+		domain.CodeSuperBotExecutorUnavail, domain.CodeSuperBotTimeout:
+		return superbot.ConfirmStateUnavailable
+	}
+	return superbot.ConfirmStatePaused
+}
+
+func itoaUint64(n uint64) string {
+	if n == 0 {
+		return "0"
+	}
+	var buf [32]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(buf[i:])
+}
+
+// ensureExecutorSelection materializes the single authoritative selection for
+// an already-chosen goal when an older persisted record predates the field. It
+// never chooses a different node/agent/model.
+func (s *Service) ensureExecutorSelection(ctx context.Context, goalID, source, workspaceRef string, generation uint64) *superbot.ExecutorSelection {
+	var sel *superbot.ExecutorSelection
+	now := domain.NowMillis(s.clock)
+	err := s.runOp(ctx, "superbot.goal.select", func(tx *sql.Tx) (bool, *domain.Error, error) {
+		cur, err := loadGoalTX(ctx, tx, goalID)
+		if err != nil || cur == nil {
+			return false, nil, err
+		}
+		if cur.Goal.ExecutorSelection != nil {
+			sel = cur.Goal.ExecutorSelection
+			return false, nil, nil
+		}
+		if cur.Goal.SelectedAgent == "" || cur.Goal.SelectedModelLabel == "" {
+			return false, nil, nil
+		}
+		cand := &superbot.Candidate{
+			NodeID:       cur.Goal.SelectedNodeID,
+			MachineLabel: superbot.MachineLabelForNode(cur.Goal.ResolvedAllowedNodes, cur.Goal.SelectedNodeID),
+			Agent:        cur.Goal.SelectedAgent,
+			AgentLabel:   cur.Goal.SelectedAgent,
+			ModelLabel:   cur.Goal.SelectedModelLabel,
+			ModelName:    firstNonEmpty(cur.Goal.SelectedModelDisplayName, cur.Goal.SelectedModelLabel),
+		}
+		if row, driverID, ok := superbot.MatrixDriverForAgent(cand.Agent); ok {
+			cand.DriverID = driverID
+			cand.CapabilityReason = superbot.CapabilityReasonForDriver(row)
+		}
+		sel = newExecutorSelection(cand, cur.Goal.Version+1, source, workspaceRef, generation, now)
+		recordExecutorSelectionTX(cur, sel, now)
+		cur.Goal.Version++
+		return true, nil, saveGoalTX(ctx, tx, cur, now)
+	})
+	if err != nil {
+		return nil
+	}
+	return sel
 }
 
 func (s *Service) stepGoal(ctx context.Context, goalID string) (bool, error) {
@@ -324,6 +522,7 @@ func (s *Service) ensureAction(ctx context.Context, goalID string, spec superbot
 	if existing != nil {
 		return existing, nil
 	}
+	spec.Payload = s.decorateStartPayload(ctx, goalID, spec)
 	exec := s.superbotExecutor()
 	if exec == nil {
 		return nil, domain.Err(domain.CodeSuperBotExecutorUnavail)
@@ -801,6 +1000,12 @@ func (s *Service) pauseGoalWith(ctx context.Context, goalID, reason string, muta
 		if mutate != nil {
 			mutate(rec)
 		}
+		if rec.Goal.ExecutorSelection != nil && reason != "" {
+			sel := rec.Goal.ExecutorSelection
+			sel.ConfirmState = executorConfirmStateForFailure(reason)
+			sel.ConfirmFailureCode = reason
+			sel.ConfirmFailureReason = superbot.ConfirmFailureLabel(reason)
+		}
 		rec.Goal.State = superbot.GoalStatePaused
 		rec.Goal.ReasonCode = reason
 		rec.Goal.Version++
@@ -954,6 +1159,9 @@ func (s *Service) stepDrafting(ctx context.Context, goalID string) (bool, error)
 			return false, s.pauseGoalWith(ctx, goalID, de.Code, nil)
 		}
 		now := domain.NowMillis(s.clock)
+		workspaceRef := requestedWorkspaceRef(goalID, "draft", itoaUint64(uint64(run)))
+		version := rec.Goal.Version + 1
+		sel := newExecutorSelection(cand, version, superbot.SelectionSourceAuto, workspaceRef, 1, now)
 		err = s.runOp(ctx, "superbot.goal.select", func(tx *sql.Tx) (bool, *domain.Error, error) {
 			cur, err := loadGoalTX(ctx, tx, goalID)
 			if err != nil || cur == nil {
@@ -962,19 +1170,24 @@ func (s *Service) stepDrafting(ctx context.Context, goalID string) (bool, error)
 			if cur.Goal.State != superbot.GoalStateDrafting {
 				return false, nil, nil
 			}
-			cur.Goal.SelectedNodeID = cand.NodeID
-			cur.Goal.SelectedAgent = cand.Agent
-			cur.Goal.SelectedModelLabel = cand.ModelLabel
-			cur.Goal.SelectedModelDisplayName = cand.ModelName
+			recordExecutorSelectionTX(cur, sel, now)
 			cur.DraftNodeID = cand.NodeID
 			cur.DraftAgent = cand.Agent
 			cur.DraftModel = cand.ModelLabel
 			cur.Goal.Version++
+			if e := s.appendSuperbotAutoAuditTX(ctx, tx, goalID, "superbot.goal.select", sel.SelectionKey, map[string]any{
+				"selection_key": sel.SelectionKey, "version": sel.Version, "source": sel.Source,
+				"agent": sel.Agent, "driver_id": sel.DriverID, "model": sel.ModelLabel,
+				"expected_workspace_generation": sel.ExpectedWorkspaceGeneration,
+			}, "", now); e != nil {
+				return false, nil, e
+			}
 			return true, nil, saveGoalTX(ctx, tx, cur, now)
 		})
 		if err != nil {
 			return false, err
 		}
+		rec.Goal.ExecutorSelection = sel
 		rec.Goal.SelectedNodeID = cand.NodeID
 		rec.Goal.SelectedAgent = cand.Agent
 		rec.Goal.SelectedModelLabel = cand.ModelLabel
@@ -982,8 +1195,8 @@ func (s *Service) stepDrafting(ctx context.Context, goalID string) (bool, error)
 		rec.DraftNodeID = cand.NodeID
 		rec.DraftAgent = cand.Agent
 		rec.DraftModel = cand.ModelLabel
-		scenario := draftScenario(goalID, run)
-		payload := domain.EncodeSessionStartPayload(domain.SessionStartPayload{Adapter: cand.Agent, Scenario: scenario})
+		scenario := superbotDispatchScenario(draftScenario(goalID, run), sel)
+		payload := domain.EncodeSessionStartPayload(domain.SessionStartPayload{Adapter: cand.Agent, Scenario: scenario, ExecutorAgent: cand.Agent, ExecutorModelLabel: cand.ModelLabel, ExecutorDriverID: cand.DriverID})
 		act, err = s.ensureAction(ctx, goalID, superbotActionSpec{
 			CommandID: startID, CommandType: domain.CommandTypeSessionStart, NodeID: cand.NodeID,
 			Payload: payload, Window: s.sbCmdTimeout + time.Minute,
@@ -1033,7 +1246,7 @@ func (s *Service) stepDrafting(ctx context.Context, goalID string) (bool, error)
 			r.DraftModel = r.Goal.SelectedModelLabel
 		})
 	}
-	// Persist draft session id.
+	// Persist draft session id and the node-confirmed selection state.
 	now := domain.NowMillis(s.clock)
 	_ = s.runOp(ctx, "superbot.goal.draft_session", func(tx *sql.Tx) (bool, *domain.Error, error) {
 		cur, err := loadGoalTX(ctx, tx, goalID)
@@ -1047,6 +1260,7 @@ func (s *Service) stepDrafting(ctx context.Context, goalID string) (bool, error)
 		cur.DraftNodeID = cur.Goal.SelectedNodeID
 		cur.DraftAgent = cur.Goal.SelectedAgent
 		cur.DraftModel = cur.Goal.SelectedModelLabel
+		confirmExecutorSelectionTX(cur, superbot.ConfirmStateConfirmed, true, now)
 		return true, nil, saveGoalTX(ctx, tx, cur, now)
 	})
 	// Prepare and drive draft prompt.

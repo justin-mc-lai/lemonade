@@ -20,7 +20,13 @@ const (
 	CapSessionInterrupt     = "session.interrupt"
 	CapApprovalInterception = "approval.intercept"
 	CapHistoryDiscovery     = "history.discover"
+	CapTranscriptRead       = "transcript.read"
 	CapLiveStream           = "stream.live"
+	CapTakeover             = "session.takeover"
+	CapModelSelect          = "session.model.select"
+	CapPermissionSelect     = "session.permission.select"
+	CapTerminalOutput       = "terminal.output"
+	CapTerminalInput        = "terminal.input"
 	CapFork                 = "fork"
 	CapCheckpoint           = "checkpoint"
 	CapProbe                = "probe"
@@ -56,11 +62,45 @@ type Capabilities struct {
 	Interrupt            bool
 	ApprovalInterception bool
 	HistoryDiscovery     bool
+	TranscriptRead       bool
 	LiveStream           bool
+	Takeover             bool
+	ModelSelect          bool
+	PermissionSelect     bool
+	TerminalOutput       bool
+	TerminalInput        bool
 	Fork                 bool
 	Checkpoint           bool
 	Probe                bool
 }
+
+// Intersect returns the capability set admitted by every layer. It is the
+// single implementation of DriverManifest ∩ Probe ∩ SessionNegotiation.
+func (c Capabilities) Intersect(other Capabilities) Capabilities {
+	return Capabilities{
+		SessionStart:         c.SessionStart && other.SessionStart,
+		SendPrompt:           c.SendPrompt && other.SendPrompt,
+		Pause:                c.Pause && other.Pause,
+		Resume:               c.Resume && other.Resume,
+		Stop:                 c.Stop && other.Stop,
+		Interrupt:            c.Interrupt && other.Interrupt,
+		ApprovalInterception: c.ApprovalInterception && other.ApprovalInterception,
+		HistoryDiscovery:     c.HistoryDiscovery && other.HistoryDiscovery,
+		TranscriptRead:       c.TranscriptRead && other.TranscriptRead,
+		LiveStream:           c.LiveStream && other.LiveStream,
+		Takeover:             c.Takeover && other.Takeover,
+		ModelSelect:          c.ModelSelect && other.ModelSelect,
+		PermissionSelect:     c.PermissionSelect && other.PermissionSelect,
+		TerminalOutput:       c.TerminalOutput && other.TerminalOutput,
+		TerminalInput:        c.TerminalInput && other.TerminalInput,
+		Fork:                 c.Fork && other.Fork,
+		Checkpoint:           c.Checkpoint && other.Checkpoint,
+		Probe:                c.Probe && other.Probe,
+	}
+}
+
+// IsZero reports whether no capability is declared.
+func (c Capabilities) IsZero() bool { return len(c.List()) == 0 }
 
 // DefaultCapabilities is the fake adapter's declared capability set: the
 // minimal session command catalog plus approval interception. fork,
@@ -103,8 +143,26 @@ func (c Capabilities) List() []string {
 	if c.HistoryDiscovery {
 		out = append(out, CapHistoryDiscovery)
 	}
+	if c.TranscriptRead {
+		out = append(out, CapTranscriptRead)
+	}
 	if c.LiveStream {
 		out = append(out, CapLiveStream)
+	}
+	if c.Takeover {
+		out = append(out, CapTakeover)
+	}
+	if c.ModelSelect {
+		out = append(out, CapModelSelect)
+	}
+	if c.PermissionSelect {
+		out = append(out, CapPermissionSelect)
+	}
+	if c.TerminalOutput {
+		out = append(out, CapTerminalOutput)
+	}
+	if c.TerminalInput {
+		out = append(out, CapTerminalInput)
 	}
 	if c.Fork {
 		out = append(out, CapFork)
@@ -139,8 +197,20 @@ func CapabilitiesFromList(list []string) Capabilities {
 			c.ApprovalInterception = true
 		case CapHistoryDiscovery:
 			c.HistoryDiscovery = true
+		case CapTranscriptRead:
+			c.TranscriptRead = true
 		case CapLiveStream:
 			c.LiveStream = true
+		case CapTakeover:
+			c.Takeover = true
+		case CapModelSelect:
+			c.ModelSelect = true
+		case CapPermissionSelect:
+			c.PermissionSelect = true
+		case CapTerminalOutput:
+			c.TerminalOutput = true
+		case CapTerminalInput:
+			c.TerminalInput = true
 		case CapFork:
 			c.Fork = true
 		case CapCheckpoint:
@@ -171,6 +241,18 @@ func (c Capabilities) Supports(commandType string) bool {
 		return c.ApprovalInterception
 	case "session.restore":
 		return c.HistoryDiscovery && c.Resume
+	case "transcript.read":
+		return c.TranscriptRead
+	case "session.takeover":
+		return c.Takeover
+	case "session.set_model", "session.model.select":
+		return c.ModelSelect
+	case "session.set_permission_mode", "session.permission.select":
+		return c.PermissionSelect
+	case "terminal.output":
+		return c.TerminalOutput
+	case "terminal.input":
+		return c.TerminalInput
 	default:
 		return false
 	}
@@ -282,6 +364,10 @@ type Adapter interface {
 
 type ObservedSession struct {
 	Adapter          string
+	DriverID         string
+	ControlMode      string
+	Degraded         bool
+	Restrictions     []string
 	NativeSessionID  string
 	Title            string
 	Summary          string
@@ -296,14 +382,43 @@ type ObservedSession struct {
 }
 
 type ObservedEvent struct {
-	Seq            uint64
-	Kind           string
-	Role           string
-	Text           string
-	ToolName       string
-	ApprovalStatus string
-	OccurredAt     int64
-	Cursor         string
+	Seq               uint64
+	Kind              string
+	Role              string
+	Text              string
+	ToolName          string
+	ApprovalStatus    string
+	OccurredAt        int64
+	TimeSource        string
+	OccurredAtUnknown bool
+	Cursor            string
+}
+
+// TranscriptPageRequest is a bounded, cursor-based transcript read. Cursor is
+// opaque to callers and encodes the source generation plus a stable anchor.
+type TranscriptPageRequest struct {
+	NativeSessionID string
+	Cursor          string
+	Direction       string // "newer" (default) or "older"
+	Limit           int
+}
+
+// TranscriptPage is one bounded page of canonical transcript entries.
+type TranscriptPage struct {
+	Generation  string
+	Entries     []ObservedEvent
+	OlderCursor string
+	NewerCursor string
+	HasOlder    bool
+	HasNewer    bool
+	Reset       bool
+	PageBytes   int
+}
+
+// TranscriptPageSource is implemented by Drivers that can read transcript
+// pages without materialising the whole native session in memory.
+type TranscriptPageSource interface {
+	ReadTranscriptPage(ctx context.Context, req TranscriptPageRequest) (TranscriptPage, error)
 }
 
 type ObservedSessionDetail struct {
@@ -318,16 +433,20 @@ type ModelLabel struct {
 }
 
 type ProbeResult struct {
-	Agent          string
-	Version        string
-	Installed      bool
-	Available      bool
-	Status         string
-	ReasonCode     string
-	Capabilities   []string
-	Models         []ModelLabel
-	ModelSelection string
-	Restrictions   []string
+	Agent             string
+	Version           string
+	Installed         bool
+	Available         bool
+	Status            string
+	ReasonCode        string
+	Capabilities      []string
+	Models            []ModelLabel
+	ModelSelection    string
+	Restrictions      []string
+	DriverID          string             `json:",omitempty"`
+	ControlMode       string             `json:",omitempty"`
+	Degraded          bool               `json:",omitempty"`
+	CapabilitySources []CapabilitySource `json:",omitempty"`
 }
 
 type ResumeRequest struct {

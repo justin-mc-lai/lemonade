@@ -39,18 +39,19 @@ type managedTestAdapter struct {
 	discoverCalls int
 	readCalls     []string
 
-	startFn       func(ctx context.Context, sessionID string, scenario []byte) (adapter.StartResult, error)
-	promptFn      func(ctx context.Context, req adapter.PromptRequest) (adapter.PromptResult, error)
-	resolveFn     func(ctx context.Context, req adapter.ApprovalDecisionRequest) (adapter.PromptResult, error)
-	pauseFn       func(ctx context.Context, sessionID string) error
-	resumeFn      func(ctx context.Context, sessionID string, newIncarnation bool) error
-	resumeSession func(ctx context.Context, req adapter.ResumeRequest) error
-	stopFn        func(ctx context.Context, sessionID string) error
-	interruptFn   func(ctx context.Context, sessionID string) error
-	restoreFn     func(ctx context.Context, sessionID, observedNativeID string, scenario []byte) (adapter.StartResult, error)
-	probeFn       func(ctx context.Context) (adapter.ProbeResult, error)
-	discoverFn    func(ctx context.Context) ([]adapter.ObservedSession, error)
-	readFn        func(ctx context.Context, nativeSessionID string) (adapter.ObservedSessionDetail, error)
+	startFn          func(ctx context.Context, sessionID string, scenario []byte) (adapter.StartResult, error)
+	promptFn         func(ctx context.Context, req adapter.PromptRequest) (adapter.PromptResult, error)
+	resolveFn        func(ctx context.Context, req adapter.ApprovalDecisionRequest) (adapter.PromptResult, error)
+	pauseFn          func(ctx context.Context, sessionID string) error
+	resumeFn         func(ctx context.Context, sessionID string, newIncarnation bool) error
+	resumeSession    func(ctx context.Context, req adapter.ResumeRequest) error
+	stopFn           func(ctx context.Context, sessionID string) error
+	interruptFn      func(ctx context.Context, sessionID string) error
+	restoreFn        func(ctx context.Context, sessionID, observedNativeID string, scenario []byte) (adapter.StartResult, error)
+	probeFn          func(ctx context.Context) (adapter.ProbeResult, error)
+	discoverFn       func(ctx context.Context) ([]adapter.ObservedSession, error)
+	readFn           func(ctx context.Context, nativeSessionID string) (adapter.ObservedSessionDetail, error)
+	transcriptPageFn func(ctx context.Context, req adapter.TranscriptPageRequest) (adapter.TranscriptPage, error)
 }
 
 func newManagedAdapter(name string, caps adapter.Capabilities) *managedTestAdapter {
@@ -60,6 +61,14 @@ func newManagedAdapter(name string, caps adapter.Capabilities) *managedTestAdapt
 func (a *managedTestAdapter) Name() string                       { return a.name }
 func (a *managedTestAdapter) Version() string                    { return a.version }
 func (a *managedTestAdapter) Capabilities() adapter.Capabilities { return a.caps }
+
+func (a *managedTestAdapter) Descriptor() adapter.DriverDescriptor {
+	return adapter.DriverDescriptor{
+		DriverID: "test-" + a.name, AgentName: a.name, Protocol: "test",
+		StaticCapabilities: a.caps, StaticCapabilityIDs: a.caps.List(),
+		ControlMode: adapter.ControlManaged,
+	}
+}
 
 func (a *managedTestAdapter) StartSession(ctx context.Context, sessionID string, scenario []byte) (adapter.StartResult, error) {
 	a.mu.Lock()
@@ -158,6 +167,16 @@ func (a *managedTestAdapter) RestoreSession(ctx context.Context, sessionID, obse
 		return fn(ctx, sessionID, observedNativeID, scenario)
 	}
 	return adapter.StartResult{NativeSessionRef: a.name + ":" + observedNativeID, Capabilities: a.caps, ModelLabel: "restored-model"}, nil
+}
+
+func (a *managedTestAdapter) ReadTranscriptPage(ctx context.Context, req adapter.TranscriptPageRequest) (adapter.TranscriptPage, error) {
+	a.mu.Lock()
+	fn := a.transcriptPageFn
+	a.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, req)
+	}
+	return adapter.TranscriptPage{}, domain.Err(domain.CodeUnsupportedCapability)
 }
 
 func (a *managedTestAdapter) Probe(ctx context.Context) (adapter.ProbeResult, error) {

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,6 +30,50 @@ func main() {
 	if len(args) == 1 && args[0] == "--version" {
 		fmt.Println("2.1.339 (Claude Code) fake")
 		return
+	}
+	if len(args) > 0 && args[0] == "-p" {
+		if os.Getenv("FAKE_CLAUDE_HANDSHAKE_FAIL") == "1" {
+			fmt.Fprintln(os.Stderr, "not logged in")
+			os.Exit(1)
+		}
+		sc := bufio.NewScanner(os.Stdin)
+		for sc.Scan() {
+			var req struct {
+				Type      string `json:"type"`
+				RequestID string `json:"request_id"`
+				Request   struct {
+					Subtype string `json:"subtype"`
+				} `json:"request"`
+			}
+			if json.Unmarshal(sc.Bytes(), &req) != nil || req.Type != "control_request" {
+				continue
+			}
+			if req.Request.Subtype != "initialize" {
+				continue
+			}
+			models := []map[string]any{
+				{"value": "claude-fake-model", "resolvedModel": "claude-fake-model", "displayName": "Fake Model"},
+				{"value": "claude-handshake-model", "resolvedModel": "claude-handshake-model", "displayName": "Handshake Model"},
+			}
+			if raw := os.Getenv("FAKE_CLAUDE_HANDSHAKE_MODELS_JSON"); raw != "" {
+				_ = json.Unmarshal([]byte(raw), &models)
+			}
+			resp := map[string]any{
+				"type": "control_response",
+				"response": map[string]any{
+					"subtype": "success", "request_id": req.RequestID,
+					"response": map[string]any{
+						"capabilities": []string{"lemonade_fake"}, "models": models,
+						"current_permission_mode": "default",
+						"commands":                []map[string]any{{"name": "fake-command"}},
+					},
+				},
+			}
+			b, _ := json.Marshal(resp)
+			fmt.Println(string(b))
+			return
+		}
+		os.Exit(1)
 	}
 	if len(args) >= 1 && args[0] == "agents" {
 		if os.Getenv("FAKE_CLAUDE_AGENTS_FAIL") == "1" {

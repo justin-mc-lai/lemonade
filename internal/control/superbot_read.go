@@ -202,7 +202,7 @@ func (s *Service) buildSuperbotView(ctx context.Context, tx *sql.Tx, rr domain.R
 			if err != nil {
 				return nil, err
 			}
-			views = append(views, superbot.ViewFor(rec.Goal, msgs))
+			views = append(views, sanitizeSuperbotGoalView(superbot.ViewFor(rec.Goal, msgs)))
 		}
 		return json.Marshal(map[string]any{"goals": views, "dictionary": superbot.Dictionary()})
 	case superbot.ReadKindGoal:
@@ -223,8 +223,37 @@ func (s *Service) buildSuperbotView(ctx context.Context, tx *sql.Tx, rr domain.R
 		if err != nil {
 			return nil, err
 		}
-		return json.Marshal(superbot.ViewFor(rec.Goal, msgs))
+		return json.Marshal(sanitizeSuperbotGoalView(superbot.ViewFor(rec.Goal, msgs)))
 	default:
 		return nil, domain.Err(domain.CodeUnsupportedCapability)
 	}
+}
+
+// sanitizeSuperbotGoalView strips internal node, driver, selection, generation
+// and raw reason fields from the signed read view. The UI renders at most one
+// user-facing executor object plus the mapped user reason and next action.
+func sanitizeSuperbotGoalView(v superbot.GoalView) superbot.GoalView {
+	v.SelectedNodeID = ""
+	v.SelectedModelID = ""
+	if v.ReasonCode != "" && v.ReasonLabel == "" {
+		rv := superbot.ReasonTextFor(v.ReasonCode)
+		v.ReasonLabel = rv.Label
+		v.ReasonMeaning = rv.Description
+		v.ReasonIcon = rv.Icon
+		v.ReasonStatus = rv.Status
+		if v.NextAction == nil {
+			na := rv.NextAction
+			v.NextAction = &na
+		}
+	}
+	v.ReasonCode = ""
+	if v.ExecutorSelection != nil {
+		safe := v.ExecutorSelection.SafeView()
+		v.ExecutorSelection = &safe
+	}
+	v.ExecutorSelectionHistory = nil
+	for i := range v.Messages {
+		v.Messages[i].ReasonCode = ""
+	}
+	return v
 }

@@ -192,6 +192,10 @@ CREATE INDEX IF NOT EXISTS checkpoints_worktree_idx ON checkpoints(worktree_id, 
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS evidence_artifacts_bundle_idx ON evidence_artifacts(bundle_id);
+
+ALTER TABLE sessions ADD COLUMN workspace_binding BLOB NOT NULL DEFAULT x'';
+ALTER TABLE sessions ADD COLUMN workspace_requested_ref BLOB NOT NULL DEFAULT x'';
+ALTER TABLE sessions ADD COLUMN workspace_execution_ref BLOB NOT NULL DEFAULT x'';
 `,
 		},
 	}
